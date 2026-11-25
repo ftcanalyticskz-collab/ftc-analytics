@@ -1,0 +1,94 @@
+/**
+ * In-process TTL cache: the only cache the provider data passes through.
+ *
+ * Next's own data cache used to hold each provider response as well, and on
+ * Vercel that cache outlives a deployment. So a release could go out and the
+ * site would keep assembling pages from answers fetched up to fifteen minutes
+ * earlier -- the change was live, but the numbers behind it were not, which
+ * read as "the update only works a few minutes later". The provider fetches now
+ * say no-store and this cache alone decides how long an answer is reused, which
+ * makes every cache deployment-scoped: a release starts cold and is immediately
+ * telling the truth.
+ *
+ * The cost is that each warm instance keeps its own copy instead of sharing
+ * one, which is a little more provider traffic and worth it.
+ */
+
+interface Entry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const store = new Map<string, Entry<unknown>>();
+const inflight = new Map<string, Promise<unknown>>();
+
+const MAX_ENTRIES = 200;
+
+export function cacheGet<T>(key: string): T | undefined {
+  const entry = store.get(key) as Entry<T> | undefined;
+  if (!entry) return undefined;
+  if (entry.expiresAt < Date.now()) {
+    store.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+export function cacheSet<T>(key: string, value: T, ttlSeconds: number): void {
+  if (store.size >= MAX_ENTRIES) {
+    // Cheap eviction: drop the oldest insertion.
+    const oldest = store.keys().next();
+    if (!oldest.done) store.delete(oldest.value);
+  }
+  store.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+}
+
+export function cacheInvalidate(prefix: string): number {
+  let dropped = 0;
+  for (const key of [...store.keys()]) {
+    if (key.startsWith(prefix)) {
+      store.delete(key);
+      dropped += 1;
+    }
+  }
+  return dropped;
+}
+
+/**
+ * Cache-aside with request coalescing: concurrent misses for the same key share
+ * one build instead of each firing its own provider fan-out.
+ */
+export async function cached<T>(
+  key: string,
+  ttlSeconds: number,
+  build: () => Promise<T>,
+  /**
+   * How long to keep *this* answer, given what it turned out to be.
+   *
+   * Without it a degraded answer is kept exactly as long as a good one. One
+   * refused request to the provider left the home page saying "season figures
+   * could not be loaded" for the full fifteen minutes -- the provider was
+   * answering again seconds later, and the page went on reporting the failure
+   * because the failure was in the cache. A caller that can tell a poor answer
+   * from a good one says so here and the poor one is dropped quickly.
+   */
+  ttlFor?: (value: T) => number,
+): Promise<T> {
+  const hit = cacheGet<T>(key);
+  if (hit !== undefined) return hit;
+
+  const pending = inflight.get(key) as Promise<T> | undefined;
+  if (pending) return pending;
+
+  const promise = build()
+    .then((value) => {
+      cacheSet(key, value, ttlFor ? ttlFor(value) : ttlSeconds);
+      return value;
+    })
+    .finally(() => {
+      inflight.delete(key);
+    });
+
+  inflight.set(key, promise);
+  return promise;
+}

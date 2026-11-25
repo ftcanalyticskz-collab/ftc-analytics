@@ -1,0 +1,498 @@
+// FTC Team Command Center -- unified competition intelligence store.
+//
+// Provider ownership is encoded in the `source` columns: FTC Events owns
+// official rankings / schedules / results / awards / alliances; FTC Scout owns
+// analytics (OPR, EPA, historical performance). Analytics never overwrite
+// official records -- they live in separate columns and separate tables.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // Neon's pooled connection cannot run schema changes reliably (pgbouncer and
+  // prepared statements disagree), so migrations and `db push` use the direct
+  // one. Locally both point at the same database.
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum DataSource {
+  FTC_EVENTS
+  FTC_SCOUT
+  DERIVED
+  UPLOAD
+}
+
+enum Alliance {
+  RED
+  BLUE
+}
+
+enum MatchLevel {
+  QUALIFICATION
+  PLAYOFF
+  FINAL
+  PRACTICE
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model Team {
+  number    Int      @id
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile      TeamProfile?
+  stats        TeamStat[]
+  rankings     Ranking[]
+  awards       Award[]
+  eventResults EventResult[]
+  dossiers     TeamDossier[]
+  matchTeams   MatchTeam[]
+  playoffPreds PlayoffPrediction[]
+  preferences  UserPreference[]
+  uploads      UploadedSchedule[]
+
+  @@map("teams")
+}
+
+model TeamProfile {
+  teamNumber   Int        @id
+  team         Team       @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  organization String?
+  school       String?
+  city         String?
+  state        String?
+  region       String?
+  country      String?
+  rookieYear   Int?
+  website      String?
+  sponsors     String[]   @default([])
+  source       DataSource @default(FTC_SCOUT)
+  syncedAt     DateTime   @default(now())
+
+  @@map("team_profiles")
+}
+
+/// Season- or event-scoped analytics. An empty eventCode means a season-wide
+/// row; PostgreSQL does not treat NULLs as equal, so a sentinel keeps the
+/// compound unique key usable for upserts.
+model TeamStat {
+  id         String @id @default(cuid())
+  teamNumber Int
+  team       Team   @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  season     Int
+  eventCode  String @default("")
+
+  // FTC Scout analytics
+  opr           Float?
+  autoOpr       Float?
+  teleOpr       Float?
+  endgameOpr    Float?
+  oprRank       Int?
+  oprPercentile Float?
+  epa           Float?
+
+  // Derived aggregates
+  wins        Int    @default(0)
+  losses      Int    @default(0)
+  ties        Int    @default(0)
+  avgScore    Float?
+  maxScore    Float?
+  winRate     Float?
+  reliability Float?
+  recentForm  Float?
+  powerScore  Float?
+
+  raw      Json?
+  source   DataSource @default(FTC_SCOUT)
+  syncedAt DateTime   @default(now())
+
+  @@unique([teamNumber, season, eventCode])
+  @@index([season, eventCode])
+  @@map("team_stats")
+}
+
+// ---------------------------------------------------------------------------
+// Official competition data (FTC Events authoritative)
+// ---------------------------------------------------------------------------
+
+model Event {
+  id         String    @id @default(cuid())
+  season     Int
+  code       String
+  name       String
+  type       String?
+  regionCode String?
+  venue      String?
+  address    String?
+  city       String?
+  state      String?
+  country    String?
+  timezone   String?
+  startDate  DateTime?
+  endDate    DateTime?
+  started    Boolean   @default(false)
+  ongoing    Boolean   @default(false)
+  finished   Boolean   @default(false)
+  remote     Boolean   @default(false)
+  fieldCount Int?
+  liveStream String?
+
+  source   DataSource @default(FTC_EVENTS)
+  syncedAt DateTime   @default(now())
+
+  matches          Match[]
+  rankings         Ranking[]
+  awards           Award[]
+  eventResults     EventResult[]
+  allianceAnalyses AllianceAnalysis[]
+  playoffPreds     PlayoffPrediction[]
+  uploads          UploadedSchedule[]
+
+  @@unique([season, code])
+  @@index([season, ongoing])
+  @@map("events")
+}
+
+model Match {
+  id          String     @id @default(cuid())
+  eventId     String
+  event       Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  matchNumber Int
+  level       MatchLevel @default(QUALIFICATION)
+  series      Int        @default(0)
+  description String?
+  field       String?
+
+  scheduledAt DateTime?
+  actualStart DateTime?
+  played      Boolean   @default(false)
+
+  redScore       Int?
+  blueScore      Int?
+  redScoreNoPen  Int?
+  blueScoreNoPen Int?
+  redAuto        Int?
+  blueAuto       Int?
+  redTeleOp      Int?
+  blueTeleOp     Int?
+  redEndgame     Int?
+  blueEndgame    Int?
+  redPenalty     Int?
+  bluePenalty    Int?
+  redRp          Float?
+  blueRp         Float?
+
+  source   DataSource @default(FTC_EVENTS)
+  syncedAt DateTime   @default(now())
+
+  teams         MatchTeam[]
+  analysis      MatchAnalysis?
+  winPrediction WinPrediction?
+
+  @@unique([eventId, level, matchNumber, series])
+  @@index([eventId, scheduledAt])
+  @@map("matches")
+}
+
+model MatchTeam {
+  id         String   @id @default(cuid())
+  matchId    String
+  match      Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  teamNumber Int
+  team       Team     @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  alliance   Alliance
+  station    Int      @default(1)
+  surrogate  Boolean  @default(false)
+  noShow     Boolean  @default(false)
+  dq         Boolean  @default(false)
+
+  @@unique([matchId, teamNumber])
+  @@index([teamNumber])
+  @@map("match_teams")
+}
+
+model Ranking {
+  id         String @id @default(cuid())
+  eventId    String
+  event      Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  teamNumber Int
+  team       Team   @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  rank          Int
+  rankingPoints Float  @default(0)
+  tieBreaker1   Float  @default(0)
+  tieBreaker2   Float  @default(0)
+  wins          Int    @default(0)
+  losses        Int    @default(0)
+  ties          Int    @default(0)
+  dq            Int    @default(0)
+  matchesPlayed Int    @default(0)
+  avgScore      Float?
+  previousRank  Int?
+  rankTrend     Int?
+
+  source   DataSource @default(FTC_EVENTS)
+  syncedAt DateTime   @default(now())
+
+  @@unique([eventId, teamNumber])
+  @@index([eventId, rank])
+  @@map("rankings")
+}
+
+model Award {
+  id         String  @id @default(cuid())
+  eventId    String
+  event      Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  teamNumber Int
+  team       Team    @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  name       String
+  series     Int     @default(1)
+  person     String?
+
+  source   DataSource @default(FTC_EVENTS)
+  syncedAt DateTime   @default(now())
+
+  @@unique([eventId, teamNumber, name, series])
+  @@map("awards")
+}
+
+model EventResult {
+  id         String @id @default(cuid())
+  eventId    String
+  event      Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  teamNumber Int
+  team       Team   @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  finalRank        Int?
+  qualRecord       String?
+  playoffRecord    String?
+  allianceNumber   Int?
+  allianceRole     String?
+  allianceSelected Boolean @default(false)
+  reachedPlayoffs  Boolean @default(false)
+  playoffFinish    String?
+  won              Boolean @default(false)
+
+  source   DataSource @default(FTC_EVENTS)
+  syncedAt DateTime   @default(now())
+
+  @@unique([eventId, teamNumber])
+  @@map("event_results")
+}
+
+// ---------------------------------------------------------------------------
+// Derived intelligence
+// ---------------------------------------------------------------------------
+
+model AllianceAnalysis {
+  id       String   @id @default(cuid())
+  eventId  String
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  matchKey String
+  alliance Alliance
+  teams    Int[]
+
+  powerScore       Float
+  synergy          Float
+  avgEpa           Float
+  avgReliability   Float
+  avgScore         Float
+  strongestTeam    Int?
+  weakestTeam      Int?
+  bestAutoTeam     Int?
+  bestEndgameTeam  Int?
+  mostReliableTeam Int?
+
+  detail    Json?
+  source    DataSource @default(DERIVED)
+  createdAt DateTime   @default(now())
+
+  @@unique([eventId, matchKey, alliance])
+  @@map("alliance_analysis")
+}
+
+model MatchAnalysis {
+  id      String @id @default(cuid())
+  matchId String @unique
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  rankingImpact   Float?
+  keyOpponent     Int?
+  biggestThreat   Int?
+  objectives      String[] @default([])
+  autoPlan        String?
+  teleopPlan      String?
+  defensePlan     String?
+  endgamePlan     String?
+  counterStrategy String[] @default([])
+  notes           Json?
+
+  source    DataSource @default(DERIVED)
+  createdAt DateTime   @default(now())
+
+  @@map("match_analysis")
+}
+
+model TeamDossier {
+  id         String  @id @default(cuid())
+  teamNumber Int
+  team       Team    @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  season     Int
+  /// Empty for a season-wide dossier; see TeamStat.eventCode.
+  eventCode  String  @default("")
+
+  powerScore  Float
+  tier        String
+  threatLevel String?
+  strengths   String[] @default([])
+  weaknesses  String[] @default([])
+  risks       String[] @default([])
+  recentForm  Json?
+  payload     Json?
+
+  source    DataSource @default(DERIVED)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([teamNumber, season, eventCode])
+  @@map("team_dossiers")
+}
+
+model PlayoffPrediction {
+  id         String @id @default(cuid())
+  eventId    String
+  event      Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  teamNumber Int
+  team       Team   @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  currentRank   Int?
+  projectedRank Float?
+  bestCaseRank  Int?
+  worstCaseRank Int?
+
+  captainProbability   Float
+  selectionProbability Float
+  playoffProbability   Float
+  finalistProbability  Float
+  winProbability       Float
+
+  simulations Int   @default(0)
+  detail      Json?
+
+  source    DataSource @default(DERIVED)
+  createdAt DateTime   @default(now())
+
+  @@unique([eventId, teamNumber])
+  @@map("playoff_predictions")
+}
+
+model WinPrediction {
+  id      String @id @default(cuid())
+  matchId String @unique
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  redWinChance  Float
+  blueWinChance Float
+  tieChance     Float
+  expectedRed   Float
+  expectedBlue  Float
+  margin        Float
+  confidence    Float
+  explanation   String
+  factors       Json?
+
+  source    DataSource @default(DERIVED)
+  createdAt DateTime   @default(now())
+
+  @@map("win_predictions")
+}
+
+// ---------------------------------------------------------------------------
+// OCR schedule ingestion
+// ---------------------------------------------------------------------------
+
+model UploadedSchedule {
+  id         String  @id @default(cuid())
+  teamNumber Int?
+  team       Team?   @relation(fields: [teamNumber], references: [number], onDelete: SetNull)
+  eventId    String?
+  event      Event?  @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  fileName   String
+  mimeType   String
+  byteSize   Int
+  engine     String
+  rawText    String?
+  confidence Float?
+  status     String   @default("parsed")
+  warnings   String[] @default([])
+
+  source    DataSource @default(UPLOAD)
+  createdAt DateTime   @default(now())
+
+  parsedMatches ParsedMatch[]
+
+  @@index([teamNumber])
+  @@map("uploaded_schedules")
+}
+
+model ParsedMatch {
+  id       String           @id @default(cuid())
+  uploadId String
+  upload   UploadedSchedule @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  matchNumber Int
+  field       String?
+  timeLabel   String?
+  scheduledAt DateTime?
+  redTeams    Int[]
+  blueTeams   Int[]
+  confidence  Float   @default(0)
+  matchedId   String?
+  rawLine     String?
+
+  @@unique([uploadId, matchNumber])
+  @@map("parsed_matches")
+}
+
+// ---------------------------------------------------------------------------
+// Operations
+// ---------------------------------------------------------------------------
+
+model UserPreference {
+  id         String  @id @default(cuid())
+  sessionKey String  @unique
+  teamNumber Int?
+  team       Team?   @relation(fields: [teamNumber], references: [number], onDelete: SetNull)
+  season     Int?
+  driverMode Boolean @default(false)
+  settings   Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("user_preferences")
+}
+
+model SyncLog {
+  id         String     @id @default(cuid())
+  scope      String
+  key        String
+  source     DataSource
+  status     String
+  httpStatus Int?
+  durationMs Int?
+  records    Int?
+  message    String?
+  createdAt  DateTime   @default(now())
+
+  @@index([scope, key, createdAt])
+  @@map("sync_logs")
+}

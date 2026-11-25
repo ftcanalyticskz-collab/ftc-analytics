@@ -1,0 +1,32 @@
+/**
+ * The square tile beside a team's number.
+ *
+ * Served by `/api/avatar`, which answers with the official FIRST avatar when
+ * credentials are configured and a generated monogram otherwise -- so this is
+ * always a plain `img` that cannot render as a broken image.
+ */
+export function TeamAvatar({
+  teamNumber,
+  season,
+  size = 24,
+}: {
+  teamNumber: number;
+  season: number;
+  /** 64 -- для карточки команды, где знак стоит сам по себе. */
+  size?: 20 | 24 | 32 | 40 | 64;
+}) {
+  return (
+    <img
+      // No season in the URL: the route never read it, and a query string
+      // that varies per season split the cache for the same picture.
+      src={`/api/avatar/${teamNumber}`}
+      width={size}
+      height={size}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      style={{ width: size, height: size }}
+      className="shrink-0 rounded-md bg-panel2 object-cover"
+    />
+  );
+}

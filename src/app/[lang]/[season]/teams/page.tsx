@@ -1,0 +1,204 @@
+import type { Metadata } from 'next';
+import { getShellContext } from '@/lib/prefs.server';
+import { isLang } from '@/lib/i18n';
+import { getRegions, getTeamRecords, isRecordSort } from '@/lib/leaderboard';
+import { getRegionCounts } from '@/lib/regionCounts';
+import { getEliteHistory } from '@/lib/eliteTeams';
+import { getRegisteredTeams } from '@/lib/registeredTeams';
+import { getRegionSummary } from '@/lib/regionSummary';
+import { seasonLabel } from '@/lib/seasons';
+import { groupRegions } from '@/lib/regions';
+import { PageHeader } from '@/components/PageHeader';
+import { TeamFinder } from '@/components/TeamFinder';
+import { RegionCascade } from '@/components/RegionCascade';
+import { MetricSwitch } from '@/components/MetricSwitch';
+import { TeamRecordsTable } from '@/components/TeamRecordsTable';
+import { Badge, Panel, pct } from '@/components/ui';
+
+/**
+ * Страница зависит только от адреса, поэтому её можно держать в кэше.
+ *
+ * Шестьдесят секунд -- осознанный компромисс: за минуту счёт успевает
+ * устареть разве что на идущем прямо сейчас матче, а взамен страница
+ * перестаёт собираться заново на каждый заход.
+ */
+export const revalidate = 15;
+export const metadata: Metadata = { title: 'Team Rating' };
+
+interface PageProps {
+  params: Promise<{ lang: string; season: string }>;
+  searchParams: Promise<{
+    season?: string;
+    q?: string;
+    page?: string;
+    sort?: string;
+    dir?: string;
+    region?: string;
+  }>;
+}
+
+export default async function TeamsPage({ params, searchParams }: PageProps) {
+  const { lang: routeLang, season: seasonParam } = await params;
+  const query = await searchParams;
+  const { t, season, lang } = await getShellContext(seasonParam, isLang(routeLang) ? routeLang : undefined);
+
+  const region = query.region ?? 'All';
+  const page = Number.parseInt(query.page ?? '1', 10);
+  const current = Number.isFinite(page) ? page : 1;
+
+  const sort = isRecordSort(query.sort) ? query.sort : 'npOpr';
+  const desc = query.dir !== 'asc';
+
+  const [records, regions, counts, summary, elite] = await Promise.all([
+    getTeamRecords({ season, page: current, sort, desc, region }),
+    getRegions(),
+    // So each country says how many teams it has rather than only its name,
+    // and so the list holds only countries this table can actually show.
+    getRegionCounts(season),
+    // The figures above the table: best out of how many, and of what field.
+    getRegionSummary(season, region),
+    // Who reached Worlds and the premier events, as a set to check numbers
+    // against: two requests for the season rather than one per row.
+    getEliteHistory(season),
+  ]);
+
+  /**
+   * A region whose season has not started ranks nobody, and the table used to
+   * say "not published yet" -- which reads as "no teams here". The registry
+   * knows better: the teams exist, they simply have no results, so they are
+   * listed with every figure blank.
+   */
+  const registered =
+    records.rows.length === 0 && region !== 'All' ? await getRegisteredTeams(region) : [];
+
+  const data =
+    registered.length > 0
+      ? {
+          ...records,
+          rows: registered.slice(0, records.pageSize),
+          total: registered.length,
+          pages: Math.max(1, Math.ceil(registered.length / records.pageSize)),
+        }
+      : records;
+
+  return (
+    <main className="px-3 py-5 sm:px-5">
+      <PageHeader
+        eyebrow={<Badge tone="scarlet">{seasonLabel(season)}</Badge>}
+        title={t.nav.teamRating}
+        subtitle={t.teams.subtitle}
+      />
+
+      <div className="space-y-4">
+        {/* Чем смотрим, и сколько команд в это попало -- одной карточкой.
+            Числа внизу относятся к фильтрам наверху, и разносить их по
+            разным блокам значило заставлять связывать их глазами. */}
+        <Panel bodyClassName="flex flex-col gap-2.5 p-0 py-2.5">
+          <div className="px-2.5 sm:px-4">
+  {/* Одна переносящаяся строка, а не колонки фиксированной ширины.
+                Пока ширины были заданы долями, поле поиска наезжало на подпись
+                региона: подписи встали слева от полей, и доли перестали
+                сходиться. Теперь каждый фильтр занимает столько, сколько ему
+                нужно, и переносится целиком. */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+            <div className="min-w-[13rem] flex-1 sm:max-w-[20rem]">
+              <TeamFinder t={t} season={season} initialQuery={query.q ?? ''} />
+            </div>
+            <div className="min-w-0">
+              <RegionCascade
+                groups={groupRegions(regions)}
+                region={region}
+                countryLabel={t.events.country}
+                regionLabel={t.events.stateRegion}
+                allCountries={t.events.allCountries}
+                allRegions={t.events.allStates}
+                counts={counts}
+                locale={lang === 'ru' ? 'ru-RU' : 'en-US'}
+              />
+            </div>
+            {/* Which figure the ranking is by, beside the filters that say which
+                teams are in it: both decide what the table below is. The match
+                table carries its own figures in its headers. */}
+            <MetricSwitch
+              sort={sort}
+              desc={desc}
+              label={t.nav.rankedBy}
+              orderLabel={t.nav.order}
+              bestLabel={t.records.best}
+              worstLabel={t.records.worst}
+            />
+            </div>
+          </div>
+
+        {summary && (
+          <div className="grid grid-cols-3 gap-1.5 border-t border-hairline px-2.5 pt-2.5 sm:grid-cols-4 sm:gap-3 sm:px-4 sm:pt-3">
+            <Stat
+              label={registered.length > 0 ? t.predict.sumRegistered : t.predict.sumTeamsHere}
+              value={(registered.length > 0 ? registered.length : summary.ranked).toLocaleString(
+                lang === 'ru' ? 'ru-RU' : 'en-US',
+              )}
+              tone="crimson"
+            />
+            <Stat
+              label={t.predict.sumShare}
+              value={summary.share !== null && registered.length === 0 ? pct(summary.share, 1) : '--'}
+            />
+            {/* На телефоне плиток три, на широком экране четыре.
+                В три ряда они читаются с одного взгляда; четвёртая, «сколько
+                команд в мировом рейтинге», на телефоне уводила строку во
+                второй ряд и повторяла первую плитку при общем фильтре. */}
+            <div className="hidden sm:block">
+              <Stat
+                label={t.predict.sumWorldRanked}
+                value={summary.rankedWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
+              />
+            </div>
+
+            <Stat
+              label={t.predict.sumActiveWorld}
+              value={summary.activeWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
+            />
+          </div>
+        )}
+        </Panel>
+
+        {/* The ranking, and only the ranking. A Top Matches tab lived here for
+            a while, copied from a site that has nowhere else to put it; this
+            one has Season Records, so it was the same table in two places. */}
+        <TeamRecordsTable
+          data={data}
+          season={season}
+          region={region}
+          sort={sort}
+          desc={desc}
+          t={t}
+          locale={lang === 'ru' ? 'ru-RU' : 'en-US'}
+          elite={elite}
+        />
+      </div>
+    </main>
+  );
+}
+
+/** One figure in the strip above the ranking. */
+/**
+ * One figure above the ranking.
+ *
+ * Kept short on purpose: these are context for the table, and every row of
+ * height they take is a team you cannot see without scrolling.
+ */
+function Stat({ label, value, tone }: { label: string; value: string; tone?: 'crimson' }) {
+  return (
+    // На телефоне плитки занимали четверть экрана каждая: подпись в две
+    // строки и число размером с заголовок. Здесь они тише, на широком
+    // экране остаются прежними.
+    <div className="panel px-2 py-1.5 sm:px-3 sm:py-2">
+      <div className="label leading-tight">{label}</div>
+      <div
+        className={`nums mt-0.5 text-[15px] font-bold tracking-tight sm:text-xl ${tone === 'crimson' ? 'text-crimson' : 'text-ink'}`}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}

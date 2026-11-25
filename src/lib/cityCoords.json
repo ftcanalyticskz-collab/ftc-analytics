@@ -1,0 +1,125 @@
+{
+ "note": "lon/lat per city, keyed city|state|country. Natural Earth plus Nominatim for the rest.",
+ "coords": {
+  "Portland|OR|USA": [
+   -122.6742,
+   45.5202
+  ],
+  "Shanghai|SH|China": [
+   121.4691,
+   31.2323
+  ],
+  "Bellevue|WA|USA": [
+   -122.1923,
+   47.6144
+  ],
+  "Austin|TX|USA": [
+   -97.7474,
+   30.2649
+  ],
+  "Plano|TX|USA": [
+   -96.6925,
+   33.0137
+  ],
+  "Astana|AST|Kazakhstan": [
+   71.4029,
+   51.1084
+  ],
+  "Beijing|BJ|China": [
+   116.421,
+   39.9011
+  ],
+  "Almaty|ALA|Kazakhstan": [
+   76.9314,
+   43.2517
+  ],
+  "San Jose|CA|USA": [
+   -121.8906,
+   37.3362
+  ],
+  "Howell|MI|USA": [
+   -83.9294,
+   42.6073
+  ],
+  "Troy|MI|USA": [
+   -83.1499,
+   42.6056
+  ],
+  "Peoria|IL|USA": [
+   -89.5891,
+   40.6939
+  ],
+  "Omaha|NE|USA": [
+   -95.9384,
+   41.2587
+  ],
+  "West Des Moines|IA|USA": [
+   -93.7594,
+   41.5644
+  ],
+  "Redmond|WA|USA": [
+   -122.1239,
+   47.6694
+  ],
+  "Grand Rapids|MI|USA": [
+   -85.6679,
+   42.9632
+  ],
+  "Alpharetta|GA|USA": [
+   -84.2946,
+   34.0756
+  ],
+  "San Diego|CA|USA": [
+   -117.1638,
+   32.7157
+  ],
+  "Temperance|MI|USA": [
+   -83.5722,
+   41.7648
+  ],
+  "Lake Oswego|OR|USA": [
+   -122.6706,
+   45.4207
+  ],
+  "Midland|MI|USA": [
+   -84.2472,
+   43.6156
+  ],
+  "Canton|MI|USA": [
+   -84.6433,
+   42.7269
+  ],
+  "Rochester|MI|USA": [
+   -83.1338,
+   42.6806
+  ],
+  "Novi|MI|USA": [
+   -83.4755,
+   42.4806
+  ],
+  "Orlando|FL|USA": [
+   -81.379,
+   28.5421
+  ],
+  "Ann Arbor|MI|USA": [
+   -83.7485,
+   42.2814
+  ],
+  "Waukee|IA|USA": [
+   -93.8845,
+   41.6118
+  ],
+  "San Antonio|TX|USA": [
+   -98.4951,
+   29.4246
+  ],
+  "Fremont|CA|USA": [
+   -121.9886,
+   37.5483
+  ],
+  "Sammamish|WA|USA": [
+   -122.0417,
+   47.6018
+  ]
+ }
+}

@@ -1,0 +1,437 @@
+import { LocaleLink } from '@/components/LocaleLink';
+import type { RecordSort, TeamRecordsPage } from '@/lib/leaderboard';
+import { fill, type Dict } from '@/lib/i18n';
+import { regionName } from '@/lib/regions';
+import { countryCode, stateCode } from '@/lib/flags';
+import { Flag } from './Flag';
+import { TeamAvatar } from './TeamAvatar';
+import { Empty, Panel, cx, fmt, pct } from './ui';
+import { eliteGlow, isEliteRank, type EliteHistory } from '@/lib/eliteTeams';
+import { WorldsMark } from './TeamMarks';
+
+interface Props {
+  data: TeamRecordsPage;
+  season: number;
+  region: string;
+  sort: RecordSort;
+  desc: boolean;
+  t: Dict;
+  locale: string;
+  /** Who reached the World Championship and the premier events this season. */
+  elite: EliteHistory;
+}
+
+/**
+ * Every team's best event of the season, one page at a time.
+ *
+ * The columns are the provider's own measures -- OPR split by phase, average
+ * score, the rank and record the team actually finished that event with -- so
+ * nothing here is computed or guessed on our side.
+ */
+/** Подписи показателей, в том же виде, что на кнопках над таблицей. */
+const METRIC_LABEL: Record<string, string> = {
+  npOpr: 'np OPR',
+  autoOpr: 'Auto OPR',
+  dcOpr: 'DC OPR',
+  npAvg: 'np AVG',
+};
+
+export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, elite }: Props) {
+  function href(next: Partial<{ sort: RecordSort; desc: boolean; page: number }>): string {
+    const query = new URLSearchParams();
+    query.set('season', String(season));
+    if (region !== 'All') query.set('region', region);
+
+    const sortNext = next.sort ?? sort;
+    const descNext = next.desc ?? (next.sort && next.sort !== sort ? true : desc);
+    if (sortNext !== 'npOpr') query.set('sort', sortNext);
+    if (!descNext) query.set('dir', 'asc');
+
+    const page = next.page ?? data.page;
+    if (page > 1) query.set('page', String(page));
+
+    return `/teams?${query.toString()}`;
+  }
+
+  if (data.rows.length === 0) {
+    return (
+      <Panel title={t.teams.topTitle}>
+        <Empty>{t.tabs.noDataYet}</Empty>
+      </Panel>
+    );
+  }
+
+  /**
+   * One row per team.
+   *
+   * The provider returns a row per team-event, so a team with three events
+   * appeared three times -- once ranked, and twice more with no position at
+   * all, wedged between other teams' ranks. In a table called Team Rating that
+   * reads as a bug. Only the row the ranking actually counts is shown.
+   */
+  /** Сортировка по чему-то, кроме показателя, оставляет колонку npOPR. */
+  const metric = METRIC_LABEL[sort] ? sort : 'npOpr';
+
+  const rows = data.rows.filter((row) => row.place !== null);
+
+  // The bar is relative to the best row on this page, so a page deep in the
+  // ranking still shows contrast instead of twenty slivers.
+  const maxOpr = Math.max(...rows.map((row) => row.npOpr ?? 0), 1);
+  const from = (data.page - 1) * data.pageSize + 1;
+  const to = from + data.rows.length - 1;
+
+  return (
+    <Panel
+      title={region === 'All' ? t.teams.topTitle : fill(t.teams.regionTitle, { region: regionName(region) })}
+      action={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {/* What the marks in the rows mean, said once where they are used
+              rather than left for people to work out. */}
+          {/* Hidden on a phone: the marks are beside the rows they describe,
+              and on a narrow screen this key took more room than the first
+              two teams it was explaining. */}
+          <span className="hidden flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap rounded-lg border border-hairline px-2 py-1 lg:flex">
+            <Key>
+              <WorldsMark title={t.nav.qualWorlds} size={11} />
+              {t.nav.atWorld}
+            </Key>
+            {/* The grey one, so a reader is not left guessing why some globes
+                are dim. It only appears while last season's roster is the one
+                with anybody on it. */}
+            <Key>
+              <WorldsMark tone="past" title={t.nav.atWorldLast} size={11} />
+              {t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
+            </Key>
+            <Key>
+              <span aria-hidden className="block h-3 w-[3px] rounded-[1px] bg-crimson" />
+              {t.nav.eliteTeams}
+            </Key>
+            {/* The number's own colour says where a team stands. */}
+            <Key>
+              <span aria-hidden className="nums rank-first text-[13px] font-bold">
+                1
+              </span>
+              {t.nav.glowFirst}
+            </Key>
+            <Key>
+              <span aria-hidden className="nums rank-top5 text-[13px] font-bold">
+                5
+              </span>
+              {t.nav.glowTop5}
+            </Key>
+            <Key>
+              <span aria-hidden className="nums rank-top10 text-[13px] font-bold">
+                10
+              </span>
+              {t.nav.glowTop10}
+            </Key>
+          </span>
+          <span className="nums text-[13px] text-dim">
+            {fill(t.teams.showing, { from, to, total: data.total.toLocaleString(locale) })}
+          </span>
+        </span>
+      }
+      bodyClassName="p-0"
+    >
+      <div className="scroll-thin overflow-auto">
+        {/* На телефоне ширины колонок -- от разметки, не от содержимого:
+            иначе самое длинное название команды растягивало колонку, и
+            таблица уезжала вбок внутри карточки. */}
+        <table className="w-full table-fixed text-left text-[13px] sm:table-auto sm:text-[13px]">
+          <thead className="bg-panel2 text-dim">
+            <tr>
+              <th className="w-9 px-1.5 py-1 font-semibold sm:w-12 sm:px-2.5 sm:py-1.5">{t.teams.colPlace}</th>
+              <th className="px-1.5 py-1 sm:px-2.5 sm:py-1.5 font-semibold">{t.nav.teams}</th>
+              <th className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 font-semibold lg:table-cell">{t.teams.colRegion}</th>
+              <th className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 font-semibold sm:table-cell">{t.teams.colCountry}</th>
+              {/* Один показатель -- тот, по которому отсортировано.
+                  Четыре колонки с разновидностями одного и того же числа не
+                  влезали в колонку страницы и уводили таблицу вбок. */}
+              <SortHeader
+                column={metric}
+                label={METRIC_LABEL[metric]}
+                sort={sort}
+                desc={desc}
+                href={href}
+                align="right"
+                hide="sm"
+              />
+              <th className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 font-semibold lg:table-cell">{t.teams.colWorldRank}</th>
+              <SortHeader column="rank" label={t.teams.colRank} sort={sort} desc={desc} href={href} hide="lg" />
+              <th className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 font-semibold sm:table-cell">{t.teams.colEvent}</th>
+              <SortHeader column="record" label={t.common.record} sort={sort} desc={desc} href={href} hide="sm" />
+            </tr>
+          </thead>
+          <tbody className="nums divide-y divide-hairline">
+            {rows.map((row) => (
+              <tr
+                key={`${row.teamNumber}-${row.eventCode}`}
+                className={cx('transition-colors hover:bg-panel2', row.place === null && 'bg-panel2/40')}
+              >
+                {/* A team's further events stay in the list but carry no
+                    position: the ranking counts each team once. */}
+                <td className="w-9 py-1 pl-1.5 pr-1 font-bold text-dim sm:w-12 sm:py-1.5 sm:pl-2 sm:pr-2">
+                  {/* Top one percent of the ranked field, marked on the row
+                      itself so it reads down the column. */}
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className={cx(
+                        'block h-3.5 w-[3px] shrink-0 rounded-[1px]',
+                        isEliteRank(row.worldRank, row.rankedTeams) ? 'bg-crimson' : 'bg-transparent',
+                      )}
+                    />
+                  {row.place ?? (
+                    <span className="text-dim/60" title={t.teams.repeatRow}>
+                      ·
+                    </span>
+                  )}
+                  </span>
+                </td>
+                <td className="px-1.5 py-1 sm:px-2.5 sm:py-1.5">
+                  {/* Знак, номер и название -- одна ссылка.
+                      Ссылкой был только номер: попасть в четыре цифры с
+                      телефона трудно, а по названию, которое читают первым,
+                      нажать было нельзя вовсе. */}
+                  <LocaleLink
+                    href={`/${season}/teams/${row.teamNumber}`}
+                    className="block transition hover:opacity-90"
+                  >
+                    <span className="flex items-center gap-2">
+                      <TeamAvatar teamNumber={row.teamNumber} season={season} />
+                      <span
+                        className={cx(
+                          'font-bold',
+                          // The top of the world is lit: gold for first, white
+                          // for the rest of the top twenty, crimson for everyone.
+                          eliteGlow(row.worldRank) || 'text-crimson',
+                        )}
+                      >
+                      {row.teamNumber}
+                      {elite.now.worlds.has(row.teamNumber) ? (
+                        <WorldsMark title={t.nav.qualWorlds} size={11} />
+                      ) : (
+                        elite.previous.worlds.has(row.teamNumber) && (
+                          <WorldsMark
+                            tone="past"
+                            size={11}
+                            title={t.nav.qualWorldsLast.replace(
+                              '{season}',
+                              String(elite.previousSeason),
+                            )}
+                          />
+                        )
+                      )}
+                      </span>
+                    </span>
+                    <span className="block truncate text-[13.5px] text-ink">{row.name}</span>
+                  </LocaleLink>
+                  {/* A phone only has room for two columns, so the numbers
+                      worth reading come inline rather than off the right edge
+                      of a table nobody realises can be swiped. */}
+                  <div className="truncate text-[13px] text-dim sm:hidden">{row.eventName}</div>
+                  <div className="nums flex flex-wrap gap-x-2 text-[13px] text-muted sm:hidden">
+                    <span>
+                      <span className="text-dim">OPR</span> {fmt(row.npOpr, 1)}
+                    </span>
+                    <span>
+                      <span className="text-dim">{t.teams.colRank}</span> {row.rank ?? '--'}
+                    </span>
+                    <span className={cx(row.losses === 0 ? 'text-blush' : 'text-muted')}>
+                      {row.wins === null ? '--' : `${row.wins}-${row.losses}-${row.ties}`}
+                    </span>
+                  </div>
+                </td>
+                <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 lg:table-cell">
+                  {/* Only US subdivisions have flags in this set; every other
+                      region shows its code, which is what it is known by. */}
+                  <span className="flex items-center gap-2 text-muted">
+                    {stateCode(row.country, row.state) && (
+                      <Flag code={stateCode(row.country, row.state)!} title={row.state ?? ''} />
+                    )}
+                    <span className="font-semibold">{row.state ?? '--'}</span>
+                  </span>
+                </td>
+                <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
+                  {countryCode(row.country) ? (
+                    <Flag code={countryCode(row.country)!} title={row.country ?? ''} />
+                  ) : (
+                    <span className="text-dim">{row.country ?? '--'}</span>
+                  )}
+                </td>
+                <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
+                  <OprBar value={row.npOpr} max={maxOpr} />
+                </td>
+
+                <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 lg:table-cell">
+                  {row.worldRank ? (
+                    <span className="text-muted">
+                      <span className="font-semibold text-ink">{row.worldRank}</span>
+                      {row.rankedTeams ? (
+                        <span className="ml-1 text-dim">({pct(row.worldRank / row.rankedTeams, 1)})</span>
+                      ) : null}
+                    </span>
+                  ) : (
+                    <span className="text-dim">--</span>
+                  )}
+                </td>
+                <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 lg:table-cell">
+                  <span className={cx('font-semibold', row.rank === 1 ? 'text-crimson' : 'text-muted')}>
+                    {row.rank ?? '--'}
+                  </span>
+                </td>
+                <td className="hidden max-w-[12rem] px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
+                  <LocaleLink
+                    href={`/${season}/events/${row.eventCode}`}
+                    className="block truncate text-ink transition hover:text-crimson"
+                  >
+                    {row.eventName}
+                  </LocaleLink>
+                  <span className="text-[13px] text-dim">{dateRange(row.eventStart, row.eventEnd, locale)}</span>
+                </td>
+                <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
+                  <span className={cx('font-semibold', row.losses === 0 ? 'text-blush' : 'text-ink')}>
+                    {row.wins === null ? '--' : `${row.wins}-${row.losses}-${row.ties}`}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-center gap-3 border-t border-hairline px-3 py-3">
+        <PageLink href={href({ page: data.page - 1 })} label={t.teams.prev} disabled={data.page <= 1}>
+          ←
+        </PageLink>
+        <span className="nums text-[13.5px] text-muted">
+          {t.teams.page} <span className="font-bold text-ink">{data.page}</span> / {data.pages}
+        </span>
+        <PageLink href={href({ page: data.page + 1 })} label={t.teams.next} disabled={data.page >= data.pages}>
+          →
+        </PageLink>
+      </div>
+
+      <p className="border-t border-hairline px-3 py-2 text-[13px] leading-relaxed text-dim">{t.teams.topNote}</p>
+    </Panel>
+  );
+}
+
+/** The value with a proportional bar behind it. */
+function OprBar({ value, max }: { value: number | null; max: number }) {
+  const share = value && value > 0 ? Math.min(1, value / max) : 0;
+
+  return (
+    <span className="relative flex h-6 w-24 items-center justify-end overflow-hidden rounded-md bg-panel2">
+      <span
+        className="absolute inset-y-0 left-0 bg-crimson/25"
+        style={{ width: `${(share * 100).toFixed(1)}%` }}
+        aria-hidden
+      />
+      <span className="relative px-2 font-semibold text-ink">{fmt(value, 1)}</span>
+    </span>
+  );
+}
+
+function SortHeader({
+  column,
+  label,
+  sort,
+  desc,
+  href,
+  align,
+  hide,
+}: {
+  column: RecordSort;
+  label: string;
+  sort: RecordSort;
+  desc: boolean;
+  href: (next: Partial<{ sort: RecordSort; desc: boolean; page: number }>) => string;
+  align?: 'right';
+  hide?: 'sm' | 'md' | 'lg';
+}) {
+  const active = sort === column;
+
+  return (
+    <th
+      className={cx(
+        'px-1.5 py-1 sm:px-2.5 sm:py-1.5 font-semibold',
+        align === 'right' && 'text-right',
+        hide === 'sm' && 'hidden sm:table-cell',
+        hide === 'md' && 'hidden md:table-cell',
+        hide === 'lg' && 'hidden lg:table-cell',
+        active && 'text-crimson',
+      )}
+    >
+      {/* Clicking the column already sorted on flips the direction, which is
+          what every table of this shape does. */}
+      <LocaleLink
+        href={href({ sort: column, desc: active ? !desc : true, page: 1 })}
+        className="inline-flex items-center gap-1 transition hover:text-crimson"
+      >
+        {label}
+        <span aria-hidden className={cx('text-[11.5px]', !active && 'opacity-40')}>
+          {active ? (desc ? '▼' : '▲') : '⇅'}
+        </span>
+      </LocaleLink>
+    </th>
+  );
+}
+
+function PageLink({
+  href,
+  label,
+  disabled,
+  children,
+}: {
+  href: string;
+  label: string;
+  disabled: boolean;
+  children: string;
+}) {
+  if (disabled) {
+    return (
+      <span aria-disabled className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-dim opacity-40">
+        {children}
+      </span>
+    );
+  }
+
+  return (
+    <LocaleLink
+      href={href}
+      aria-label={label}
+      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimson"
+    >
+      {children}
+    </LocaleLink>
+  );
+}
+
+function dateRange(start: string | null, end: string | null, locale: string): string {
+  if (!start) return '';
+  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' };
+  const first = new Date(`${start}T00:00:00Z`).toLocaleDateString(locale, options);
+  if (!end || end === start) return first;
+  return `${first} – ${new Date(`${end}T00:00:00Z`).toLocaleDateString(locale, options)}`;
+}
+
+function DirLink({ label, active, href }: { label: string; active: boolean; href: string }) {
+  return (
+    <LocaleLink
+      href={href}
+      aria-current={active ? 'true' : undefined}
+      className={cx(
+        'px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-[0.1em] transition',
+        active ? 'bg-crimson/15 text-crimson' : 'text-dim hover:text-crimson',
+      )}
+    >
+      {label}
+    </LocaleLink>
+  );
+}
+
+/** One entry in the key above the ranking. */
+function Key({ children }: { children: React.ReactNode }) {
+  return <span className="flex items-center gap-1.5 text-[12.5px] text-dim">{children}</span>;
+}

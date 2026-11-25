@@ -1,0 +1,753 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /**
+   * Dark is the default: the site is read in competition venues and at night,
+   * and the season artwork is built for a black field. Light is the same
+   * scheme inverted, with the reds darkened -- #ff4d4d on white is 2.2:1 and
+   * genuinely unreadable, while #c81e1e clears 5:1.
+   */
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    /**
+     * Палитра снята с таблицы стилей FTSee, а не подобрана на глаз.
+     *
+     * Их тёмная тема светлее нашей прежней: фон #17181a вместо почти чёрного
+     * #090909, карточка #212226 вместо #0e0e0e. Разница в том, как читается
+     * плотная таблица: на почти чёрном фоне рамки приходится делать ярче, и
+     * страница распадается на клетки. На их фоне карточка видна сама по себе,
+     * и рамка нужна только там, где она действительно разделяет.
+     */
+    --c-void: 13 14 17;
+    --c-carbon: 10 11 13;
+    --c-panel: 22 23 27;
+    --c-panel2: 32 34 39;
+    --c-hairline: 62 64 72;
+    --c-ink: 243 244 246;
+    --c-muted: 198 200 205;
+    --c-dim: 161 164 172;
+    /**
+     * Акцент.
+     *
+     * У них #d61f2c. На их фоне он даёт 3,6:1 -- для заливок и крупных
+     * заголовков этого хватает, для мелкого текста нет. Поэтому заливки
+     * красятся их цветом (`crimson-deep` ниже), а текстовый акцент поднят до
+     * #e8404d: тот же тон, но 4,6:1, и мелкие подписи остаются читаемыми.
+     */
+    /**
+     * Один красный на весь сайт.
+     *
+     * В знаке был свой #C8232C, в тексте свой #e8404d -- рядом в шапке они
+     * читались как два разных красных. Взят тон знака, чуть осветлённый до
+     * #ce2531: ровно столько, чтобы мелкие подписи оставались читаемыми, и
+     * недостаточно, чтобы отличаться от знака на глаз.
+     */
+    --c-crimson: 206 37 49;
+    --c-scarlet: 240 118 128;
+    --c-blush: 246 170 177;
+    --c-flare: 214 31 44;
+    --glow-a: rgba(214, 31, 44, 0.09);
+    --glow-b: rgba(255, 255, 255, 0.04);
+    --star: #ffffff;
+    /**
+     * The one colour in the palette that is not red or grey.
+     *
+     * The page is deliberately monochrome, and `emerald` here is an alias for
+     * muted grey rather than a green -- which is why nothing marked live has
+     * ever looked live. This is a real green, and it is spent on one thing:
+     * something is happening right now. Keeping it to that is what makes it
+     * mean anything when it appears.
+     */
+    --c-live: 52 211 153;
+    /**
+     * The red used when a block is filled and carries white text.
+     *
+     * The accent red is tuned to sit on black as text; white laid on top of it
+     * reaches about 2.9:1, which is unreadable at label sizes. This is the same
+     * hue taken down to where white clears 4.5:1, and it exists only for solid
+     * fills -- as text it would look muddy.
+     */
+    --c-crimson-deep: 214 31 44;
+    /* The alliance blue, as channels, so a glow can take an alpha. */
+    --c-alliance-blue: 37 99 235;
+    /**
+     * Awards.
+     *
+     * They were drawn in the site's red like everything else, which made a
+     * trophy look like one more statistic. Gold is what an award is, and it is
+     * the only other colour here besides the green that means "now".
+     */
+    --c-gold: 224 184 74;
+
+    /**
+     * Ширина колонки с содержимым.
+     *
+     * У FTSee это 1000px, и для их пяти колонок в рейтинге столько и нужно.
+     * В нашем рейтинге двенадцать колонок, и на 1000px он начинал
+     * прокручиваться вбок на широком мониторе -- фиксированная колонка
+     * создавала ту самую проблему, ради которой вводилась. 1200px -- ширина,
+     * на которой таблица помещается целиком (не хватало ровно 177px).
+     */
+    --container: 1200px;
+
+    /* Тени FTSee: короткие и мягкие, без свечения. */
+    --shadow-rest: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-lift: 0 4px 10px -4px rgba(0, 0, 0, 0.5);
+    --shadow-pop: 0 8px 32px rgba(0, 0, 0, 0.45);
+    --ring-focus: 0 0 0 2px rgba(255, 77, 77, 0.25);
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+    /* Pure white was glaring next to the red: the page is a warm grey and the
+       cards sit just above it, so the contrast between them still reads. */
+    --c-void: 228 228 231;
+    --c-carbon: 240 240 242;
+    --c-panel: 244 244 246;
+    --c-panel2: 231 231 235;
+    --c-hairline: 202 202 209;
+    --c-ink: 24 24 27;
+    --c-muted: 63 63 70;
+    --c-dim: 100 100 110;
+    --c-crimson: 200 30 30;
+    --c-scarlet: 224 49 49;
+    --c-blush: 168 20 20;
+    --c-flare: 185 28 28;
+    --glow-a: rgba(200, 30, 30, 0.08);
+    --glow-b: rgba(10, 10, 10, 0.04);
+    --star: #1f2937;
+    /* Darker, so it still reads against a near-white page. */
+    --c-live: 4 120 87;
+    --c-crimson-deep: 178 22 28;
+    --c-alliance-blue: 37 99 235;
+    /* Deeper, so it reads as gold rather than yellow on a pale page -- and
+       dark enough to clear 4.5:1 against the card it sits on, which the
+       lighter shade did not (3.74:1). */
+    --c-gold: 134 98 8;
+
+    /* На светлом фоне тень -- намёк, а не пятно: альфа в шесть раз меньше. */
+    --shadow-rest: 0 1px 2px rgba(0, 0, 0, 0.06);
+    --shadow-lift: 0 4px 10px -4px rgba(0, 0, 0, 0.18);
+    --shadow-pop: 0 8px 32px rgba(0, 0, 0, 0.16);
+    --ring-focus: 0 0 0 2px rgba(200, 30, 30, 0.3);
+  }
+
+  /**
+   * The page colour lives on `html`, and `body` stays transparent.
+   *
+   * Both used to carry it, and that hid the backdrop completely. A background
+   * on `body` only reaches the canvas while `html` has none; with `html`
+   * painted, `body` keeps its own and paints it in the normal flow -- above
+   * everything behind it, including the fixed starfield sitting at `-z-10`
+   * inside it. The stars, the glow and the season artwork were all drawn,
+   * every frame, underneath an opaque sheet of #090909.
+   */
+  html {
+    @apply bg-void text-ink;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply text-ink;
+    background-color: transparent;
+    /* Свечение по углам убрано: у FTSee фон ровный, и таблица на нём
+       читается лучше, чем на подсвеченном. */
+    background-image: none;
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    @apply bg-cyan/30 text-ink;
+  }
+
+  /* Tabular digits everywhere a number is compared against another number. */
+  .nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Cards sit one tier above the page and are separated by a real border,
+     not by a shade of the same tone. */
+  /* Slightly translucent so the season backdrop reads through the page rather
+     than being sealed off by a wall of opaque cards. */
+  .panel {
+    /**
+     * Карточка не красится, а притемняет страницу под собой.
+     *
+     * Серая заливка на чёрном фоне читалась как грязь: два разных серых
+     * спорили друг с другом, и фон казался проваленным. Прозрачная чернота
+     * не вводит третьего цвета, а контур в одну белую линию с прозрачностью
+     * отделяет карточку на любом фоне одинаково.
+     */
+    @apply relative rounded-xl border border-white/[0.09] bg-black/40 backdrop-blur-[3px];
+    box-shadow: var(--shadow-rest);
+  }
+
+  /* An interactive row has to look clickable: it lifts, nudges, and reveals a
+     chevron on hover. The arrow is the cue that survives on a touch screen
+     where there is no hover at all -- it sits at low opacity until then. */
+  .row-link {
+    @apply relative transition-all duration-150 hover:bg-panel2/60 hover:translate-x-1;
+  }
+
+  .row-link::after {
+    @apply pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-dim opacity-0 transition-opacity content-["›"];
+  }
+
+  .row-link:hover::after,
+  .row-link:focus-visible::after {
+    @apply opacity-60;
+  }
+
+  /**
+   * Колонка с содержимым.
+   *
+   * Применяется к обёртке страницы, а не к каждой панели: иначе соседние
+   * блоки выравниваются каждый по себе и колонка расползается.
+   */
+  /**
+   * Фокус с клавиатуры.
+   *
+   * Системный контур браузера на чёрном фоне не читается, а без него
+   * клавиатурная навигация по сайту вслепую. Кольцо берёт акцент с альфой,
+   * поэтому не спорит с цветом самого элемента.
+   */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: none;
+    box-shadow: var(--ring-focus);
+    border-radius: 6px;
+  }
+
+  .shell {
+    @apply mx-auto w-full;
+    max-width: var(--container);
+  }
+
+  /* Шапка переносится целиком, а не рвёт заголовок.
+     Пока она была в одну нерушимую строку, длинное управление справа --
+     переключатель и счётчик -- выдавливало заголовок, и «Top matches»
+     разрывалось на два слова по разным строкам. Теперь первым переносится
+     управление, а заголовок остаётся целым. */
+  .panel-head {
+    @apply flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-hairline px-2.5 py-1.5 sm:gap-x-3 sm:px-4 sm:py-3;
+  }
+
+  /* The wide tracking is a desktop luxury: on a phone it is the difference
+     between a heading that fits and one that wraps. */
+  .panel-title {
+    @apply whitespace-nowrap text-[12.5px] font-semibold uppercase tracking-[0.1em] text-dim sm:text-[13px] sm:tracking-[0.18em];
+  }
+
+  .hair {
+    @apply border-hairline;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border border-hairline bg-panel2 px-2 py-0.5 text-[13px] font-medium text-muted;
+  }
+
+  .kpi {
+    @apply nums text-2xl font-semibold tracking-tight text-ink;
+  }
+
+  .kpi-lg {
+    @apply nums text-4xl font-bold tracking-tight text-ink;
+  }
+
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.04em] text-dim sm:text-[12.5px] sm:tracking-[0.16em];
+  }
+
+  /**
+   * Знак: лупа наводится на цель, затем прицел встаёт на неё.
+   *
+   * Два движения, не больше: знак стоит в шапке и виден краем глаза, а не
+   * рассматривается. Засечки в конце -- короткая точка, по которой видно,
+   * что движение закончилось, а не оборвалось.
+   *
+   * `transform-box: fill-box` обязателен: без него SVG считает точку отсчёта
+   * от начала координат холста, и знак уезжает за край.
+   *
+   * Проигрывается один раз -- при открытии сайта. Знак стоит в шапке на
+   * каждой странице, и бесконечный цикл означал, что в углу экрана что-то
+   * дёргается всё время, пока читаешь таблицу. Один проход на входе -- это
+   * приветствие; тот же проход по кругу -- это помеха.
+   *
+   * Переходы между страницами внутри сайта шапку не перемонтируют, поэтому
+   * повторно анимация не запускается.
+   *
+   * Движение выключается для тех, кто просил систему не анимировать ничего:
+   * знак стоит в шапке на каждой странице, и это ровно тот случай, ради
+   * которого такая настройка существует.
+   */
+  .mark-lens {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mark-lens-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .mark-cross {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mark-cross-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Лупа приходит справа снизу -- оттуда, где её ручка, -- и слегка
+     уменьшается, будто её поднесли ближе к столбцам. */
+  @keyframes mark-lens-in {
+    0% {
+      transform: translate(24px, 18px) scale(1.2);
+      opacity: 0;
+    }
+    22% {
+      opacity: 1;
+    }
+    66%,
+    100% {
+      transform: translate(0, 0) scale(1);
+      opacity: 1;
+    }
+  }
+
+  /* Засечки приходят последними и чуть сжимаются к центру -- наводка на
+     цель, а не ещё одно появление. */
+  @keyframes mark-cross-in {
+    0%,
+    48% {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+    66% {
+      opacity: 1;
+    }
+    84%,
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+
+  /**
+   * Концовка ролика: лупа ищет по кадру и останавливается на названии.
+   *
+   * Прыжки намеренно резкие, а последний подход -- длинный и плавный: так
+   * читается «искал, искал, нашёл», а не «летал по экрану».
+   */
+  /**
+   * Медленный наезд на экран внутри рамки.
+   *
+   * Снятый с рук кадр никогда не стоит, и именно это отличает запись экрана
+   * от набора скриншотов. Наезд едва заметен -- три процента за сцену, -- но
+   * без него ролик выглядит слайд-шоу.
+   */
+  .intro-frame > iframe {
+    animation: intro-push 4s ease-out both;
+  }
+
+  @keyframes intro-push {
+    0% {
+      transform: scale(1.794);
+    }
+    100% {
+      transform: scale(1.86);
+    }
+  }
+
+  /** Свечение дышит: оно живое, а не нарисовано один раз. */
+  .intro-glow {
+    animation: intro-breathe 9s ease-in-out infinite;
+  }
+
+  @keyframes intro-breathe {
+    0%,
+    100% {
+      opacity: 0.08;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.16;
+      transform: scale(1.12);
+    }
+  }
+
+  .intro-hunt {
+    animation: intro-hunt 4s ease-in-out both;
+  }
+
+  .intro-found {
+    animation: intro-found 4s ease-out both;
+  }
+
+  @keyframes intro-hunt {
+    0% {
+      transform: translate(-320px, -430px) scale(0.72);
+    }
+    16% {
+      transform: translate(300px, -330px) scale(0.72);
+    }
+    32% {
+      transform: translate(-250px, -90px) scale(0.72);
+    }
+    48% {
+      transform: translate(330px, 130px) scale(0.72);
+    }
+    62% {
+      transform: translate(-150px, 330px) scale(0.72);
+    }
+    74% {
+      transform: translate(-40px, 60px) scale(0.86);
+    }
+    92%,
+    100% {
+      transform: translate(0, -150px) scale(1);
+    }
+  }
+
+  @keyframes intro-found {
+    0%,
+    70% {
+      opacity: 0.18;
+      filter: blur(7px);
+    }
+    92%,
+    100% {
+      opacity: 1;
+      filter: blur(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mark-lens,
+    .mark-cross,
+    .intro-hunt,
+    .intro-found,
+    .intro-glow,
+    .intro-frame > iframe {
+      animation: none;
+    }
+  }
+
+  /**
+   * Полоса прокрутки внутри колонки.
+   *
+   * Системная в Windows -- широкая и светлая, и на тёмной панели она читается
+   * как часть интерфейса, а не как край списка. Здесь она тоньше и в цвет
+   * разделителей, но остаётся видимой: прокрутка, о которой не догадаешься,
+   * -- это просто обрезанный список.
+   */
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--c-hairline)) transparent;
+  }
+
+  .thin-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .thin-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .thin-scroll::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-hairline));
+    border-radius: 999px;
+  }
+
+  .thin-scroll:hover::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-crimson) / 0.55);
+  }
+
+  /* Pulsing dot for a live event. */
+  .live-dot {
+    @apply relative inline-flex h-1.5 w-1.5 rounded-full bg-live;
+  }
+
+  .live-dot::after {
+    @apply absolute inset-0 rounded-full bg-live content-[""];
+    animation: livePulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  /**
+   * Nothing is running: the same dot, red and still.
+   *
+   * It does not pulse, because a pulse is the thing that says "happening" --
+   * leaving it on would make an empty tab look as alive as a busy one.
+   */
+  .idle-dot {
+    @apply inline-flex h-1.5 w-1.5 rounded-full bg-crimson/60;
+  }
+
+  /**
+   * The outline on a top-ranked team's number.
+   *
+   * A glow rather than a border: a border would change the row's metrics and
+   * shift every number a pixel, and these sit in a table where the column has
+   * to stay aligned whether a team is ranked first or four thousandth.
+   */
+  .rank-top10 {
+    color: #fff;
+    text-shadow:
+      0 0 1px rgba(255, 255, 255, 0.95),
+      0 0 6px rgba(255, 255, 255, 0.55),
+      0 0 12px rgba(255, 255, 255, 0.25);
+  }
+
+  .rank-top5 {
+    color: rgb(var(--c-alliance-blue));
+    text-shadow:
+      0 0 1px rgb(var(--c-alliance-blue) / 0.95),
+      0 0 7px rgb(var(--c-alliance-blue) / 0.6),
+      0 0 14px rgb(var(--c-alliance-blue) / 0.3);
+  }
+
+  .rank-first {
+    /* The tokens are space-separated channels, so alpha goes after a slash:
+       `rgba(var(--c-gold), .6)` is not valid CSS and silently drops the glow. */
+    color: rgb(var(--c-gold));
+    text-shadow:
+      0 0 1px rgb(var(--c-gold) / 0.95),
+      0 0 7px rgb(var(--c-gold) / 0.6),
+      0 0 14px rgb(var(--c-gold) / 0.3);
+  }
+
+  /* Thin scrollbars inside scrolling panels. */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #2a2a2a transparent;
+  }
+
+  .scroll-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scroll-thin::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-hairline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@keyframes livePulse {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@layer components {
+  /**
+   * The starfield.
+   *
+   * Team 32728 is Celestial, so the page sits under a slow drift of stars with
+   * the occasional one crossing it. Pure CSS on two layers: no canvas, no
+   * per-frame JavaScript, and `transform` only, so it never triggers layout.
+   * Anyone who asks for reduced motion gets the stars standing still.
+   */
+  /*
+   * Stars are texture, not decoration: tiny, faint and slow enough that the
+   * movement is only noticed if you look for it. Two layers at different
+   * opacities give depth without any star being bright.
+   */
+  .starfield {
+    position: absolute;
+    inset: -50% 0 0 0;
+    background-repeat: repeat;
+    opacity: 0.55;
+    animation: star-drift 420s linear infinite;
+  }
+
+  .starfield-near {
+    opacity: 0.75;
+    animation-duration: 300s;
+  }
+
+  /**
+   * Fainter on the light theme.
+   *
+   * A pale dot on black reads as a star; the same dot inverted to dark grey on
+   * a near-white page reads as dust on the screen. The field stays, because
+   * the drift belongs to the site, but it is pulled back to where it is barely
+   * a texture.
+   */
+  :root[data-theme='light'] .starfield {
+    opacity: 0.18;
+  }
+
+  :root[data-theme='light'] .starfield-near {
+    opacity: 0.26;
+  }
+
+  @keyframes star-drift {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 33%, 0);
+    }
+  }
+
+  /**
+   * Shooting stars.
+   *
+   * Each one is visible for a sixth of its cycle and waits out the rest, so
+   * with different durations and delays they arrive at odd intervals rather
+   * than on a beat -- a backdrop that repeats visibly stops being a backdrop.
+   *
+   * The head is the element and the tail is its ::after, rotated to lie along
+   * the direction of travel. Only `transform` and `opacity` animate, so the
+   * compositor does all of it and the page never relayouts.
+   */
+  .comet {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    border-radius: 9999px;
+    background: var(--star);
+    box-shadow: 0 0 7px 1px rgb(255 255 255 / 0.45);
+    opacity: 0;
+    animation: comet-cross 19s linear infinite;
+  }
+
+  .comet::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 140px;
+    height: 1px;
+    transform-origin: 0 50%;
+    transform: rotate(-49deg);
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.5), transparent);
+  }
+
+  :root[data-theme='light'] .comet {
+    box-shadow: 0 0 7px 1px rgb(31 41 55 / 0.25);
+  }
+
+  :root[data-theme='light'] .comet::after {
+    background: linear-gradient(90deg, rgb(31 41 55 / 0.3), transparent);
+  }
+
+  @keyframes comet-cross {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+    }
+    3% {
+      opacity: 1;
+    }
+    14% {
+      opacity: 0.9;
+    }
+    17% {
+      opacity: 0;
+      transform: translate3d(-62vw, 74vh, 0);
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(-62vw, 74vh, 0);
+    }
+  }
+
+  /**
+   * One rocket, crossing about once a minute.
+   *
+   * Slower and larger than a comet, and faint enough that it reads as
+   * something far away rather than a sticker on the page.
+   */
+  .rocket {
+    position: absolute;
+    opacity: 0;
+    animation: rocket-cross 74s linear infinite;
+  }
+
+  @keyframes rocket-cross {
+    0% {
+      opacity: 0;
+      transform: translate3d(-12vw, 12vh, 0) rotate(14deg);
+    }
+    6% {
+      opacity: 0.5;
+    }
+    40% {
+      opacity: 0.5;
+    }
+    48% {
+      opacity: 0;
+      transform: translate3d(112vw, -16vh, 0) rotate(14deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(112vw, -16vh, 0) rotate(14deg);
+    }
+  }
+
+  /* The honeycomb breathes very slightly, so the field is not a static print
+     behind a page that moves. */
+  .comb-drift {
+    animation: comb-drift 90s ease-in-out infinite;
+  }
+
+  @keyframes comb-drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(-14px, 10px, 0);
+    }
+  }
+
+  /* The recap grows into place rather than appearing, which reads as opening
+     rather than replacing the page. */
+  .recap-in {
+    animation: recap-in 200ms ease-out;
+  }
+
+  @keyframes recap-in {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .starfield,
+    .comet,
+    .rocket,
+    .comb-drift,
+    .recap-in {
+      animation: none;
+    }
+
+    /* Nothing that only exists while it is moving should be left stranded
+       mid-screen when the motion is switched off. */
+    .comet,
+    .rocket {
+      display: none;
+    }
+  }
+}

@@ -1,0 +1,81 @@
+/**
+ * Runtime configuration. Everything optional degrades instead of throwing so
+ * the Command Center boots with nothing but a team number.
+ */
+
+function int(value: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/**
+ * FTC seasons are labelled by the year they start in: the 2026-2027 game is
+ * season 2026. A new season's data lands in the APIs around September, so we
+ * roll over on 1 August and let the discovery layer fall back a season when the
+ * team has no data yet.
+ */
+export function currentSeason(now: Date = new Date()): number {
+  const explicit = Number.parseInt(process.env.FTC_SEASON ?? '', 10);
+  if (Number.isFinite(explicit)) return explicit;
+  const year = now.getUTCFullYear();
+  return now.getUTCMonth() >= 7 ? year : year - 1;
+}
+
+export const config = {
+  defaultTeam: int(process.env.NEXT_PUBLIC_DEFAULT_TEAM, 32728),
+
+  ftcEvents: {
+    baseUrl: process.env.FTC_EVENTS_BASE_URL ?? 'https://ftc-api.firstinspires.org/v2.0',
+    username: process.env.FTC_EVENTS_USERNAME ?? '',
+    token: process.env.FTC_EVENTS_TOKEN ?? '',
+    get enabled(): boolean {
+      return Boolean(this.username && this.token);
+    },
+  },
+
+  ftcScout: {
+    restUrl: process.env.FTC_SCOUT_REST_URL ?? 'https://api.ftcscout.org/rest/v1',
+    graphqlUrl: process.env.FTC_SCOUT_GRAPHQL_URL ?? 'https://api.ftcscout.org/graphql',
+  },
+
+  database: {
+    url: process.env.DATABASE_URL ?? '',
+    get enabled(): boolean {
+      return Boolean(this.url);
+    },
+  },
+
+  /**
+   * Where to find the project. Empty by default: the sidebar renders a button
+   * only for a channel that actually has a URL, so an unset one disappears
+   * instead of linking to a provider's front page.
+   */
+  /** Lets the profile search YouTube for a team's videos; optional. */
+  youtubeKey: process.env.YOUTUBE_API_KEY ?? '',
+
+  links: {
+    telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL ?? '',
+    discord: process.env.NEXT_PUBLIC_DISCORD_URL ?? '',
+    email: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? '',
+    whatsapp: process.env.NEXT_PUBLIC_WHATSAPP_URL ?? '',
+    site: process.env.NEXT_PUBLIC_SITE_URL ?? '',
+    report: process.env.NEXT_PUBLIC_REPORT_URL ?? '',
+    instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? '',
+    youtube: process.env.NEXT_PUBLIC_YOUTUBE_URL ?? '',
+  },
+
+  ttl: {
+    live: int(process.env.LIVE_TTL_SECONDS, 15),
+    static: int(process.env.STATIC_TTL_SECONDS, 900),
+  },
+} as const;
+
+/**
+ * Identifies this deployment, so a cached provider answer cannot outlive the
+ * release that fetched it. Vercel sets the first; the fallback keeps a local
+ * run from sharing a key with anything else.
+ */
+export const BUILD_TAG =
+  process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev';
+
+export const USER_AGENT = 'FTC-Team-Command-Center/1.0 (+team-intelligence-dashboard)';

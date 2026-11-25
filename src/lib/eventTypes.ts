@@ -1,0 +1,141 @@
+/**
+ * Event types, grouped the way FTC actually separates them.
+ *
+ * The provider publishes raw enum names -- `DemoExhibition`, `FIRSTChampionship`,
+ * `NonAdvancement` -- which are neither readable nor ordered, and a flat list of
+ * them forces a choice of exactly one. What people want is "official events
+ * only", or "everything except scrimmages", which is a group of types rather
+ * than one of them.
+ *
+ * A type the provider sends that is not listed here still appears, under Other:
+ * the catalog is FIRST's to change, and an unknown value must not vanish from
+ * the filter.
+ */
+
+export type EventGroupId = 'official' | 'nonOfficial' | 'social' | 'other';
+
+export interface EventTypeOption {
+  /** The raw value, as the provider sends it. */
+  value: string;
+  /** Readable name. */
+  label: string;
+  group: EventGroupId;
+}
+
+/** Known types, in the order they are worth reading. */
+const KNOWN: EventTypeOption[] = [
+  { value: 'Scrimmage', label: 'Scrimmage', group: 'nonOfficial' },
+  { value: 'NonAdvancement', label: 'Non-advancing event', group: 'nonOfficial' },
+
+  { value: 'LeagueMeet', label: 'League Meet', group: 'official' },
+  { value: 'Qualifier', label: 'Qualifying Tournament', group: 'official' },
+  { value: 'LeagueTournament', label: 'League Tournament', group: 'official' },
+  { value: 'Championship', label: 'National Championship', group: 'official' },
+  { value: 'FIRSTChampionship', label: 'FIRST Championship', group: 'official' },
+  { value: 'SuperQualifier', label: 'Super Qualifier', group: 'official' },
+
+  { value: 'Kickoff', label: 'Kickoff', group: 'social' },
+  { value: 'DemoExhibition', label: 'Demo / Exhibition', group: 'social' },
+  { value: 'VolunteerSignup', label: 'Volunteer Signup', group: 'social' },
+];
+
+const BY_VALUE = new Map(KNOWN.map((option) => [option.value.toLowerCase(), option]));
+
+export const GROUP_ORDER: EventGroupId[] = ['nonOfficial', 'official', 'social', 'other'];
+
+/** `DemoExhibition` -> `Demo / Exhibition`; an unknown value is spaced out. */
+export function eventTypeLabel(value: string): string {
+  const known = BY_VALUE.get(value.toLowerCase());
+  if (known) return known.label;
+  return value.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+}
+
+export function eventTypeGroup(value: string): EventGroupId {
+  return BY_VALUE.get(value.toLowerCase())?.group ?? 'other';
+}
+
+/**
+ * The types this season actually has, grouped and labelled.
+ *
+ * Built from the values present rather than the catalog, so the filter never
+ * offers a type that would return nothing.
+ */
+export function groupEventTypes(values: string[]): { group: EventGroupId; options: EventTypeOption[] }[] {
+  const options = values.map((value) => ({
+    value,
+    label: eventTypeLabel(value),
+    group: eventTypeGroup(value),
+  }));
+
+  const known = new Map(KNOWN.map((option, index) => [option.value.toLowerCase(), index]));
+
+  return GROUP_ORDER.map((group) => ({
+    group,
+    options: options
+      .filter((option) => option.group === group)
+      .sort(
+        (a, b) =>
+          (known.get(a.value.toLowerCase()) ?? 99) - (known.get(b.value.toLowerCase()) ?? 99) ||
+          a.label.localeCompare(b.label),
+      ),
+  })).filter((entry) => entry.options.length > 0);
+}
+
+/** The filter value is a comma-separated list, so several types can be chosen. */
+export function parseTypes(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return [...new Set(raw.split(',').map((part) => part.trim()).filter(Boolean))];
+}
+
+export function serializeTypes(values: string[]): string {
+  return [...new Set(values)].join(',');
+}
+
+/**
+ * How much an event is worth, out of ten.
+ *
+ * Not a judgement about the teams there -- it is the stake of the event itself,
+ * which is what the official ladder already says: a league meet is a week's
+ * result, a qualifier sends you on, the World Championship is the end of it.
+ *
+ * One honest gap. FIRST separates Regional, State and Country championships,
+ * and the provider does not: all three arrive as `Championship`. So they share
+ * one weight rather than being guessed apart by name, which would mislabel
+ * every country whose championship is not called "State".
+ */
+const DIFFICULTY: Record<string, number> = {
+  firstchampionship: 10,
+  premier: 9,
+  championship: 8,
+  superqualifier: 6,
+  qualifier: 5,
+  leaguetournament: 4,
+  leaguemeet: 3,
+  scrimmage: 2,
+  nonadvancement: 2,
+  practiceday: 1,
+  offseason: 1,
+};
+
+/** 1-10, or null for anything that is not a competition (kickoffs, workshops). */
+export function eventDifficulty(value: string | null | undefined): number | null {
+  if (!value) return null;
+  return DIFFICULTY[value.toLowerCase()] ?? null;
+}
+
+/** The short code FIRST uses on a schedule: QT, LM, FCMP. */
+const SHORT_CODE: Record<string, string> = {
+  firstchampionship: 'FCMP',
+  premier: 'FPE',
+  championship: 'CMP',
+  superqualifier: 'SQ',
+  qualifier: 'QT',
+  leaguetournament: 'LT',
+  leaguemeet: 'LM',
+  scrimmage: 'S',
+};
+
+export function eventShortCode(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return SHORT_CODE[value.toLowerCase()] ?? null;
+}

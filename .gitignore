@@ -1,0 +1,34 @@
+node_modules
+.next
+out
+.env
+.env.local
+*.log
+.DS_Store
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# tesseract.js downloads its language model into the working directory
+*.traineddata
+
+# Portable PostgreSQL lives in %LOCALAPPDATA%, but guard against a local copy
+.pgdata/
+pg/
+
+.vercel
+
+# Local Netlify folder
+.netlify
+
+# Admin overrides written locally when Netlify Blobs are not available.
+.data
+
+# Video and press output: tens of megabytes of generated media, not part of the build.
+*.mp4
+intro-reel/
+intro-bumper/
+reel/
+reel-radar/
+press/
+graphify-out/
+New folder/
