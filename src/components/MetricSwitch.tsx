@@ -17,9 +17,9 @@ import { cx } from './ui';
  * are one state and always agree: pick auOPR here and the Auto OPR column
  * shows its arrow.
  *
- * Only the figures this table actually holds appear. FTSee offers EPA beside
- * OPR; the provider behind these rows publishes OPR, so an EPA tab here would
- * be a tab that cannot be filled.
+ * Only the figures this table actually holds appear. The official data behind
+ * these rows publishes OPR and nothing else of the kind, so a tab for any
+ * other rating would be a tab that cannot be filled.
  */
 
 const METRICS: { id: RecordSort; label: string }[] = [

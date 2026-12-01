@@ -272,8 +272,8 @@ export function EventAwards({
                               </span>
                             )}
                           </span>
-                          {/* Именные награды называют человека -- этого в
-                              списке у FTSee нет вовсе. */}
+                          {/* Именные награды вручают человеку, а не команде,
+                              и без имени запись теряет то, за что её дали. */}
                           {award.person && (
                             <span className="block truncate text-[13px] text-muted">{award.person}</span>
                           )}
