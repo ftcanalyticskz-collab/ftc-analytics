@@ -26,11 +26,11 @@ export function HomeTitle({ tagline }: { tagline: string }) {
   return (
     <div className="text-center sm:pt-1">
       <h1 className="flex items-center justify-center gap-2 text-[21px] font-extrabold uppercase leading-none tracking-[0.1em] text-ink sm:gap-4 sm:text-[46px] sm:tracking-[0.18em]">
-        <span className="text-crimson">
+        <span className="text-crimsonText">
           <Mark size={44} className="h-[34px] w-[34px] shrink-0 sm:h-[58px] sm:w-[58px]" />
         </span>
         <span>
-          FTC <span className="text-crimson">Analytics</span>
+          FTC <span className="text-crimsonText">Analytics</span>
         </span>
       </h1>
 

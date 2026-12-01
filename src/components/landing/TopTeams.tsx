@@ -35,7 +35,7 @@ export function TopTeams({
       action={
         <LocaleLink
           href={`/${season}/teams`}
-          className="text-[13px] text-muted transition hover:text-crimson"
+          className="text-[13px] text-muted transition hover:text-crimsonText"
         >
           {t.home.seeAll} {'→'}
         </LocaleLink>
@@ -58,7 +58,7 @@ export function TopTeams({
                 <Flag code={countryCode(row.country)!} title={row.country ?? ''} size="sm" />
               )}
 
-              <span className="nums shrink-0 text-[13px] font-bold text-crimson sm:text-[14px]">
+              <span className="nums shrink-0 text-[13px] font-bold text-crimsonText sm:text-[14px]">
                 {row.teamNumber}
               </span>
 

@@ -163,7 +163,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       className={cx(
         'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] font-bold transition',
-        active ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimson/70 hover:text-crimson',
+        active ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimsonText/70 hover:text-crimsonText',
       )}
     >
       {children}

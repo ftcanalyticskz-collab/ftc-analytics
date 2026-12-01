@@ -294,7 +294,7 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
                 <td className="hidden max-w-[12rem] px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
                   <LocaleLink
                     href={`/${season}/events/${row.eventCode}`}
-                    className="block truncate text-ink transition hover:text-crimson"
+                    className="block truncate text-ink transition hover:text-crimsonText"
                   >
                     {row.eventName}
                   </LocaleLink>
@@ -380,7 +380,7 @@ function SortHeader({
           what every table of this shape does. */}
       <LocaleLink
         href={href({ sort: column, desc: active ? !desc : true, page: 1 })}
-        className="inline-flex items-center gap-1 transition hover:text-crimson"
+        className="inline-flex items-center gap-1 transition hover:text-crimsonText"
       >
         {label}
         <span aria-hidden className={cx('text-[11.5px]', !active && 'opacity-40')}>
@@ -414,7 +414,7 @@ function PageLink({
     <LocaleLink
       href={href}
       aria-label={label}
-      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimson"
+      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
     >
       {children}
     </LocaleLink>
@@ -436,7 +436,7 @@ function DirLink({ label, active, href }: { label: string; active: boolean; href
       aria-current={active ? 'true' : undefined}
       className={cx(
         'px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-[0.1em] transition',
-        active ? 'bg-crimson/15 text-crimson' : 'text-dim hover:text-crimson',
+        active ? 'bg-crimson/15 text-crimsonText' : 'text-dim hover:text-crimsonText',
       )}
     >
       {label}

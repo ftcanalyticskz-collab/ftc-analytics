@@ -68,7 +68,7 @@ export function AdminLogin({ configured, t }: { configured: boolean; t: Dict }) 
         <button
           type="submit"
           disabled={busy || password.length === 0}
-          className="rounded-lg border border-crimson/50 bg-crimson/15 px-4 py-2 text-[13px] font-bold uppercase tracking-[0.08em] text-crimson transition hover:bg-crimson/25 disabled:opacity-40"
+          className="rounded-lg border border-crimson/50 bg-crimson/15 px-4 py-2 text-[13px] font-bold uppercase tracking-[0.08em] text-crimsonText transition hover:bg-crimson/25 disabled:opacity-40"
         >
           {t.admin.enter}
         </button>

@@ -384,7 +384,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
               занимает ширину одной буквы. */}
           <span
             aria-hidden
-            className="order-2 flex flex-col justify-center self-stretch text-[13px] font-extrabold leading-[1.15] tracking-[0.08em] text-crimson sm:text-[16px]"
+            className="order-2 flex flex-col justify-center self-stretch text-[13px] font-extrabold leading-[1.15] tracking-[0.08em] text-crimsonText sm:text-[16px]"
           >
             {teamTag(profile.name, profile.number)
               .split('')
@@ -427,7 +427,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
               {elite.now.worlds.has(profile.number) && (
                 <span
-                  className="inline-flex items-center gap-1 rounded-lg border border-crimson/40 bg-crimson/10 px-1.5 py-0.5 text-[11.5px] font-bold text-crimson sm:text-[14.5px]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-crimson/40 bg-crimson/10 px-1.5 py-0.5 text-[11.5px] font-bold text-crimsonText sm:text-[14.5px]"
                   title={t.nav.qualWorlds}
                 >
                   <WorldsMark title={t.nav.qualWorlds} size={12} />
@@ -451,7 +451,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     href={instagramUrl(instagramHandle)}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="flex min-w-0 items-center gap-1.5 text-crimson transition hover:underline"
+                    className="flex min-w-0 items-center gap-1.5 text-crimsonText transition hover:underline"
                   >
                     <span aria-hidden>{'\u{1F4F7}'}</span>
                     <span className="min-w-0 truncate">@{instagramHandle}</span>
@@ -464,7 +464,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   aria-expanded={mediaOpen}
                   className={cx(
                     'flex items-center gap-1 text-[12px] font-bold uppercase tracking-[0.08em] transition sm:text-[15px]',
-                    mediaOpen ? 'text-crimson' : 'text-dim hover:text-crimson',
+                    mediaOpen ? 'text-crimsonText' : 'text-dim hover:text-crimsonText',
                   )}
                 >
                   <svg aria-hidden viewBox="0 0 24 24" width={11} height={11} fill="currentColor">
@@ -666,7 +666,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
               {worldRank && rankedTeams ? (
                 <div>
                   <div className="flex items-end gap-3">
-                    <div className="nums text-[40px] font-black leading-none tracking-tight text-crimson">
+                    <div className="nums text-[40px] font-black leading-none tracking-tight text-crimsonText">
                       #{worldRank.toLocaleString(locale)}
                     </div>
                     <div className="pb-1 text-[13px] text-muted">
@@ -760,7 +760,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   <header className="flex items-center justify-between gap-3 border-y border-hairline bg-panel2 px-3 py-2 first:border-t-0">
                     <LocaleLink
                       href={`/${group.season}/teams/${teamNumber}`}
-                      className="truncate text-[13px] font-bold uppercase tracking-wide text-ink transition hover:text-crimson"
+                      className="truncate text-[13px] font-bold uppercase tracking-wide text-ink transition hover:text-crimsonText"
                     >
                       {seasonLabel(group.season)}
                     </LocaleLink>
@@ -792,7 +792,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                               </>
                             )}
                           </span>
-                          <span className="nums w-16 shrink-0 text-right text-[13px] font-bold text-crimson">
+                          <span className="nums w-16 shrink-0 text-right text-[13px] font-bold text-crimsonText">
                             {fmt(entry.performance.opr, 1)}
                           </span>
                         </LocaleLink>
@@ -997,7 +997,7 @@ function MetricCard({
       <div
         className={cx(
           'nums font-black leading-none tracking-tight',
-          lead ? 'text-[30px] text-crimson' : 'text-[24px] text-ink',
+          lead ? 'text-[30px] text-crimsonText' : 'text-[24px] text-ink',
         )}
       >
         {fmt(value, 1)}
@@ -1040,7 +1040,7 @@ function Figure({
   return (
     <div className="min-w-0">
       <div className="label">{label}</div>
-      <div className={cx('nums text-xl font-bold tracking-tight', tone === 'crimson' ? 'text-crimson' : 'text-ink')}>
+      <div className={cx('nums text-xl font-bold tracking-tight', tone === 'crimson' ? 'text-crimsonText' : 'text-ink')}>
         {value}
       </div>
       {note && <div className="truncate text-[12.5px] text-dim">{note}</div>}
@@ -1060,7 +1060,7 @@ function Figure({
               href={`/${where.season}/events/${where.eventCode}/matches/${encodeURIComponent(where.matchKey)}`}
               prefetch={false}
               title={openLabel}
-              className="mt-1 inline-flex items-center gap-1 rounded-lg border border-hairline bg-panel2 px-2 py-0.5 text-[12px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="mt-1 inline-flex items-center gap-1 rounded-lg border border-hairline bg-panel2 px-2 py-0.5 text-[12px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               <span className="nums">{where.matchLabel ?? where.matchKey}</span>
               <span aria-hidden>&rarr;</span>

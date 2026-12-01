@@ -23,7 +23,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
             )}
             <li className="min-w-0">
               {item.href ? (
-                <LocaleLink href={item.href} className="truncate text-muted transition hover:text-crimson">
+                <LocaleLink href={item.href} className="truncate text-muted transition hover:text-crimsonText">
                   {item.label}
                 </LocaleLink>
               ) : (

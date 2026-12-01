@@ -74,13 +74,13 @@ export function AwardsTimeline({
                   {meta.icon}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold text-crimson">
+                  <span className="block text-[15px] font-bold text-crimsonText">
                     {role ? role.label[lang] : meta.label}
                   </span>
                   <span className="block truncate text-[13.5px] text-muted">{award.eventName ?? award.eventCode}</span>
                 </span>
                 {role && (
-                  <span className="nums shrink-0 rounded bg-crimson/15 px-1.5 py-0.5 text-[12.5px] font-bold text-crimson">
+                  <span className="nums shrink-0 rounded bg-crimson/15 px-1.5 py-0.5 text-[12.5px] font-bold text-crimsonText">
                     {role.code}
                   </span>
                 )}
@@ -150,7 +150,7 @@ export function AwardsTimeline({
 
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-baseline gap-x-2">
-                              <span className={cx('text-[14px] font-semibold', major ? 'text-crimson' : 'text-ink')}>
+                              <span className={cx('text-[14px] font-semibold', major ? 'text-crimsonText' : 'text-ink')}>
                                 {role ? role.label[lang] : meta.label}
                               </span>
                               {placement && (
@@ -159,7 +159,7 @@ export function AwardsTimeline({
                                 </span>
                               )}
                               {role && (
-                                <span className="nums rounded bg-crimson/10 px-1.5 py-0.5 text-[12.5px] font-bold text-crimson">
+                                <span className="nums rounded bg-crimson/10 px-1.5 py-0.5 text-[12.5px] font-bold text-crimsonText">
                                   {role.code}
                                 </span>
                               )}

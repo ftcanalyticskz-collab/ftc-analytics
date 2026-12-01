@@ -41,7 +41,7 @@ export function StoryCard({ story, t, locale }: { story: Story; t: Dict; locale:
 
         {/* Ответ -- крупно и сразу: карточка существует ради него. */}
         <p className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
-          <span className="nums text-[24px] font-bold leading-none tracking-tight text-crimson sm:text-[28px]">
+          <span className="nums text-[24px] font-bold leading-none tracking-tight text-crimsonText sm:text-[28px]">
             {value}
           </span>
           {headline?.of && <span className="min-w-0 truncate text-[13.5px] text-muted">{headline.of}</span>}
@@ -80,7 +80,7 @@ export function StoryCard({ story, t, locale }: { story: Story; t: Dict; locale:
 
         <p
           className={cx(
-            'mt-auto pt-3 text-[13px] text-muted transition group-hover:text-crimson',
+            'mt-auto pt-3 text-[13px] text-muted transition group-hover:text-crimsonText',
             story.rows.length === 0 && 'pt-2',
           )}
         >

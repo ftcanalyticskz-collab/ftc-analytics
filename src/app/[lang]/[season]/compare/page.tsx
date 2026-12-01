@@ -100,7 +100,7 @@ export default async function ComparePage({ params, searchParams }: PageProps) {
 
         <p className="px-1 text-[13px] leading-relaxed text-dim">
           {t.compare.note}{' '}
-          <LocaleLink href={`/${season}/teams`} className="underline decoration-dotted hover:text-crimson">
+          <LocaleLink href={`/${season}/teams`} className="underline decoration-dotted hover:text-crimsonText">
             {t.nav.teams}
           </LocaleLink>
           .

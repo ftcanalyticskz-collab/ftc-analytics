@@ -90,7 +90,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     scheduledAt: match.scheduledAt,
     red: summaryOf(match, 'red'),
     blue: summaryOf(match, 'blue'),
-    rp: rpFlags(match.red.raw, match.blue.raw),
+    rp: rpFlags(match.red.raw, match.blue.raw, match.red.total, match.blue.total),
     // Разбор по задачам -- та же таблица, что на странице матча: окно теперь
     // отвечает на «за что эти очки», не уводя со списка.
     rows: phaseRows(match.red.raw, match.blue.raw),

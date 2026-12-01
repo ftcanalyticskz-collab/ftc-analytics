@@ -45,7 +45,7 @@ export default async function ApiDocsPage({ params }: PageProps) {
         {ENDPOINTS.map((entry) => (
           <div key={entry.path} className="rounded-lg border border-hairline bg-panel2/40 p-3">
             <p className="nums text-[13.5px]">
-              <span className="mr-2 rounded bg-crimson/15 px-1.5 py-0.5 text-[12.5px] font-bold text-crimson">{entry.method}</span>
+              <span className="mr-2 rounded bg-crimson/15 px-1.5 py-0.5 text-[12.5px] font-bold text-crimsonText">{entry.method}</span>
               <span className="font-semibold text-ink">{entry.path}</span>
             </p>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{entry.what}</p>

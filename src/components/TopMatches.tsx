@@ -118,7 +118,7 @@ export function TopMatches({
                     series={row.series}
                     level={row.level}
                     labels={matchDialogLabels(t)}
-                    className="nums font-bold text-dim underline-offset-4 transition hover:text-crimson hover:underline"
+                    className="nums font-bold text-dim underline-offset-4 transition hover:text-crimsonText hover:underline"
                   >
                     {row.place ?? '·'}
                   </MatchScoreDialog>
@@ -130,7 +130,7 @@ export function TopMatches({
                       <LocaleLink
                         key={team.number}
                         href={`/${season}/teams/${team.number}`}
-                        className="flex min-w-0 items-center gap-2 transition hover:text-crimson"
+                        className="flex min-w-0 items-center gap-2 transition hover:text-crimsonText"
                       >
                         <TeamAvatar teamNumber={team.number} season={season} size={20} />
                         {countryCode(team.country) && (
@@ -153,7 +153,7 @@ export function TopMatches({
                 <td className="hidden max-w-[16rem] px-1.5 py-1 sm:px-3 sm:py-2 sm:table-cell">
                   <LocaleLink
                     href={`/${season}/events/${row.eventCode}`}
-                    className="block truncate text-muted transition hover:text-crimson"
+                    className="block truncate text-muted transition hover:text-crimsonText"
                     title={row.eventName ?? row.eventCode}
                   >
                     {row.eventName ?? row.eventCode}
@@ -242,7 +242,7 @@ function DirLink({ label, active, href }: { label: string; active: boolean; href
       aria-current={active ? 'true' : undefined}
       className={cx(
         'px-2.5 py-1 text-[12.5px] font-bold uppercase tracking-[0.1em] transition',
-        active ? 'bg-crimson/15 text-crimson' : 'text-dim hover:text-crimson',
+        active ? 'bg-crimson/15 text-crimsonText' : 'text-dim hover:text-crimsonText',
       )}
     >
       {label}
@@ -273,7 +273,7 @@ function PageLink({
     <LocaleLink
       href={href}
       aria-label={label}
-      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimson"
+      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
     >
       {children}
     </LocaleLink>

@@ -54,7 +54,7 @@ function Subject({ row }: { row: StoryRow }) {
   if (row.teamNumber === null) return inside;
 
   return (
-    <LocaleLink href={`/teams/${row.teamNumber}`} className="block transition hover:text-crimson">
+    <LocaleLink href={`/teams/${row.teamNumber}`} className="block transition hover:text-crimsonText">
       {inside}
     </LocaleLink>
   );
@@ -118,7 +118,7 @@ export function StoryTable({ story, t, locale }: { story: Story; t: Dict; locale
               <th
                 key={column.key}
                 scope="col"
-                className={cx('label pb-2 pl-3 text-right', column.lead && 'text-crimson')}
+                className={cx('label pb-2 pl-3 text-right', column.lead && 'text-crimsonText')}
               >
                 {columns[column.label] ?? column.label}
               </th>

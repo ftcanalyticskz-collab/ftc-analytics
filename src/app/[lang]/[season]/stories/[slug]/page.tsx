@@ -62,7 +62,7 @@ export default async function StoryPage({ params }: PageProps) {
           <>
             <LocaleLink
               href={`/${season}/stories`}
-              className="label transition hover:text-crimson"
+              className="label transition hover:text-crimsonText"
             >
               {'←'} {t.stories.backToAll}
             </LocaleLink>

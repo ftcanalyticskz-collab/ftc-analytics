@@ -293,7 +293,7 @@ function TeamTable({
                 <td className="px-2 py-2 sm:px-3">
                   <LocaleLink
                     href={`/${season}/teams/${row.teamNumber}`}
-                    className="flex min-w-0 items-center gap-1.5 transition hover:text-crimson"
+                    className="flex min-w-0 items-center gap-1.5 transition hover:text-crimsonText"
                   >
                     <TeamAvatar teamNumber={row.teamNumber} season={season} size={20} />
                     <span className="font-bold text-ink">{row.teamNumber}</span>
@@ -478,7 +478,7 @@ function AllianceTable({
                   <td className="px-2 py-1.5 sm:px-3">
                     <LocaleLink
                       href={`/${season}/teams/${team.teamNumber}`}
-                      className="flex min-w-0 items-center gap-1.5 transition hover:text-crimson"
+                      className="flex min-w-0 items-center gap-1.5 transition hover:text-crimsonText"
                     >
                       <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
                       <span className="font-bold text-ink">{team.teamNumber}</span>
@@ -634,7 +634,7 @@ function TopMatchTable({
                       <LocaleLink
                         key={team.teamNumber}
                         href={`/${season}/teams/${team.teamNumber}`}
-                        className="flex min-w-0 items-center gap-1 transition hover:text-crimson"
+                        className="flex min-w-0 items-center gap-1 transition hover:text-crimsonText"
                       >
                         <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
                         <span className="font-bold text-ink">{team.teamNumber}</span>
@@ -656,7 +656,7 @@ function TopMatchTable({
                     matchKey={row.matchKey}
                     labels={dialogLabels}
                     title={dialogLabels.title}
-                    className="font-semibold text-muted underline-offset-4 transition hover:text-crimson hover:underline"
+                    className="font-semibold text-muted underline-offset-4 transition hover:text-crimsonText hover:underline"
                   >
                     {row.matchLabel}
                   </MatchScoreDialog>

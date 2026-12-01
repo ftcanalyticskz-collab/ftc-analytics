@@ -70,7 +70,7 @@ export function ForecastBoard({
                 // a hundred of them: a hundred requests for pages almost nobody opens,
                 // fired while someone is only reading the scores.
                 prefetch={false}
-                className="nums text-[14px] font-bold text-ink transition hover:text-crimson"
+                className="nums text-[14px] font-bold text-ink transition hover:text-crimsonText"
               >
                 {match.label}
               </LocaleLink>

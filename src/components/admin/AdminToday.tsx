@@ -72,10 +72,10 @@ export async function AdminToday({ season, t }: { season: number; t: Dict }) {
         /* Оба раздела только для админа, и в общем меню их больше нет:
            заходят в них отсюда. */
         <span className="flex flex-wrap gap-x-3 gap-y-1">
-          <LocaleLink href={`/${season}/today`} className="text-[12.5px] text-crimson transition hover:underline">
+          <LocaleLink href={`/${season}/today`} className="text-[12.5px] text-crimsonText transition hover:underline">
             {t.today.title} {'→'}
           </LocaleLink>
-          <LocaleLink href={`/${season}/stories`} className="text-[12.5px] text-crimson transition hover:underline">
+          <LocaleLink href={`/${season}/stories`} className="text-[12.5px] text-crimsonText transition hover:underline">
             {t.stories.title} {'→'}
           </LocaleLink>
         </span>
@@ -99,7 +99,7 @@ export async function AdminToday({ season, t }: { season: number; t: Dict }) {
                   <span className="font-mono text-[13px] font-bold text-ink">{event.code}</span>
                   <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{event.name}</span>
                   {event.activity === 'live' && (
-                    <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-crimson">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-crimsonText">
                       {t.today.tabLive}
                     </span>
                   )}

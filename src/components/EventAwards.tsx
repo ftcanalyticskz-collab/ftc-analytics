@@ -122,7 +122,7 @@ export function EventAwards({
                   <span className="text-lg" aria-hidden>
                     {winning ? '\u{1F3C6}' : '\u{1F948}'}
                   </span>
-                  <span className={cx('text-[14px] font-bold', winning ? 'text-crimson' : 'text-muted')}>
+                  <span className={cx('text-[14px] font-bold', winning ? 'text-crimsonText' : 'text-muted')}>
                     {winning ? t.eventAwards.winningAlliance : t.eventAwards.finalistAlliance}
                   </span>
                 </div>
@@ -151,7 +151,7 @@ export function EventAwards({
                           <span
                             className={cx(
                               'nums mr-4 shrink-0 rounded px-1.5 py-0.5 text-[12.5px] font-bold',
-                              winning ? 'bg-crimson/15 text-crimson' : 'bg-panel2 text-dim',
+                              winning ? 'bg-crimson/15 text-crimsonText' : 'bg-panel2 text-dim',
                             )}
                           >
                             {role.code}
@@ -264,7 +264,7 @@ export function EventAwards({
                         <TeamAvatar teamNumber={award.teamNumber} season={season} size={24} />
 
                         <span className="min-w-0 flex-1">
-                          <span className="nums block text-[14px] font-bold text-crimson">
+                          <span className="nums block text-[14px] font-bold text-crimsonText">
                             {award.teamNumber}
                             {names.get(award.teamNumber) && (
                               <span className="ml-2 text-[14px] font-semibold text-ink">

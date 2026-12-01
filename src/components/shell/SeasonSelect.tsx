@@ -102,7 +102,7 @@ export function SeasonSelect({
         className={cx(
           'flex min-w-0 items-center gap-2 transition',
           inline
-            ? 'rounded-lg border border-transparent px-1.5 py-0.5 text-[15px] font-semibold text-crimson hover:border-crimson/40 hover:bg-crimson/5'
+            ? 'rounded-lg border border-transparent px-1.5 py-0.5 text-[15px] font-semibold text-crimsonText hover:border-crimson/40 hover:bg-crimson/5'
             : 'h-8 w-full rounded-lg border border-hairline bg-panel2 px-1.5 text-[13px] font-semibold text-ink hover:border-crimson/40 sm:h-9 sm:px-2 sm:text-[13.5px] sm:w-[11rem]',
           pending && 'opacity-60',
         )}
@@ -111,7 +111,7 @@ export function SeasonSelect({
         <span className={cx('min-w-0 truncate text-left', inline ? 'nums' : 'flex-1')}>
           {inline ? `${current.game} ${current.years}` : current.years}
         </span>
-        <span aria-hidden className={cx('text-[11.5px]', inline ? 'text-crimson/70' : 'text-dim')}>
+        <span aria-hidden className={cx('text-[11.5px]', inline ? 'text-crimsonText/70' : 'text-dim')}>
           ▼
         </span>
       </button>

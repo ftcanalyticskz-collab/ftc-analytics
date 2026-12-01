@@ -110,7 +110,7 @@ export function MatchBoard({
 
                 {pending ? (
                   <span className="ml-auto flex shrink-0 items-baseline gap-1 rounded-md border border-crimson/35 bg-crimson/10 px-2 py-0.5">
-                    <span className="nums text-[13px] font-bold text-crimson">{when ? when.time : '--'}</span>
+                    <span className="nums text-[13px] font-bold text-crimsonText">{when ? when.time : '--'}</span>
                     {when && <span className="nums text-[10.5px] font-semibold text-dim">{when.day}</span>}
                     {match.field && <span className="text-[10.5px] text-dim">{match.field}</span>}
                   </span>
@@ -210,7 +210,7 @@ export function MatchBoard({
                       matchKey={match.key}
                       labels={matchDialogLabels(t)}
                       title={t.event.breakdownTitle}
-                      className="nums font-semibold text-ink underline-offset-4 transition hover:text-crimson hover:underline"
+                      className="nums font-semibold text-ink underline-offset-4 transition hover:text-crimsonText hover:underline"
                     >
                       {match.label}
                     </MatchScoreDialog>
@@ -221,7 +221,7 @@ export function MatchBoard({
                         «Result» стоит время из расписания и поле. */}
                     {pending ? (
                       <div className="w-32 rounded-lg border border-crimson/30 bg-crimson/10 px-2 py-1.5">
-                        <span className="nums block text-[15px] font-bold text-crimson">
+                        <span className="nums block text-[15px] font-bold text-crimsonText">
                           {when ? when.time : '--'}
                         </span>
                         <span className="nums block text-[11px] text-dim">
@@ -256,7 +256,7 @@ export function MatchBoard({
                       />
                       {/* Подпись, а не догадка: иначе по одному счёту никак
                           не понять, что он открывает разбор матча. */}
-                      <span className="flex items-center justify-center gap-1 pt-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-dim transition group-hover:text-crimson">
+                      <span className="flex items-center justify-center gap-1 pt-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-dim transition group-hover:text-crimsonText">
                         {t.event.colResult}
                         <span aria-hidden>{'›'}</span>
                       </span>
@@ -312,7 +312,7 @@ function ForecastLink({
       href={`/${season}/events/${code}?tab=predictions#match-${matchKey}`}
       prefetch={false}
       className={cx(
-        'flex items-center justify-center gap-1 rounded-lg border border-hairline bg-panel2/60 px-2 py-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson',
+        'flex items-center justify-center gap-1 rounded-lg border border-hairline bg-panel2/60 px-2 py-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText',
         className,
       )}
     >

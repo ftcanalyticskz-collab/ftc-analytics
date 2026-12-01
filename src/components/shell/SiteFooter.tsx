@@ -31,7 +31,7 @@ export function SiteFooter({ t }: { t: Dict }) {
                 <span className="truncate text-[15px] font-extrabold uppercase tracking-[0.04em] text-ink">
                   Celestial
                 </span>
-                <span className="nums text-[13px] font-bold text-crimson">#{TEAM}</span>
+                <span className="nums text-[13px] font-bold text-crimsonText">#{TEAM}</span>
               </span>
               <span className="mt-0.5 block truncate text-[13.5px] text-muted">{t.footer.teamSchool}</span>
               <span className="block truncate text-[13px] text-dim">{t.footer.teamPlace}</span>
@@ -39,7 +39,7 @@ export function SiteFooter({ t }: { t: Dict }) {
 
             <span
               aria-hidden
-              className="shrink-0 text-[14px] text-dim transition group-hover:text-crimson"
+              className="shrink-0 text-[14px] text-dim transition group-hover:text-crimsonText"
             >
               {'↗'}
             </span>

@@ -131,7 +131,7 @@ export function StatusBadge({
               <button
                 type="button"
                 onClick={() => setTold(false)}
-                className="mt-3 w-full rounded-lg border border-hairline py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+                className="mt-3 w-full rounded-lg border border-hairline py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
               >
                 {streamLabels.close}
               </button>

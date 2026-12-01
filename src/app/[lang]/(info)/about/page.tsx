@@ -34,7 +34,7 @@ export default async function AboutPage({ params }: PageProps) {
           </p>
           <p>
             Built by FTC team{' '}
-            <LocaleLink href="/teams/32728" className="text-crimson transition hover:underline">
+            <LocaleLink href="/teams/32728" className="text-crimsonText transition hover:underline">
               32728 Celestial
             </LocaleLink>{' '}
             (Burabay IT Bil, Shuchinsk, Kazakhstan).
@@ -67,7 +67,7 @@ export default async function AboutPage({ params }: PageProps) {
         <Panel title={t.nav.documentation} bodyClassName="space-y-3 text-[14px] leading-relaxed text-muted">
           <p>
             Official competition data (events, schedules, rankings, awards, standings, playoffs, results) comes from{' '}
-            <LocaleLink href="https://ftc-events.firstinspires.org/services/API" className="text-crimson underline decoration-dotted">
+            <LocaleLink href="https://ftc-events.firstinspires.org/services/API" className="text-crimsonText underline decoration-dotted">
               FTC Events
             </LocaleLink>
             , the FIRST API. FIRST asks that applications using it link back to that page, and the data may not be used
@@ -76,7 +76,7 @@ export default async function AboutPage({ params }: PageProps) {
           <p>
             Historical statistics, performance metrics and records are derived from official FIRST competition
             results,{' '}
-            <LocaleLink href="https://www.firstinspires.org/" className="text-crimson underline decoration-dotted">
+            <LocaleLink href="https://www.firstinspires.org/" className="text-crimsonText underline decoration-dotted">
               firstinspires.org
             </LocaleLink>
             .
@@ -87,7 +87,7 @@ export default async function AboutPage({ params }: PageProps) {
           </p>
           <p>
             What this site stores, and what it does not claim, is set out on the{' '}
-            <LocaleLink href="/legal" className="text-crimson underline decoration-dotted">
+            <LocaleLink href="/legal" className="text-crimsonText underline decoration-dotted">
               Legal &amp; Privacy
             </LocaleLink>{' '}
             page.
@@ -102,7 +102,7 @@ export default async function AboutPage({ params }: PageProps) {
           <LocaleLink
             href="/admin"
             prefetch={false}
-            className="rounded-lg border border-hairline px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-dim transition hover:border-crimson/50 hover:text-crimson"
+            className="rounded-lg border border-hairline px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-dim transition hover:border-crimson/50 hover:text-crimsonText"
           >
             {t.admin.title} {'→'}
           </LocaleLink>

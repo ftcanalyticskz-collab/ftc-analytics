@@ -66,7 +66,7 @@ export function EmbedButton({
           'flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-bold uppercase tracking-[0.1em] transition',
           tone === 'loud'
             ? 'bg-crimsonDeep text-white hover:opacity-90'
-            : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimson',
+            : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
         )}
       >
         {kind === 'video' ? '▶' : kind === 'pdf' ? '☰' : '⧉'} {label}
@@ -85,7 +85,7 @@ export function EmbedButton({
             href={source}
             target="_blank"
             rel="noreferrer noopener"
-            className="shrink-0 text-[13px] font-semibold text-muted transition hover:text-crimson"
+            className="shrink-0 text-[13px] font-semibold text-muted transition hover:text-crimsonText"
           >
             {sourceLabel} {'↗'}
           </a>
@@ -109,7 +109,7 @@ export function EmbedButton({
                 target="_blank"
                 rel="noreferrer noopener"
                 onClick={() => setOpen(false)}
-                className="block w-full rounded-lg border border-hairline px-3 py-3 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+                className="block w-full rounded-lg border border-hairline px-3 py-3 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
               >
                 {choice.away} {'↗'}
               </a>

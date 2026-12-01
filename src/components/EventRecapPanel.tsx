@@ -91,7 +91,7 @@ export function EventRecapPanel({
     <section className="mb-4 rounded-2xl border border-hairline bg-panel p-3 sm:p-4">
       <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="label text-crimson">{t.eventAwards.tournamentResults}</span>
+          <span className="label text-crimsonText">{t.eventAwards.tournamentResults}</span>
           <h2 className="truncate text-[20px] font-extrabold leading-tight text-ink sm:text-[24px]">
             {event.name}
           </h2>
@@ -106,7 +106,7 @@ export function EventRecapPanel({
           <span className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel2 px-2 py-1.5">
             <Mark size={16} />
             <span className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-white">
-              FTC <span className="text-crimson">Analytics</span>
+              FTC <span className="text-crimsonText">Analytics</span>
             </span>
           </span>
           {/* eslint-disable-next-line @next/next/no-img-element -- знак сезона
@@ -225,7 +225,7 @@ export function EventRecapPanel({
         <a
           href={`/api/recap/event/${event.season}/${event.code}`}
           download={`ftc-${event.code}-${event.season}.png`}
-          className="rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[13px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimson"
+          className="rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[13px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
         >
           {t.predict.recapDownload}
         </a>
@@ -417,7 +417,7 @@ function Extreme({
 
       <div className="mt-1 flex items-baseline gap-2">
         <span className="nums text-[13px] font-bold text-muted">{entry.match.label}</span>
-        <span className="nums text-[14px] font-bold text-crimson">
+        <span className="nums text-[14px] font-bold text-crimsonText">
           {entry.match.red.total} : {entry.match.blue.total}
         </span>
       </div>
@@ -427,7 +427,7 @@ function Extreme({
           <LocaleLink
             key={`${participant.alliance}-${participant.teamNumber}`}
             href={`/${season}/teams/${participant.teamNumber}`}
-            className="flex min-w-0 items-center gap-1 transition hover:text-crimson"
+            className="flex min-w-0 items-center gap-1 transition hover:text-crimsonText"
           >
             <span
               className={cx(

@@ -310,7 +310,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               <LocaleLink
                 href={`/${season}/events/${code}/matches/${encodeURIComponent(statistics.highestScore.matchKey)}`}
                 prefetch={false}
-                className="chip border-crimson/40 text-crimson transition hover:bg-crimson/10"
+                className="chip border-crimson/40 text-crimsonText transition hover:bg-crimson/10"
                 title={statistics.highestScore.label}
               >
                 {t.event.highestScore}{' '}
@@ -336,7 +336,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                 href={liveStream}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-lg border border-crimson/40 bg-crimson/10 px-3 py-2 text-[13px] font-bold uppercase tracking-[0.12em] text-crimson transition hover:bg-crimson/20"
+                className="rounded-lg border border-crimson/40 bg-crimson/10 px-3 py-2 text-[13px] font-bold uppercase tracking-[0.12em] text-crimsonText transition hover:bg-crimson/20"
               >
                 {t.event.watchStream}
               </a>
@@ -356,7 +356,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                   'rounded-lg border px-3 py-2 text-[13px] font-bold uppercase tracking-[0.12em] transition',
                   showRecap
                     ? 'border-crimson bg-crimson text-white'
-                    : 'border-hairline text-muted hover:border-crimson/50 hover:text-crimson',
+                    : 'border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
                 )}
               >
                 {t.event.recapPng}
@@ -510,7 +510,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                               растягивает колонку. */}
                           <LocaleLink
                             href={`/${season}/teams/${row.teamNumber}`}
-                            className="flex min-w-0 items-center gap-1.5 font-semibold text-ink transition hover:text-crimson sm:gap-2"
+                            className="flex min-w-0 items-center gap-1.5 font-semibold text-ink transition hover:text-crimsonText sm:gap-2"
                           >
                             <TeamAvatar teamNumber={row.teamNumber} season={season} size={20} />
                             <span className="shrink-0">{row.teamNumber}</span>
@@ -526,7 +526,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                         <td className="hidden px-1.5 py-1.5 text-right text-muted sm:table-cell sm:px-3 sm:py-2">
                           {fmt(row.avgScore, 0)}
                         </td>
-                        <td className="px-1.5 py-1.5 text-right text-crimson sm:px-3 sm:py-2">{fmt(row.opr, 1)}</td>
+                        <td className="px-1.5 py-1.5 text-right text-crimsonText sm:px-3 sm:py-2">{fmt(row.opr, 1)}</td>
                         <td className="hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
                           {fmt(row.autoOpr, 1)}
                         </td>
@@ -676,7 +676,7 @@ function Metric({ label, value, note, tone }: { label: string; value: string; no
   return (
     <div className="panel p-3.5">
       <div className="label">{label}</div>
-      <div className={cx('nums mt-0.5 text-2xl font-bold tracking-tight', tone === 'crimson' ? 'text-crimson' : 'text-ink')}>
+      <div className={cx('nums mt-0.5 text-2xl font-bold tracking-tight', tone === 'crimson' ? 'text-crimsonText' : 'text-ink')}>
         {value}
       </div>
       {note && <div className="truncate text-[13px] text-muted">{note}</div>}

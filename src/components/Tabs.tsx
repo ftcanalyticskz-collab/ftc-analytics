@@ -32,7 +32,7 @@ export function Tabs({
   const visible = tabs.filter((tab) => tab.available !== false);
 
   const accentClass = {
-    crimson: 'border-crimson text-crimson',
+    crimson: 'border-crimson text-crimsonText',
     plasma: 'border-plasma text-plasma',
     scarlet: 'border-scarlet text-scarlet',
     blush: 'border-blush text-blush',
@@ -67,7 +67,7 @@ export function Tabs({
                 isActive ? accentClass : 'border-transparent text-dim hover:text-ink',
               )}
             >
-              <span className={cx('flex h-[17px] items-center', !isActive && 'text-crimson/70')}>
+              <span className={cx('flex h-[17px] items-center', !isActive && 'text-crimsonText/70')}>
                 {tab.signal ? (
                   <span aria-hidden className={tab.signal === 'on' ? 'live-dot' : 'idle-dot'} />
                 ) : (

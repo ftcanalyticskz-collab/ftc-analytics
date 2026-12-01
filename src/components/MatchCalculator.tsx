@@ -617,7 +617,7 @@ export function MatchCalculator({ labels }: { labels: Labels }) {
               <span
                 className={cx(
                   'nums text-[26px] font-extrabold leading-none tracking-tight',
-                  phase === 'tele' && left <= FINAL ? 'text-crimson' : 'text-muted',
+                  phase === 'tele' && left <= FINAL ? 'text-crimsonText' : 'text-muted',
                 )}
               >
                 {clock}
@@ -627,7 +627,7 @@ export function MatchCalculator({ labels }: { labels: Labels }) {
             <span
               className={cx(
                 'nums text-[64px] font-extrabold leading-none tracking-tight sm:text-[88px]',
-                phase === 'tele' && left <= FINAL ? 'text-crimson' : 'text-ink',
+                phase === 'tele' && left <= FINAL ? 'text-crimsonText' : 'text-ink',
               )}
             >
               {clock}
@@ -653,7 +653,7 @@ export function MatchCalculator({ labels }: { labels: Labels }) {
             <button
               type="button"
               onClick={reset}
-              className="h-11 rounded-xl border border-hairline px-5 text-[14px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="h-11 rounded-xl border border-hairline px-5 text-[14px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {labels.reset}
             </button>
@@ -668,7 +668,7 @@ export function MatchCalculator({ labels }: { labels: Labels }) {
                 })
               }
               aria-pressed={sound}
-              className="h-11 rounded-xl border border-hairline px-5 text-[14px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="h-11 rounded-xl border border-hairline px-5 text-[14px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {labels.sound}: {sound ? 'on' : 'off'}
             </button>
@@ -679,7 +679,7 @@ export function MatchCalculator({ labels }: { labels: Labels }) {
               href={TIMER_ON_YOUTUBE}
               target="_blank"
               rel="noreferrer noopener"
-              className="flex h-11 items-center rounded-xl border border-hairline px-5 text-[14px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="flex h-11 items-center rounded-xl border border-hairline px-5 text-[14px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {labels.youtube}
             </a>
@@ -750,7 +750,7 @@ export function MatchCalculator({ labels }: { labels: Labels }) {
           setCounts({});
           setFouls({ red: 0, blue: 0 });
         }}
-        className="h-10 w-full rounded-xl border border-hairline text-[13px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimson"
+        className="h-10 w-full rounded-xl border border-hairline text-[13px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
       >
         {labels.clear}
       </button>
@@ -764,7 +764,7 @@ function Step({ label, onClick }: { label: string; onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="grid h-9 w-9 place-items-center rounded-lg border border-hairline bg-panel text-[16px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimson"
+      className="grid h-9 w-9 place-items-center rounded-lg border border-hairline bg-panel text-[16px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
     >
       {label}
     </button>

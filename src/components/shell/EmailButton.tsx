@@ -78,7 +78,7 @@ export function EmailButton({
           <div className="grid grid-cols-2 gap-2">
             <a
               href={`mailto:${email}`}
-              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {labels.mailApp}
             </a>
@@ -86,7 +86,7 @@ export function EmailButton({
               href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}`}
               target="_blank"
               rel="noreferrer noopener"
-              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {labels.gmail}
             </a>

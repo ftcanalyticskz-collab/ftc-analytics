@@ -122,7 +122,7 @@ export function MediaHub({
             href={searchUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className="rounded-lg border border-hairline px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+            className="rounded-lg border border-hairline px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
           >
             {labels.searchOn}
           </a>
@@ -133,7 +133,7 @@ export function MediaHub({
               scroll={false}
               aria-label={labels.close}
               title={labels.close}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline text-[15px] leading-none text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline text-[15px] leading-none text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               <span aria-hidden>{'\u2715'}</span>
             </LocaleLink>
@@ -153,7 +153,7 @@ export function MediaHub({
                 href={link.url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex max-w-full items-center gap-2 rounded-lg border border-hairline bg-panel2 px-2.5 py-1.5 text-[13.5px] text-ink transition hover:border-crimson/50 hover:text-crimson"
+                className="inline-flex max-w-full items-center gap-2 rounded-lg border border-hairline bg-panel2 px-2.5 py-1.5 text-[13.5px] text-ink transition hover:border-crimson/50 hover:text-crimsonText"
               >
                 <span aria-hidden>{link.icon}</span>
                 <span className="font-semibold">{link.label}</span>
@@ -191,7 +191,7 @@ export function MediaHub({
                     href={search.url}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel2 px-2.5 py-1.5 text-[13.5px] font-semibold text-ink transition hover:border-crimson/50 hover:text-crimson"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel2 px-2.5 py-1.5 text-[13.5px] font-semibold text-ink transition hover:border-crimson/50 hover:text-crimsonText"
                   >
                     <PlayMark />
                     {search.label}
@@ -264,7 +264,7 @@ export function MediaHub({
                   type="button"
                   onClick={() => setPlaying(null)}
                   aria-label={labels.close}
-                  className="shrink-0 rounded px-2 text-[16px] leading-none text-dim transition hover:text-crimson"
+                  className="shrink-0 rounded px-2 text-[16px] leading-none text-dim transition hover:text-crimsonText"
                 >
                   {'×'}
                 </button>
@@ -286,7 +286,7 @@ export function MediaHub({
                   href={playing.url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="text-[13px] font-semibold text-muted transition hover:text-crimson"
+                  className="text-[13px] font-semibold text-muted transition hover:text-crimsonText"
                 >
                   {labels.watchOn}
                 </a>
@@ -315,7 +315,7 @@ function Filter({
       aria-pressed={active}
       className={cx(
         'shrink-0 rounded-lg px-3 py-1.5 text-[13.5px] font-bold transition',
-        active ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimson/70 hover:text-crimson',
+        active ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimsonText/70 hover:text-crimsonText',
       )}
     >
       {children}
@@ -325,7 +325,7 @@ function Filter({
 
 function PlayMark({ size = 15 }: { size?: number }) {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" width={size} height={size} fill="currentColor" className="text-crimson">
+    <svg aria-hidden viewBox="0 0 24 24" width={size} height={size} fill="currentColor" className="text-crimsonText">
       <path d="M8 5.5v13l11-6.5z" />
     </svg>
   );

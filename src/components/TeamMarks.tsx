@@ -23,7 +23,7 @@ export function WorldsMark({
       height={size + 1}
       role="img"
       aria-label={title}
-      className={`inline-block shrink-0 align-middle ${tone === 'past' ? 'text-dim' : 'text-crimson'}`}
+      className={`inline-block shrink-0 align-middle ${tone === 'past' ? 'text-dim' : 'text-crimsonText'}`}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"

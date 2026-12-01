@@ -50,7 +50,7 @@ function EventRow({ event, t }: { event: LandingEvent; t: T }) {
           href={event.stream}
           target="_blank"
           rel="noreferrer noopener"
-          className="mx-3 mb-2.5 inline-flex items-center gap-1.5 rounded-lg border border-crimson/40 bg-crimson/10 px-2.5 py-1 text-[13px] font-bold uppercase tracking-[0.1em] text-crimson transition hover:bg-crimson/20"
+          className="mx-3 mb-2.5 inline-flex items-center gap-1.5 rounded-lg border border-crimson/40 bg-crimson/10 px-2.5 py-1 text-[13px] font-bold uppercase tracking-[0.1em] text-crimsonText transition hover:bg-crimson/20"
         >
           <span aria-hidden>{'▶'}</span>
           {t.watchLive}
@@ -91,7 +91,7 @@ function SeeAll({ href, label }: { href: string; label: string }) {
   return (
     <LocaleLink
       href={href}
-      className="text-[12px] font-bold uppercase tracking-[0.1em] text-dim transition hover:text-crimson sm:text-[12.5px]"
+      className="text-[12px] font-bold uppercase tracking-[0.1em] text-dim transition hover:text-crimsonText sm:text-[12.5px]"
     >
       {label} {'→'}
     </LocaleLink>

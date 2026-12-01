@@ -36,7 +36,7 @@ export function ReportProblem({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-9 rounded-lg border border-hairline px-3 text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+        className="h-9 rounded-lg border border-hairline px-3 text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
       >
         {label}
       </button>

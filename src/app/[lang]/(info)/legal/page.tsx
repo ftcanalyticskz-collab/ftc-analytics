@@ -175,7 +175,7 @@ function Ext({ href, children }: { href: string; children: React.ReactNode }) {
       href={href}
       target={external ? '_blank' : undefined}
       rel={external ? 'noreferrer noopener' : undefined}
-      className="text-crimson underline decoration-dotted transition hover:text-scarlet"
+      className="text-crimsonText underline decoration-dotted transition hover:text-scarlet"
     >
       {children}
     </LocaleLink>

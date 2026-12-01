@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import type { MatchForecast } from '@/lib/prediction';
 import { RpFlagStrip } from './RpFlagStrip';
 import { ScoreBreakdownTable } from './ScoreBreakdownTable';
-import type { PhaseScoreRow } from '@/lib/scoreRows';
+import type { PhaseScoreRow, RpFlag } from '@/lib/scoreRows';
 import { ForecastPanel, type ForecastLabels } from './ForecastPanel';
 import { countryCode } from '@/lib/flags';
 import { Flag } from './Flag';
@@ -34,8 +34,8 @@ interface MatchDetail {
   eventName: string;
   red: Side;
   blue: Side;
-  /** Задачи на бонусные RP и кто их выполнил. */
-  rp: { key: string; label: string; red: boolean; blue: boolean }[];
+  /** Очки рейтинга матча и кто их взял. */
+  rp: RpFlag[];
   /** Разбор по игровым задачам: строка на задачу, две фазы на альянс. */
   rows: PhaseScoreRow[];
   played: boolean;
@@ -366,7 +366,7 @@ export function MatchScoreDialog({
                     // a hundred of them: a hundred requests for pages almost nobody opens,
                     // fired while someone is only reading the scores.
                     prefetch={false}
-                    className="block text-right text-[13px] font-semibold text-crimson transition hover:underline"
+                    className="block text-right text-[13px] font-semibold text-crimsonText transition hover:underline"
                   >
                     {labels.fullPage} {'→'}
                   </LocaleLink>

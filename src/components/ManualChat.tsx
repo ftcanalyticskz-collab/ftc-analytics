@@ -49,7 +49,7 @@ export function ManualChat({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="w-full shrink-0 rounded-lg border border-crimson/50 bg-crimson/10 px-4 py-2 text-[13.5px] font-bold uppercase tracking-[0.1em] text-crimson transition hover:bg-crimson/20 sm:w-auto"
+          className="w-full shrink-0 rounded-lg border border-crimson/50 bg-crimson/10 px-4 py-2 text-[13.5px] font-bold uppercase tracking-[0.1em] text-crimsonText transition hover:bg-crimson/20 sm:w-auto"
         >
           {hint}
         </button>
@@ -64,7 +64,7 @@ export function ManualChat({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="shrink-0 rounded-lg border border-hairline px-2 py-1 text-[13px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimson"
+          className="shrink-0 rounded-lg border border-hairline px-2 py-1 text-[13px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
         >
           {close}
         </button>

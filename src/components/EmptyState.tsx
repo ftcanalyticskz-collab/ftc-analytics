@@ -60,7 +60,7 @@ export function EmptyAction({
   const classes = cx(
     'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold uppercase tracking-[0.1em] transition',
     tone === 'crimson'
-      ? 'border-crimson/40 bg-crimson/10 text-crimson hover:bg-crimson/20'
+      ? 'border-crimson/40 bg-crimson/10 text-crimsonText hover:bg-crimson/20'
       : 'border-blush/40 bg-blush/10 text-blush hover:bg-blush/20',
   );
 

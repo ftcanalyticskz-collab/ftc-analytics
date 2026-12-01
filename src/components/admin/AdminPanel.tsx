@@ -98,7 +98,7 @@ export function AdminPanel({
           <button
             type="button"
             onClick={logout}
-            className="text-[12px] font-bold uppercase tracking-[0.1em] text-dim transition hover:text-crimson"
+            className="text-[12px] font-bold uppercase tracking-[0.1em] text-dim transition hover:text-crimsonText"
           >
             {t.admin.logout}
           </button>
@@ -108,7 +108,7 @@ export function AdminPanel({
         <div className="flex flex-wrap items-center gap-2">
           <LocaleLink
             href={`/${season}/events/${code}`}
-            className="rounded-lg border border-hairline px-3 py-1.5 text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+            className="rounded-lg border border-hairline px-3 py-1.5 text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
           >
             {t.admin.openEvent} {'→'}
           </LocaleLink>
@@ -226,7 +226,7 @@ export function AdminPanel({
           type="button"
           onClick={save}
           disabled={state === 'saving'}
-          className="rounded-lg border border-crimson/50 bg-crimson/15 px-4 py-2 text-[13px] font-bold uppercase tracking-[0.08em] text-crimson transition hover:bg-crimson/25 disabled:opacity-40"
+          className="rounded-lg border border-crimson/50 bg-crimson/15 px-4 py-2 text-[13px] font-bold uppercase tracking-[0.08em] text-crimsonText transition hover:bg-crimson/25 disabled:opacity-40"
         >
           {state === 'saving' ? t.admin.saving : t.admin.save}
         </button>
@@ -253,7 +253,7 @@ function Choice({
     tone === 'yellow'
       ? 'border-gold/60 bg-gold/20 text-gold'
       : tone === 'red'
-        ? 'border-crimson/60 bg-crimson/20 text-crimson'
+        ? 'border-crimson/60 bg-crimson/20 text-crimsonText'
         : 'border-hairline bg-panel2 text-ink';
 
   return (

@@ -148,7 +148,7 @@ export default async function HubPage({ params, searchParams }: PageProps) {
                     <li key={team} className="flex items-center gap-2">
                       <LocaleLink
                         href={`/${season}/teams/${team}`}
-                        className="nums min-w-0 flex-1 truncate text-[13.5px] text-muted transition hover:text-crimson"
+                        className="nums min-w-0 flex-1 truncate text-[13.5px] text-muted transition hover:text-crimsonText"
                       >
                         {team}
                         {name ? ` — ${name}` : ''}
@@ -184,7 +184,7 @@ export default async function HubPage({ params, searchParams }: PageProps) {
                     />
                     <LocaleLink
                       href={`/${season}/events/${entry.code}`}
-                      className="min-w-0 flex-1 truncate text-[13.5px] text-muted transition hover:text-crimson"
+                      className="min-w-0 flex-1 truncate text-[13.5px] text-muted transition hover:text-crimsonText"
                     >
                       {entry.name}
                     </LocaleLink>
@@ -225,7 +225,7 @@ function WatchedTeam({ page, t, season, lang }: { page: TeamPage; t: Dict; seaso
         <div className="min-w-0">
           <LocaleLink
             href={`/${season}/teams/${profile.number}`}
-            className="flex flex-wrap items-center gap-2 transition hover:text-crimson"
+            className="flex flex-wrap items-center gap-2 transition hover:text-crimsonText"
           >
             <TeamAvatar teamNumber={profile.number} season={season} size={32} />
             <span className="nums text-lg font-bold text-ink">{profile.number}</span>
@@ -249,7 +249,7 @@ function WatchedTeam({ page, t, season, lang }: { page: TeamPage; t: Dict; seaso
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hairline pt-2.5">
         <div className="min-w-0">
           <div className="label">{t.header.worldRank}</div>
-          <div className="nums text-[15px] font-bold text-crimson">
+          <div className="nums text-[15px] font-bold text-crimsonText">
             {analytics.worldRank ? `#${analytics.worldRank}` : '--'}
             {analytics.worldRank && analytics.rankedTeams ? (
               <span className="ml-1 text-[13px] font-medium text-dim">
@@ -264,7 +264,7 @@ function WatchedTeam({ page, t, season, lang }: { page: TeamPage; t: Dict; seaso
           {latestAward && awardMetaInfo ? (
             <LocaleLink
               href={`/${latestAward.season}/events/${latestAward.eventCode}`}
-              className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[14px] transition hover:text-crimson"
+              className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[14px] transition hover:text-crimsonText"
             >
               <span aria-hidden>{awardMetaInfo.icon}</span>
               <span className="font-semibold text-ink">
@@ -286,7 +286,7 @@ function WatchedTeam({ page, t, season, lang }: { page: TeamPage; t: Dict; seaso
           <div className="flex flex-wrap items-center gap-2">
             <LocaleLink
               href={`/${standing.event.season}/events/${standing.event.code}`}
-              className="min-w-0 truncate text-[14px] text-muted transition hover:text-crimson"
+              className="min-w-0 truncate text-[14px] text-muted transition hover:text-crimsonText"
             >
               {standing.event.name}
             </LocaleLink>
@@ -341,7 +341,7 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: '
   return (
     <div className="min-w-0">
       <div className="label">{label}</div>
-      <div className={cx('nums truncate text-[15px] font-bold', tone === 'crimson' ? 'text-crimson' : 'text-ink')}>
+      <div className={cx('nums truncate text-[15px] font-bold', tone === 'crimson' ? 'text-crimsonText' : 'text-ink')}>
         {value}
       </div>
     </div>

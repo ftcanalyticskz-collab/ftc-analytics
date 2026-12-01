@@ -39,7 +39,7 @@ export function TodayStrip({
         </h2>
         <LocaleLink
           href={`/${season}/today`}
-          className="text-[13.5px] text-muted transition hover:text-crimson"
+          className="text-[13.5px] text-muted transition hover:text-crimsonText"
         >
           {t.today.seeAll} {'→'}
         </LocaleLink>

@@ -133,12 +133,12 @@ export function CompareBoard({
                 <th key={page.profile.number} className="px-2 py-2 sm:px-3">
                   <LocaleLink
                     href={`/${season}/teams/${page.profile.number}`}
-                    className="flex min-w-0 items-center gap-1.5 transition hover:text-crimson"
+                    className="flex min-w-0 items-center gap-1.5 transition hover:text-crimsonText"
                   >
                     <TeamAvatar teamNumber={page.profile.number} season={season} size={20} />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1">
-                        <span className="nums text-[13px] font-bold text-crimson sm:text-[14px]">
+                        <span className="nums text-[13px] font-bold text-crimsonText sm:text-[14px]">
                           {page.profile.number}
                         </span>
                         {countryCode(page.profile.country) && (
@@ -174,7 +174,7 @@ export function CompareBoard({
                       {/* Посчитано нами, а не взято у провайдера -- бриф
                           требует, чтобы это было видно. */}
                       {metric.derived && (
-                        <span title={t.compare.derived} className="text-[11.5px] text-crimson">
+                        <span title={t.compare.derived} className="text-[11.5px] text-crimsonText">
                           {'ƒ'}
                         </span>
                       )}

@@ -129,7 +129,7 @@ export function TypePicker({
               className={cx(
                 'mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[14px] transition',
                 value.length === 0
-                  ? 'bg-crimson/15 font-semibold text-crimson'
+                  ? 'bg-crimson/15 font-semibold text-crimsonText'
                   : 'text-muted hover:bg-panel2 hover:text-ink',
               )}
             >
@@ -200,7 +200,7 @@ function Row({
         aria-hidden
         className={cx(
           'flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[12.5px] font-bold',
-          checked || mixed ? 'border-crimson bg-crimson/20 text-crimson' : 'border-hairline bg-panel',
+          checked || mixed ? 'border-crimson bg-crimson/20 text-crimsonText' : 'border-hairline bg-panel',
         )}
       >
         {checked ? '✓' : mixed ? '–' : ''}

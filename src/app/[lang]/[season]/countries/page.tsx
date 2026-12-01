@@ -60,7 +60,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'cr
     <div className="panel flex h-full flex-col justify-between px-2 py-1.5 sm:px-3 sm:py-2">
       <div className="label leading-tight">{label}</div>
       <div
-        className={`nums mt-0.5 text-[15px] font-bold tracking-tight sm:text-xl ${tone === 'crimson' ? 'text-crimson' : 'text-ink'}`}
+        className={`nums mt-0.5 text-[15px] font-bold tracking-tight sm:text-xl ${tone === 'crimson' ? 'text-crimsonText' : 'text-ink'}`}
       >
         {value}
       </div>

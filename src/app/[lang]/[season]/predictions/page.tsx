@@ -155,7 +155,7 @@ export default async function PredictionsPage({ params, searchParams }: PageProp
                     <div className="min-w-0">
                       <LocaleLink
                         href={`/${season}/events/${page.event.code}`}
-                        className="flex min-w-0 items-center gap-2 text-[15px] font-bold text-ink transition hover:text-crimson"
+                        className="flex min-w-0 items-center gap-2 text-[15px] font-bold text-ink transition hover:text-crimsonText"
                       >
                         {countryCode(page.event.country) && (
                           <Flag code={countryCode(page.event.country)!} title={page.event.country ?? ''} />
@@ -185,7 +185,7 @@ export default async function PredictionsPage({ params, searchParams }: PageProp
                       </span>
                       <LocaleLink
                         href={`/${season}/events/${page.event.code}`}
-                        className="font-semibold text-crimson transition hover:underline"
+                        className="font-semibold text-crimsonText transition hover:underline"
                       >
                         {page.event.code}
                       </LocaleLink>

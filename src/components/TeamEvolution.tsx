@@ -179,7 +179,7 @@ export function TeamEvolution({
           <ul className="space-y-1.5">
             {insights.map((insight) => (
               <li key={insight.key} className="flex gap-2 text-[13.5px] leading-relaxed text-muted">
-                <span aria-hidden className="text-crimson">
+                <span aria-hidden className="text-crimsonText">
                   •
                 </span>
                 <span>{phrase(labels.insights[insight.key], insight.values)}</span>
@@ -236,11 +236,11 @@ function Header({
   const active = sort.key === column;
 
   return (
-    <th className={cx('px-3 py-2 font-semibold', active && 'text-crimson')}>
+    <th className={cx('px-3 py-2 font-semibold', active && 'text-crimsonText')}>
       <button
         type="button"
         onClick={() => onSort({ key: column, desc: active ? !sort.desc : true })}
-        className="inline-flex items-center gap-1 transition hover:text-crimson"
+        className="inline-flex items-center gap-1 transition hover:text-crimsonText"
       >
         {label}
         <span aria-hidden className={cx('text-[11.5px]', !active && 'opacity-40')}>
@@ -432,7 +432,7 @@ function LineChart({
           />
         ))}
 
-        <path d={line} fill="none" stroke="currentColor" className="text-crimson" strokeWidth="2" />
+        <path d={line} fill="none" stroke="currentColor" className="text-crimsonText" strokeWidth="2" />
 
         {usable.map((point, index) => (
           <g key={point.season}>

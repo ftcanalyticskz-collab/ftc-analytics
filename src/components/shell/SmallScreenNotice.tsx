@@ -62,7 +62,7 @@ export function SmallScreenNotice({ text, hide }: { text: string; hide: string }
         type="button"
         onClick={dismiss}
         aria-label={hide}
-        className="shrink-0 rounded px-1.5 text-[14px] leading-none text-dim transition hover:text-crimson"
+        className="shrink-0 rounded px-1.5 text-[14px] leading-none text-dim transition hover:text-crimsonText"
       >
         {'✕'}
       </button>

@@ -123,9 +123,10 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'timer',
     key: 'matchCalc',
     accent: 'plasma',
-    // Таймер нужен за столом судьи, а не каждый заход: страница осталась и
-    // открывается по ссылке, в постоянном списке слева её нет.
+    // Таймер нужен за столом судьи, а не каждый заход: в постоянном списке
+    // разделов его нет, он лежит в «Инструментах».
     inSidebar: false,
+    inTools: true,
     owns: (pathname) => startsWith(pathname, '/match-calc'),
   },
   {
@@ -160,6 +161,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'scouting',
     inSidebar: false,
+    inTools: true,
     href: '/scouting',
     icon: 'users',
     key: 'scouting',
@@ -204,9 +206,8 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'star',
     key: 'hub',
     accent: 'crimson',
-    // Логотип сверху ведёт на главную, а личный раздел открывается со своей
-    // страницы: в постоянном списке слева им не место.
     inSidebar: false,
+    inTools: true,
     owns: isHubPath,
   },
 ];
@@ -223,7 +224,7 @@ export function activeSection(pathname: string): NavSection | null {
 export const ACCENT_CLASS: Record<NavSection['accent'], { bar: string; icon: string; idle: string }> = {
   ftcBlue: { bar: 'bg-ftcBlue', icon: 'text-ftcBlue', idle: 'group-hover:text-ftcBlue' },
   plasma: { bar: 'bg-plasma', icon: 'text-plasma', idle: 'group-hover:text-plasma' },
-  crimson: { bar: 'bg-crimson', icon: 'text-crimson', idle: 'group-hover:text-crimson' },
+  crimson: { bar: 'bg-crimson', icon: 'text-crimsonText', idle: 'group-hover:text-crimsonText' },
   scarlet: { bar: 'bg-scarlet', icon: 'text-scarlet', idle: 'group-hover:text-scarlet' },
   blush: { bar: 'bg-blush', icon: 'text-blush', idle: 'group-hover:text-blush' },
   cyan: { bar: 'bg-cyan', icon: 'text-cyan', idle: 'group-hover:text-cyan' },

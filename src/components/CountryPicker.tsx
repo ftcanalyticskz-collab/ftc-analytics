@@ -198,7 +198,7 @@ function Option({
       onClick={onPick}
       className={cx(
         'flex w-full items-center gap-2 truncate rounded-lg px-2 py-2 text-left text-[14px] transition',
-        active ? 'bg-crimson/15 font-semibold text-crimson' : 'text-muted hover:bg-panel2 hover:text-ink',
+        active ? 'bg-crimson/15 font-semibold text-crimsonText' : 'text-muted hover:bg-panel2 hover:text-ink',
       )}
     >
       {children}

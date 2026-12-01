@@ -541,8 +541,14 @@ async function loadSeasonPhaseBests(teamNumber: number, season: number): Promise
      * управление и парковка приходят отдельными числами, поэтому все три
      * максимума настоящие.
      */
-    for (const entry of season_events) {
-      const matches = await loadMatches(stats, season, entry.code).catch(() => []);
+    const perEvent = await Promise.all(
+      season_events.map(async (entry) => ({
+        entry,
+        matches: await loadMatches(stats, season, entry.code).catch(() => []),
+      })),
+    );
+
+    for (const { entry, matches } of perEvent) {
       for (const match of matches) {
         const seat = match.participants.find((team) => team.teamNumber === teamNumber);
         if (!seat || !match.played) continue;

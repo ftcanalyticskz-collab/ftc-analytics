@@ -175,7 +175,7 @@ export function ComparePicker({
                   <button
                     type="button"
                     onClick={() => add(team.number)}
-                    className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel py-1 pl-1.5 pr-2 text-[13px] transition hover:border-crimson/50 hover:text-crimson"
+                    className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel py-1 pl-1.5 pr-2 text-[13px] transition hover:border-crimson/50 hover:text-crimsonText"
                   >
                     <TeamAvatar teamNumber={team.number} season={season} size={20} />
                     <span className="nums font-bold text-ink">{team.number}</span>

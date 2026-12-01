@@ -179,7 +179,7 @@ export function FieldModel({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-hairline bg-panel2/40 px-3 py-2.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:bg-panel2 hover:text-crimson"
+        className="flex w-full items-center justify-center gap-2 rounded-lg border border-hairline bg-panel2/40 px-3 py-2.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:bg-panel2 hover:text-crimsonText"
       >
         {'▣'} {openLabel}
       </button>
@@ -238,7 +238,7 @@ function ZoomButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="grid h-9 w-9 place-items-center rounded-lg border border-hairline bg-carbon/90 text-[15px] font-bold text-muted backdrop-blur transition hover:border-crimson/50 hover:text-crimson"
+      className="grid h-9 w-9 place-items-center rounded-lg border border-hairline bg-carbon/90 text-[15px] font-bold text-muted backdrop-blur transition hover:border-crimson/50 hover:text-crimsonText"
     >
       {children}
     </button>

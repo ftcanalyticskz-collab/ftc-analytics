@@ -85,7 +85,7 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
             </label>
             <button
               type="submit"
-              className="rounded-lg border border-hairline px-4 py-2 text-[13px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="rounded-lg border border-hairline px-4 py-2 text-[13px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {t.admin.load}
             </button>

@@ -179,14 +179,14 @@ export function SeasonRecapCard({
           <button
             type="button"
             onClick={download}
-            className="rounded-lg border border-crimson/50 bg-crimson/10 px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-crimson transition hover:bg-crimson/20"
+            className="rounded-lg border border-crimson/50 bg-crimson/10 px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-crimsonText transition hover:bg-crimson/20"
           >
             {saving ? `${labels.download}...` : labels.download}
           </button>
           <button
             type="button"
             onClick={share}
-            className="rounded-lg border border-hairline px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+            className="rounded-lg border border-hairline px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
           >
             {copied ? labels.copied : labels.share}
           </button>
@@ -299,7 +299,7 @@ function Head({
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="nums text-[30px] font-black leading-none text-crimson sm:text-[36px]">
+          <span className="nums text-[30px] font-black leading-none text-crimsonText sm:text-[36px]">
             {recap.teamNumber}
           </span>
           {countryCode(recap.country) && <Flag code={countryCode(recap.country)!} title={recap.country ?? ''} />}
@@ -318,7 +318,7 @@ function Head({
 
       <div className="flex shrink-0 flex-col items-end gap-1 sm:gap-1.5">
         <span className="whitespace-nowrap text-[11px] font-black leading-none text-ink sm:text-[15px]">
-          FTC <span className="text-crimson">ANALYTICS</span>
+          FTC <span className="text-crimsonText">ANALYTICS</span>
         </span>
         <img src={info.logo} alt={info.game} width={78} height={57} className="h-auto w-[52px] sm:w-[78px]" />
       </div>
@@ -377,7 +377,7 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
           <span className="nums text-[14px] font-extrabold text-ink sm:text-[15px]">
             {stats.events} {labels.events}
           </span>
-          <span className="nums text-[13px] font-bold text-crimson">
+          <span className="nums text-[13px] font-bold text-crimsonText">
             {stats.wins}-{stats.losses}-{stats.ties}
           </span>
         </div>
@@ -396,7 +396,7 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
         <Row
           lead={
             <>
-              <span className="nums text-[26px] font-black leading-none text-crimson sm:text-[34px]">
+              <span className="nums text-[26px] font-black leading-none text-crimsonText sm:text-[34px]">
                 {fmt(scopes.world.opr.value, 1)}
               </span>
               <span className="text-[12.5px] font-bold text-muted">{labels.opr}</span>
@@ -444,16 +444,16 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
             них провайдер не публикует, и три клетки «нет данных» подряд
             выглядели как сломанная таблица, а не как честный пропуск. */}
         <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-hairline px-2 py-2.5 sm:px-3">
-          <span className="nums text-[20px] font-black leading-none text-crimson">{fmt(recap.bestMatch, 0)}</span>
+          <span className="nums text-[20px] font-black leading-none text-crimsonText">{fmt(recap.bestMatch, 0)}</span>
           <span className="text-[12.5px] font-bold text-muted">{labels.bestMatch}</span>
         </div>
 
         <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 px-2 py-2.5 sm:px-3">
-          <span className="nums text-[20px] font-black leading-none text-crimson">
+          <span className="nums text-[20px] font-black leading-none text-crimsonText">
             {stats.winRate != null ? pct(stats.winRate, 1) : labels.noData}
           </span>
           <span className="text-[12.5px] font-bold text-muted">{labels.winRate}</span>
-          <span className="nums text-[20px] font-black leading-none text-crimson">{fmt(recap.totalPoints, 0)}</span>
+          <span className="nums text-[20px] font-black leading-none text-crimsonText">{fmt(recap.totalPoints, 0)}</span>
           <span className="text-[12.5px] font-bold text-muted">{labels.points}</span>
         </div>
       </div>
@@ -496,7 +496,7 @@ function EventTiles({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels
       <Tile label={labels.highestOprEvent}>
         {recap.bestEvent ? (
           <>
-            <span className="nums text-[17px] font-black leading-none text-crimson sm:text-[20px]">
+            <span className="nums text-[17px] font-black leading-none text-crimsonText sm:text-[20px]">
               {fmt(recap.bestEvent.opr, 1)}
             </span>
             <span className="block truncate text-[12.5px] font-bold text-ink sm:text-[14px]">
@@ -514,7 +514,7 @@ function EventTiles({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels
       <Tile label={labels.bestEvent}>
         {best ? (
           <>
-            <span className="nums text-[17px] font-black leading-none text-crimson sm:text-[20px]">
+            <span className="nums text-[17px] font-black leading-none text-crimsonText sm:text-[20px]">
               {best.rank ? `#${best.rank}` : labels.noData}
             </span>
             <span className="block truncate text-[12.5px] font-bold text-ink sm:text-[14px]">{best.name ?? best.code}</span>
@@ -600,7 +600,7 @@ function TrendBox({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels }
 
           return (
             <div key={point.eventCode} className="flex min-w-0 flex-1 flex-col items-center">
-              <span className={cx('nums text-[16px] font-black', best ? 'text-crimson' : 'text-ink')}>
+              <span className={cx('nums text-[16px] font-black', best ? 'text-crimsonText' : 'text-ink')}>
                 {fmt(point.opr, 1)}
               </span>
               <div className="mt-1.5 flex h-[96px] w-full items-end border-b border-hairline sm:h-[124px]">
@@ -649,7 +649,7 @@ function CompareBox({
         <thead className="text-dim">
           <tr>
             <th className="w-full py-1 pr-2 font-semibold" />
-            <th className="px-2 py-1 text-right font-semibold text-crimson">{recap.season}</th>
+            <th className="px-2 py-1 text-right font-semibold text-crimsonText">{recap.season}</th>
             <th className="px-2 py-1 text-right font-semibold">{against.season}</th>
           </tr>
         </thead>

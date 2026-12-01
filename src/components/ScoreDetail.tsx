@@ -26,7 +26,8 @@ export function ScoreDetail({
   t: Dict;
 }) {
   const rows = phaseRows(red.raw, blue.raw);
-  const flags = rpFlags(red.raw, blue.raw);
+  // Итоги идут в RP: победа -- три очка рейтинга, и без них полоска врёт.
+  const flags = rpFlags(red.raw, blue.raw, red.total, blue.total);
   const redWon = (red.total ?? 0) > (blue.total ?? 0);
   const blueWon = (blue.total ?? 0) > (red.total ?? 0);
 

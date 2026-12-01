@@ -191,6 +191,40 @@ export function Sidebar({
     (section) => section.inSidebar !== false && !section.adminOnly,
   );
 
+  const tools = NAV_SECTIONS.filter((section) => section.inTools && !section.adminOnly);
+
+  const renderItem = (section: (typeof NAV_SECTIONS)[number]) => {
+    const current = section.owns(sectionPath(pathname));
+
+    return (
+      <li key={section.id} className="relative">
+        <Link
+          href={withSeason(section.href)}
+          aria-current={current ? 'page' : undefined}
+          className={cx(
+            'sb-row group relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors',
+            current
+              ? 'bg-panel2 font-medium text-ink shadow-[inset_2px_0_0_0_rgb(var(--c-crimson))]'
+              : 'text-muted hover:bg-panel2/70 hover:text-ink',
+          )}
+        >
+          <NavIcon name={section.icon} />
+          <span className="sb-label min-w-0 truncate">{t.nav[section.key]}</span>
+
+          {/* Подсказка свёрнутого меню: на чистом CSS, без состояния --
+              значок без подписи обязан называть себя, а задержка у
+              системного `title` для этого слишком велика. */}
+          <span
+            aria-hidden
+            className="sb-tip pointer-events-none absolute left-full top-1/2 z-10 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md border border-hairline bg-panel px-2 py-1 text-[12px] text-ink opacity-0 [box-shadow:var(--shadow-lift)] transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            {t.nav[section.key]}
+          </span>
+        </Link>
+      </li>
+    );
+  };
+
   const body = (
     <div className="flex h-full flex-col gap-1 px-2 py-3">
       {/* Голова: знак, название и кнопка сворачивания. В полоске они встают
@@ -199,13 +233,13 @@ export function Sidebar({
       <div className="sb-head mb-1 flex items-center gap-2 px-1">
         <Link
           href={localeHref(lang, activeSeason, '/')}
-          className="sb-brand flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-[13px] font-extrabold uppercase tracking-[0.06em] text-ink transition hover:text-crimson"
+          className="sb-brand flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-[13px] font-extrabold uppercase tracking-[0.06em] text-ink transition hover:text-crimsonText"
         >
-          <span className="shrink-0 text-crimson">
+          <span className="shrink-0 text-crimsonText">
             <Mark size={26} />
           </span>
           <span className="sb-label min-w-0 truncate">
-            FTC <span className="text-crimson">Analytics</span>
+            FTC <span className="text-crimsonText">Analytics</span>
           </span>
         </Link>
 

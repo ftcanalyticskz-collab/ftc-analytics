@@ -31,7 +31,7 @@ export function StoryStrip({
         <h2 className="text-[14px] font-bold uppercase tracking-[0.14em] text-ink">{t.stories.title}</h2>
         <LocaleLink
           href={`/${season}/stories`}
-          className="text-[13.5px] text-muted transition hover:text-crimson"
+          className="text-[13.5px] text-muted transition hover:text-crimsonText"
         >
           {t.stories.backToAll} {'→'}
         </LocaleLink>

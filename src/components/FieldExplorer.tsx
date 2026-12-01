@@ -105,7 +105,7 @@ export function FieldExplorer({
                 aria-pressed={active}
                 className={cx(
                   'w-full rounded-lg px-3 py-2 text-left text-[14px] font-bold transition',
-                  active ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimson/75 hover:text-crimson',
+                  active ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimsonText/75 hover:text-crimsonText',
                 )}
               >
                 {element.name}
@@ -185,7 +185,7 @@ export function FieldExplorer({
                         href="https://www.firstinspires.org/resource-library/ftc/game-and-season-info"
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="font-semibold text-crimson underline decoration-dotted"
+                        className="font-semibold text-crimsonText underline decoration-dotted"
                       >
                         {labels.openManual}
                       </a>

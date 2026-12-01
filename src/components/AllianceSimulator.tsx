@@ -262,7 +262,7 @@ export function AllianceSimulator({
             'shrink-0 rounded-lg border px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.08em] transition',
             showPast
               ? 'border-crimson bg-crimsonDeep text-white'
-              : 'border-hairline text-muted hover:border-crimson/50 hover:text-crimson',
+              : 'border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
           )}
         >
           {labels.history}
@@ -318,7 +318,7 @@ export function AllianceSimulator({
                     <button
                       type="button"
                       onClick={() => seat(team)}
-                      className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel py-1 pl-1.5 pr-2 text-[13px] transition hover:border-crimson/50 hover:text-crimson"
+                      className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel py-1 pl-1.5 pr-2 text-[13px] transition hover:border-crimson/50 hover:text-crimsonText"
                     >
                       <TeamAvatar teamNumber={team.number} season={season} size={20} />
                       <span className="nums font-bold text-ink">{team.number}</span>
@@ -422,7 +422,7 @@ function Result({
             )}
             <LocaleLink
               href={`/${season}/teams/${team.number}`}
-              className="nums min-w-0 flex-1 truncate font-bold text-ink transition hover:text-crimson"
+              className="nums min-w-0 flex-1 truncate font-bold text-ink transition hover:text-crimsonText"
             >
               {team.number}
               <span className="ml-2 font-normal text-dim">{team.name ?? ''}</span>
@@ -705,7 +705,7 @@ function PastList({
                     <button
                       type="button"
                       onClick={() => onReopen(entry)}
-                      className="rounded border border-crimson/50 px-2 py-1 text-[13px] font-bold text-crimson transition hover:bg-crimson/10"
+                      className="rounded border border-crimson/50 px-2 py-1 text-[13px] font-bold text-crimsonText transition hover:bg-crimson/10"
                     >
                       {labels.historyOpen}
                     </button>
@@ -841,7 +841,7 @@ function TeamSlot({
         {/* The number opens the team; the cross only clears the seat. */}
         <LocaleLink
           href={`/${season}/teams/${team.number}`}
-          className="nums min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink transition hover:text-crimson"
+          className="nums min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink transition hover:text-crimsonText"
         >
           {team.number}
           <span className="ml-2 font-normal text-dim">{team.name ?? ''}</span>

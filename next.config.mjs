@@ -25,7 +25,7 @@ const nextConfig = {
     '/api/avatar/[team]': ['./public/team-logos/**'],
   },
   experimental: {
-    optimizePackageImports: ['recharts', 'framer-motion'],
+    optimizePackageImports: ['framer-motion'],
   },
 };
 

@@ -164,11 +164,11 @@ export function IntroReel({
           className="absolute left-[64px] top-[58px] flex items-center gap-[18px]"
           style={{ opacity: ending ? 0 : 0.92, transition: 'opacity 400ms ease' }}
         >
-          <span className="text-crimson">
+          <span className="text-crimsonText">
             <Mark size={54} />
           </span>
           <span className="text-[30px] font-extrabold tracking-[0.1em] text-white/80">
-            FTC <span className="text-crimson">ANALYTICS</span>
+            FTC <span className="text-crimsonText">ANALYTICS</span>
           </span>
         </div>
 
@@ -199,9 +199,9 @@ export function IntroReel({
               <div className="intro-found flex flex-col items-center gap-6 pt-[220px]">
                 <div className="flex text-[86px] font-extrabold tracking-[0.04em]">
                   <span className="text-white">FTC&nbsp;</span>
-                  <span className="text-crimson">ANALYTICS</span>
+                  <span className="text-crimsonText">ANALYTICS</span>
                 </div>
-                <span className="text-[40px] font-bold text-crimson">{home}</span>
+                <span className="text-[40px] font-bold text-crimsonText">{home}</span>
               </div>
             </>
           )}
@@ -371,11 +371,11 @@ function Scene({ scene, active, frame }: { scene: IntroScene; active: boolean; f
             transition: 'transform 800ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          <span className="text-crimson">
+          <span className="text-crimsonText">
             <Mark size={300} />
           </span>
           <span className="text-[44px] font-extrabold tracking-[0.12em] text-white/70">
-            FTC <span className="text-crimson">ANALYTICS</span>
+            FTC <span className="text-crimsonText">ANALYTICS</span>
           </span>
         </div>
       )}
@@ -456,7 +456,7 @@ function Compare({ active, note }: { active: boolean; note?: string }) {
           }}
         >
           {row.mine && (
-            <span className="text-crimson">
+            <span className="text-crimsonText">
               <Mark size={74} />
             </span>
           )}
@@ -466,7 +466,7 @@ function Compare({ active, note }: { active: boolean; note?: string }) {
           >
             {row.mine ? (
               <>
-                FTC <span className="text-crimson">ANALYTICS</span>
+                FTC <span className="text-crimsonText">ANALYTICS</span>
               </>
             ) : (
               row.name
@@ -515,7 +515,7 @@ function Word({
 
   return (
     <span
-      className={accent ? 'text-crimson' : undefined}
+      className={accent ? 'text-crimsonText' : undefined}
       style={{
         display: 'inline-block',
         opacity: active ? 1 : 0,

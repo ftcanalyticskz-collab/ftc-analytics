@@ -174,7 +174,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
           { key: 'championship', value: counted.counts.championship, label: t.events.championship },
         ].map((tile) => (
           <div key={tile.key} className="min-w-0 rounded-xl border border-hairline bg-panel px-3 py-2.5">
-            <div className="nums text-[22px] font-black leading-none tracking-tight text-crimson">
+            <div className="nums text-[22px] font-black leading-none tracking-tight text-crimsonText">
               {tile.value.toLocaleString(locale)}
             </div>
             {/* Подпись под числом, а не рядом: «Championship» и «Completed»
@@ -364,7 +364,7 @@ function EventRow({
           <WeekBadge season={season} start={event.start} title={t.nav.week} />
           <LocaleLink
             href={`/${season}/events/${event.code}`}
-            className="min-w-0 truncate font-semibold text-ink transition hover:text-crimson"
+            className="min-w-0 truncate font-semibold text-ink transition hover:text-crimsonText"
             title={event.name}
           >
             {event.name}
@@ -438,7 +438,7 @@ function PageLink({
     <LocaleLink
       href={`/events?${params.toString()}`}
       aria-label={label}
-      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimson"
+      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
     >
       {children}
     </LocaleLink>

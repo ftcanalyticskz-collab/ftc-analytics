@@ -144,7 +144,7 @@ export function WelcomeTour({ t }: { t: Dict }) {
           <button
             type="button"
             onClick={never}
-            className="text-[13px] font-semibold text-dim transition hover:text-crimson"
+            className="text-[13px] font-semibold text-dim transition hover:text-crimsonText"
           >
             {t.tour.never}
           </button>

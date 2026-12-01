@@ -159,7 +159,7 @@ export default async function TodayPage({ params, searchParams }: PageProps) {
             <p className="mx-auto mt-1 max-w-md text-[13.5px] text-muted">{t.today.emptyHint}</p>
             <LocaleLink
               href={`/${season}/events`}
-              className="mt-3 inline-block text-[13.5px] text-crimson transition hover:underline"
+              className="mt-3 inline-block text-[13.5px] text-crimsonText transition hover:underline"
             >
               {t.events.allEvents} {'→'}
             </LocaleLink>

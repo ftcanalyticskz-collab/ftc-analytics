@@ -128,7 +128,7 @@ export function CountryTable({
                   <td
                     className={cx(
                       'nums px-1.5 py-1.5 text-right font-bold sm:px-3 sm:py-2',
-                      row.elite > 0 ? 'text-crimson' : 'text-dim',
+                      row.elite > 0 ? 'text-crimsonText' : 'text-dim',
                     )}
                   >
                     {row.elite || '--'}
@@ -146,7 +146,7 @@ export function CountryTable({
                     {row.best ? (
                       <LocaleLink
                         href={`/${season}/teams/${row.best.teamNumber}`}
-                        className="flex min-w-0 items-center gap-1.5 transition hover:text-crimson"
+                        className="flex min-w-0 items-center gap-1.5 transition hover:text-crimsonText"
                       >
                         <TeamAvatar teamNumber={row.best.teamNumber} season={season} size={20} />
                         <span className="nums font-bold text-ink">{row.best.teamNumber}</span>
@@ -198,14 +198,14 @@ function Head({
         align === 'left' ? 'text-left' : 'text-right',
         hide === 'sm' && 'hidden sm:table-cell',
         hide === 'md' && 'hidden md:table-cell',
-        active && 'text-crimson',
+        active && 'text-crimsonText',
       )}
     >
       {/* Клик по уже выбранной колонке переворачивает порядок -- как во всех
           таблицах сайта. */}
       <LocaleLink
         href={href({ sort: column, desc: active ? !desc : true })}
-        className="inline-flex items-center gap-1 transition hover:text-crimson"
+        className="inline-flex items-center gap-1 transition hover:text-crimsonText"
       >
         {label}
         <span aria-hidden className={cx('text-[11.5px]', !active && 'opacity-40')}>

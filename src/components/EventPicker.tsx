@@ -115,7 +115,7 @@ export function EventPicker({
                   aria-hidden
                   className={cx(
                     'shrink-0 text-[14px] transition',
-                    current ? 'text-crimson' : 'text-dim opacity-0 group-hover:opacity-100',
+                    current ? 'text-crimsonText' : 'text-dim opacity-0 group-hover:opacity-100',
                   )}
                 >
                   {'›'}
@@ -130,7 +130,7 @@ export function EventPicker({
         <button
           type="button"
           onClick={() => setOpen((state) => !state)}
-          className="w-full border-t border-hairline px-3 py-2 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:text-crimson"
+          className="w-full border-t border-hairline px-3 py-2 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:text-crimsonText"
         >
           {open ? hideLabel : `${showAll} (${events.length})`}
         </button>

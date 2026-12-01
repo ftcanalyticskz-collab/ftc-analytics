@@ -51,7 +51,7 @@ export function ThemeToggle({ labels }: { labels: { toLight: string; toDark: str
       title={theme === 'dark' ? labels.toLight : labels.toDark}
       className={cx(
         'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-panel2 text-[14px] transition sm:h-9 sm:w-9 sm:text-[15px]',
-        'hover:border-crimson/50 hover:text-crimson',
+        'hover:border-crimson/50 hover:text-crimsonText',
       )}
     >
       <span aria-hidden>{theme === 'dark' ? '☀️' : '\u{1F319}'}</span>

@@ -167,7 +167,7 @@ export function PredictionAnalysis({
                     {isTeam ? (
                       <LocaleLink
                         href={`/${season}/teams/${highlight.value}`}
-                        className="transition hover:text-crimson"
+                        className="transition hover:text-crimsonText"
                       >
                         {highlight.value}
                       </LocaleLink>
@@ -224,7 +224,7 @@ export function PredictionAnalysis({
                 )}
                 <LocaleLink
                   href={`/${season}/teams/${team.number}`}
-                  className="nums min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink transition hover:text-crimson"
+                  className="nums min-w-0 flex-1 truncate text-[13.5px] font-bold text-ink transition hover:text-crimsonText"
                 >
                   {team.number}
                   <span className="ml-2 text-[13px] font-normal text-muted">{team.name ?? ''}</span>
@@ -399,7 +399,7 @@ function ChemistryCard({
         {entry.teams.map((team, index) => (
           <span key={team}>
             {index > 0 && <span className="text-dim"> + </span>}
-            <LocaleLink href={`/${season}/teams/${team}`} className="transition hover:text-crimson">
+            <LocaleLink href={`/${season}/teams/${team}`} className="transition hover:text-crimsonText">
               {team}
             </LocaleLink>
           </span>

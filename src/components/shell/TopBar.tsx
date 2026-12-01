@@ -53,7 +53,7 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
             type="button"
             onClick={() => window.dispatchEvent(new Event('ftc:menu'))}
             aria-label={t.nav.openMenu}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline text-[15px] leading-none text-muted transition hover:border-crimson/50 hover:text-crimson sm:h-9 sm:w-9 lg:hidden"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline text-[15px] leading-none text-muted transition hover:border-crimson/50 hover:text-crimsonText sm:h-9 sm:w-9 lg:hidden"
           >
             <span aria-hidden>{'☰'}</span>
           </button>
@@ -81,13 +81,13 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
               её голова несёт его сама, и здесь оно было бы вторым подряд. */}
           <Link
             href={localeHref(lang, season, '/')}
-            className="flex min-w-0 shrink items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.02em] text-ink transition hover:text-crimson sm:gap-2 sm:text-[14px] sm:tracking-[0.06em] lg:hidden"
+            className="flex min-w-0 shrink items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.02em] text-ink transition hover:text-crimsonText sm:gap-2 sm:text-[14px] sm:tracking-[0.06em] lg:hidden"
           >
-            <span className="text-crimson">
+            <span className="text-crimsonText">
               <Mark size={27} />
             </span>
             <span className="min-w-0 truncate">
-              FTC <span className="text-crimson">Analytics</span>
+              FTC <span className="text-crimsonText">Analytics</span>
             </span>
           </Link>
 
@@ -150,7 +150,7 @@ function HistoryButton({
       title={label}
       className={cx(
         'flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-panel2 text-[14px] text-muted transition',
-        'hover:border-crimson/40 hover:text-crimson',
+        'hover:border-crimson/40 hover:text-crimsonText',
       )}
     >
       {children}

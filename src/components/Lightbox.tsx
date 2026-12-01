@@ -77,7 +77,7 @@ export function Lightbox({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg border border-hairline px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="rounded-lg border border-hairline px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {closeLabel}
             </button>

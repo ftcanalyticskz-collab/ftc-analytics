@@ -28,6 +28,7 @@ const config: Config = {
          * page, with lighter steps for anything smaller or denser.
          */
         crimson: 'rgb(var(--c-crimson) / <alpha-value>)',
+        crimsonText: 'rgb(var(--c-crimson-text) / <alpha-value>)',
         scarlet: 'rgb(var(--c-scarlet) / <alpha-value>)',
         blush: 'rgb(var(--c-blush) / <alpha-value>)',
         flare: 'rgb(var(--c-flare) / <alpha-value>)',
@@ -63,11 +64,11 @@ const config: Config = {
       /**
        * Свечения держались на rgba(255,77,77) -- красном, которого в палитре
        * уже нет, поэтому подсветка не совпадала по тону с самим акцентом.
-       * Теперь они берут акцент переменной и гаснут в тёмной теме вместе с
-       * ним, а альфа срезана: светящаяся рамка спорила с обычной.
+       * Теперь они берут акцент переменной и меняются вместе с темой, а альфа
+       * срезана: светящаяся рамка спорила с обычной.
        */
       boxShadow: {
-        glow: '0 0 0 1px rgb(var(--c-crimson) / 0.2), 0 0 32px -8px rgb(var(--c-crimson) / 0.3)',
+        glow: '0 0 0 1px rgb(var(--c-crimson-text) / 0.2), 0 0 32px -8px rgb(var(--c-crimson-text) / 0.3)',
         glowVolt: '0 0 0 1px rgb(var(--c-scarlet) / 0.2), 0 0 32px -8px rgb(var(--c-scarlet) / 0.3)',
         glowMagma: '0 0 0 1px rgb(var(--c-flare) / 0.2), 0 0 32px -8px rgb(var(--c-flare) / 0.3)',
         inset: 'inset 0 1px 0 0 rgba(255,255,255,0.03)',

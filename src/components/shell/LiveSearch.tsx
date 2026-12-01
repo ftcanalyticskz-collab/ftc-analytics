@@ -269,7 +269,7 @@ export function LiveSearch({
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setRecent(clearRecent())}
-                  className="text-[13px] font-semibold text-crimson transition hover:underline"
+                  className="text-[13px] font-semibold text-crimsonText transition hover:underline"
                 >
                   {t.nav.clear}
                 </button>
@@ -335,7 +335,7 @@ export function LiveSearch({
                     <span
                       className={cx(
                         'shrink-0 rounded px-1.5 py-0.5 text-[11.5px] font-bold uppercase tracking-wider',
-                        row.tone === 'crimson' ? 'bg-crimson/10 text-crimson' : 'bg-cyan/10 text-cyan',
+                        row.tone === 'crimson' ? 'bg-crimson/10 text-crimsonText' : 'bg-cyan/10 text-cyan',
                       )}
                     >
                       {row.tag}

@@ -65,7 +65,7 @@ export function RecordCard({
       </div>
 
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <span className="nums text-2xl font-bold leading-none text-crimson sm:text-3xl">{record.value}</span>
+        <span className="nums text-2xl font-bold leading-none text-crimsonText sm:text-3xl">{record.value}</span>
 
         {/* Only a match-score record has a scoreboard total and an earned
             total. On an autonomous or endgame record those are the figures for
@@ -95,7 +95,7 @@ export function RecordCard({
 
       <LocaleLink
         href={`/${season}/events/${record.eventCode}`}
-        className="block truncate text-[14px] font-semibold text-ink transition hover:text-crimson"
+        className="block truncate text-[14px] font-semibold text-ink transition hover:text-crimsonText"
       >
         {record.eventName ?? record.eventCode}
       </LocaleLink>
@@ -119,7 +119,7 @@ export function RecordCard({
             level={record.level}
             labels={matchDialogLabels(t)}
             title={t.event.breakdownTitle}
-            className="rounded-md border border-hairline px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+            className="rounded-md border border-hairline px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
           >
             {t.event.colResult}
           </MatchScoreDialog>

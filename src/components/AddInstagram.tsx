@@ -70,7 +70,7 @@ export function AddInstagram({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex max-w-full items-center gap-2 rounded-lg border border-dashed border-hairline px-2.5 py-1.5 text-[13.5px] text-dim transition hover:border-crimson/50 hover:text-crimson"
+        className="inline-flex max-w-full items-center gap-2 rounded-lg border border-dashed border-hairline px-2.5 py-1.5 text-[13.5px] text-dim transition hover:border-crimson/50 hover:text-crimsonText"
       >
         <span aria-hidden>{'➕'}</span>
         <span className="font-semibold">{labels.add}</span>
@@ -99,7 +99,7 @@ export function AddInstagram({
           <div className="grid grid-cols-2 gap-2">
             <a
               href={mailto}
-              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {labels.mailApp}
             </a>
@@ -107,7 +107,7 @@ export function AddInstagram({
               href={gmail}
               target="_blank"
               rel="noreferrer noopener"
-              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimson"
+              className="rounded-lg border border-hairline px-3 py-2 text-center text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
             >
               {labels.gmail}
             </a>

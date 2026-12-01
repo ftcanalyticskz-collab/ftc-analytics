@@ -69,7 +69,7 @@ export function Collapsible({
           aria-hidden
           className={cx(
             'grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[14px] font-bold transition',
-            open ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimson',
+            open ? 'bg-crimsonDeep text-white' : 'bg-panel2 text-crimsonText',
           )}
         >
           {open ? '−' : '+'}

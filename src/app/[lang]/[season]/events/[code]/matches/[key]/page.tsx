@@ -65,7 +65,7 @@ export default async function MatchPage({ params }: PageProps) {
       <PageHeader
         eyebrow={
           <>
-            <LocaleLink href={`/${season}/events/${code}`} className="chip transition hover:border-crimson/50 hover:text-crimson">
+            <LocaleLink href={`/${season}/events/${code}`} className="chip transition hover:border-crimson/50 hover:text-crimsonText">
               {'←'} {event.name}
             </LocaleLink>
             <Badge tone="neutral">{match.level}</Badge>
@@ -203,7 +203,7 @@ function AllianceCard({
             <li key={team.number} className="flex items-center justify-between gap-2">
               <LocaleLink
                 href={`/${season}/teams/${team.number}`}
-                className="flex min-w-0 items-center gap-2 transition hover:text-crimson"
+                className="flex min-w-0 items-center gap-2 transition hover:text-crimsonText"
               >
                 <TeamAvatar teamNumber={team.number} season={season} size={24} />
                 <span className="min-w-0">

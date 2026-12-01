@@ -105,14 +105,14 @@ export function ProfileControls({
             aria-expanded={open}
             // Ширина по надписи, а не 8.5rem на обе: «Season analysis» в них
             // не помещалась и ломалась на две строки рядом с однострочной YOY.
-            className="h-8 flex-1 whitespace-nowrap rounded-lg border border-hairline bg-panel px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-ink transition hover:border-crimson/50 hover:text-crimson sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
+            className="h-8 flex-1 whitespace-nowrap rounded-lg border border-hairline bg-panel px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-ink transition hover:border-crimson/50 hover:text-crimsonText sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
           >
             {open ? yoyClose : yoyOpen}
           </button>
           <button
             type="button"
             onClick={() => setShowRecap(true)}
-            className="h-8 flex-1 whitespace-nowrap rounded-lg border border-crimson/50 bg-crimson/10 px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-crimson transition hover:bg-crimson/20 sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
+            className="h-8 flex-1 whitespace-nowrap rounded-lg border border-crimson/50 bg-crimson/10 px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-crimsonText transition hover:bg-crimson/20 sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
           >
             {recapOpen}
           </button>

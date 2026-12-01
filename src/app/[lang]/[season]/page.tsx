@@ -125,7 +125,7 @@ export default async function HomePage({ params }: PageProps) {
             <h2 className="text-[14px] font-bold uppercase tracking-[0.14em] text-ink">{t.landing.worldRecords}</h2>
             <LocaleLink
               href={`/${season}/records`}
-              className="text-[13.5px] text-muted transition hover:text-crimson"
+              className="text-[13.5px] text-muted transition hover:text-crimsonText"
             >
               {t.home.seeAll} {'→'}
             </LocaleLink>

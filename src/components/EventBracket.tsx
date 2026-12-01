@@ -155,7 +155,7 @@ function BracketCard({
         <LocaleLink
           href={`/${season}/events/${code}/matches/${encodeURIComponent(match.key)}`}
           prefetch={false}
-          className="text-[13px] font-semibold text-dim transition hover:text-crimson"
+          className="text-[13px] font-semibold text-dim transition hover:text-crimsonText"
         >
           {match.label}
         </LocaleLink>
@@ -212,7 +212,7 @@ function Side({
             <LocaleLink
               key={team}
               href={`/${season}/teams/${team}`}
-              className="flex min-w-0 items-center gap-1 transition hover:text-crimson"
+              className="flex min-w-0 items-center gap-1 transition hover:text-crimsonText"
             >
               <TeamAvatar teamNumber={team} season={season} size={20} />
               <span className="nums text-[13.5px] font-bold text-ink">{team}</span>

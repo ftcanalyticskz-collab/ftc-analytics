@@ -1,23 +1,32 @@
+import type { RpFlag } from '@/lib/scoreRows';
 import { cx } from './ui';
 
 /**
- * Задачи на бонусные RP одного альянса.
+ * Очки рейтинга одного альянса: сколько взял и за что.
  *
- * Это не очки, и строками в таблице счёта им не место: галочки посреди чисел
- * читаются как ещё одна графа начисления. Полоской значков видно с одного
- * взгляда, сколько бонусных очков и за что: выполненная горит цветом
- * альянса, невыполненная приглушена и зачёркнута.
+ * Это не очки матча, и строками в таблице счёта им не место: галочки посреди
+ * чисел читаются как ещё одна графа начисления. Полоской значков видно с
+ * одного взгляда, сколько RP и за что: взятое горит цветом альянса,
+ * невзятое приглушено и зачёркнуто.
  */
 export function RpFlagStrip({
   flags,
   alliance,
 }: {
-  flags: { key: string; label: string; red: boolean; blue: boolean }[];
+  flags: RpFlag[];
   alliance: 'red' | 'blue';
 }) {
-  // Сколько бонусных очков альянс взял: по зачёркнутым значкам это
-  // приходилось пересчитывать глазами, а нужен ответ, а не исходные данные.
-  const earnedCount = flags.filter((flag) => (alliance === 'red' ? flag.red : flag.blue)).length;
+  /**
+   * Складываются очки, а не значки.
+   *
+   * Победа стоит трёх RP, бонусная задача -- одного, и счёт значков вместо
+   * суммы занижал итог втрое у того, кто выиграл и больше ничего не взял.
+   */
+  const earned = flags.reduce(
+    (sum, flag) => sum + ((alliance === 'red' ? flag.red : flag.blue) ? flag.points : 0),
+    0,
+  );
+  const possible = flags.reduce((sum, flag) => sum + flag.points, 0);
 
   return (
     <div
@@ -34,17 +43,17 @@ export function RpFlagStrip({
           alliance === 'red' ? 'bg-allianceRed text-white' : 'bg-allianceBlue text-white',
         )}
       >
-        {earnedCount}/{flags.length} RP
+        {earned}/{possible} RP
       </span>
       {flags.map((flag) => {
-        const earned = alliance === 'red' ? flag.red : flag.blue;
+        const taken = alliance === 'red' ? flag.red : flag.blue;
         return (
           <span
             key={flag.key}
-            title={flag.label}
+            title={`${flag.label} -- ${flag.points} RP`}
             className={cx(
               'rounded border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.06em]',
-              earned
+              taken
                 ? alliance === 'red'
                   ? 'border-allianceRed/70 bg-allianceRed/25 text-allianceRed'
                   : 'border-allianceBlue/70 bg-allianceBlue/25 text-allianceBlue'

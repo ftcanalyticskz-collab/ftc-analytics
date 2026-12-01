@@ -79,7 +79,7 @@ function Cell({
   return (
     <div className="min-w-0">
       <dt className="label leading-tight">{label}</dt>
-      <dd className={cx('nums text-[19px] font-bold leading-tight', tone === 'crimson' ? 'text-crimson' : 'text-ink')}>
+      <dd className={cx('nums text-[19px] font-bold leading-tight', tone === 'crimson' ? 'text-crimsonText' : 'text-ink')}>
         {value}
       </dd>
       {note && <dd className="truncate text-[12px] text-dim">{note}</dd>}
@@ -183,13 +183,13 @@ export function TeamEventCard({
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <LocaleLink
           href={`/${event.season}/events/${event.eventCode}`}
-          className="min-w-0 truncate text-[15px] font-bold text-crimson transition hover:underline"
+          className="min-w-0 truncate text-[15px] font-bold text-crimsonText transition hover:underline"
         >
           {event.eventName}
         </LocaleLink>
         <span className="flex items-center gap-2">
           {badge && (
-            <span className="rounded-lg border border-crimson/40 bg-crimson/10 px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-crimson">
+            <span className="rounded-lg border border-crimson/40 bg-crimson/10 px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-[0.1em] text-crimsonText">
               {badge}
             </span>
           )}
@@ -211,10 +211,10 @@ export function TeamEventCard({
           с телефона спрашивают ровно это. */}
       {next && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-crimson/35 bg-crimson/10 px-2.5 py-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-crimson">{t.event.nextUp}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-crimsonText">{t.event.nextUp}</span>
           <span className="nums text-[14px] font-bold text-ink">{shortMatchLabel(next.match)}</span>
           {nextWhen && (
-            <span className="nums text-[14px] font-bold text-crimson">
+            <span className="nums text-[14px] font-bold text-crimsonText">
               {nextWhen.time}
               <span className="ml-1 text-[11.5px] font-semibold text-dim">{nextWhen.day}</span>
             </span>
@@ -862,7 +862,7 @@ function EventRecap({
             <span className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel2 px-2 py-1.5">
               <Mark size={16} />
               <span className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-white">
-                FTC <span className="text-crimson">Analytics</span>
+                FTC <span className="text-crimsonText">Analytics</span>
               </span>
             </span>
 
@@ -1126,7 +1126,7 @@ function CopyLink({ href, label, done }: { href: string; label: string; done: st
           window.setTimeout(() => setCopied(false), 2000);
         });
       }}
-      className="rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[13px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimson"
+      className="rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[13px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
     >
       {copied ? done : label}
     </button>
@@ -1211,7 +1211,7 @@ function ScheduleTable({
                     {/* Время -- главное, что ищут в расписании, поэтому оно
                         читается ярче поля и даты. */}
                     {when ? (
-                      <span className="nums mt-0.5 block font-bold text-crimson">{when.time}</span>
+                      <span className="nums mt-0.5 block font-bold text-crimsonText">{when.time}</span>
                     ) : (
                       <span className="mt-0.5 block text-[11.5px] text-dim">{t.tabs.noDataYet}</span>
                     )}
@@ -1223,7 +1223,7 @@ function ScheduleTable({
                     {/* Первая строка -- тот самый матч, ради которого в
                         расписание и заходят. */}
                     {index === 0 && (
-                      <span className="mt-1 inline-block rounded border border-crimson/40 bg-crimson/10 px-1 py-px text-[9.5px] font-bold uppercase tracking-[0.08em] text-crimson">
+                      <span className="mt-1 inline-block rounded border border-crimson/40 bg-crimson/10 px-1 py-px text-[9.5px] font-bold uppercase tracking-[0.08em] text-crimsonText">
                         {t.event.nextUp}
                       </span>
                     )}

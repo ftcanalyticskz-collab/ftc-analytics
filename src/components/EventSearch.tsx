@@ -69,7 +69,7 @@ export function EventSearch({
           onClick={() => setValue('')}
           aria-label={clearLabel}
           title={clearLabel}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1 text-[14px] leading-none text-dim transition hover:text-crimson"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1 text-[14px] leading-none text-dim transition hover:text-crimsonText"
         >
           {'×'}
         </button>
