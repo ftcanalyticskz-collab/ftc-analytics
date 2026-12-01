@@ -181,7 +181,7 @@ export function LiveSearch({
         <svg
           aria-hidden
           viewBox="0 0 24 24"
-          className="pointer-events-none absolute left-4 top-1/2 z-50 h-5 w-5 -translate-y-1/2 text-crimson sm:h-6 sm:w-6"
+          className="pointer-events-none absolute left-4 top-1/2 z-50 h-5 w-5 -translate-y-1/2 text-dim sm:h-6 sm:w-6"
           fill="none"
           stroke="currentColor"
           strokeWidth="2.2"
@@ -223,9 +223,10 @@ export function LiveSearch({
         className={cx(
           'relative z-40 w-full rounded-lg bg-panel text-ink outline-none transition',
           hero
-            ? // Carries its own ring at rest: the one control the page is built
-              // around should not have to be hunted for.
-              'h-9 rounded-xl border-2 border-crimson/45 pl-9 pr-2 text-[14px] placeholder:text-muted shadow-[0_0_0_4px_rgba(255,77,77,0.07)] hover:border-crimson/65 focus:border-crimson focus:shadow-[0_0_0_5px_rgba(255,77,77,0.14)] sm:h-14 sm:pl-14 sm:pr-4 sm:text-base'
+            ? // Главное поле страницы: его выделяет размер, а не цвет. Красным
+              // оно горело всегда -- и в покое тоже, -- и рядом с таким же
+              // красным рейтингом страница читалась одним пятном.
+              'h-9 rounded-xl border border-hairline pl-9 pr-2 text-[14px] placeholder:text-dim hover:border-muted focus:border-crimson sm:h-14 sm:pl-14 sm:pr-4 sm:text-base'
             : 'h-9 border border-hairline px-3 text-[14px] placeholder:text-dim focus:border-crimson/50',
         )}
       />

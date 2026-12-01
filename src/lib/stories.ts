@@ -3,6 +3,10 @@ import { config, currentSeason } from './config';
 import { getRegionCounts, type RegionCounts } from './regionCounts';
 import type { Dict } from './i18n';
 import { regionName } from './regions';
+import { scanSeason, type ScanTeamRow } from './seasonScan';
+import { seasonTeams } from './teamRegistry';
+import * as events from './providers/ftcEvents';
+import { storedMatchCount, storedTeamRows, worldRanking } from './seasonStore';
 
 /**
  * Разборы -- аналитические сюжеты, собранные из данных сезона.
@@ -101,38 +105,6 @@ export const STORY_ORDER: StorySlug[] = [
   'season-scale',
 ];
 
-// ---------------------------------------------------------------------------
-// Запросы
-// ---------------------------------------------------------------------------
-
-async function graph<T>(query: string, variables: Record<string, unknown>): Promise<T | null> {
-  try {
-    const response = await fetch(config.ftcScout.graphqlUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables }),
-      cache: 'no-store',
-    } as RequestInit);
-
-    if (!response.ok) return null;
-    const json = (await response.json()) as { data?: T };
-    return json.data ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Показатели команды за турнир -- та же объединённая структура, что в рейтинге.
- *
- * Провайдер меняет состав полей каждый сезон, поэтому запрос называет
- * конкретный тип сезона. Общими остаются `opr`, `avg`, `dev` и место.
- */
-function statsType(season: number): string {
-  if (season === 2020 || season === 2021) return `TeamEventStats${season}Trad`;
-  return `TeamEventStats${season}`;
-}
-
 export interface TepRow {
   filterSkipRank: number;
   data: {
@@ -154,85 +126,52 @@ export interface TepRow {
 }
 
 /**
- * Страницами по пятьдесят -- потому что иначе провайдер отдаёт пятьдесят.
+ * Верхние строки сезона по выбранному показателю.
  *
- * `take` он принимает любой и молча обрезает ответ: на `take: 1000` приходит
- * ровно пятьдесят строк и никакой ошибки. Разбор «у какой страны сильнейшие
- * команды» на такой выборке насчитал пять стран из ста с лишним и объявил, что
- * в США тридцать три команды с результатом -- при шести тысячах в сезоне.
- * Ошибка не выглядела ошибкой: таблица была заполнена и числа в ней верные,
- * просто не те.
- *
- * Поэтому страницы запрашиваются псевдонимами в одном запросе: двадцать по
- * пятьдесят -- это тысяча строк и по-прежнему один круг к провайдеру.
+ * Читается из нашего же сезонного хранилища -- того самого, что держит мировой
+ * рейтинг. Одна команда стоит в нём столько раз, сколько отыграла турниров;
+ * здесь остаётся её лучший турнир по тому показателю, о котором сюжет, иначе
+ * сильная команда занимала бы пол-таблицы своими же строками.
  */
-const TEP_PAGE = 50;
+export type TepSort = 'npOpr' | 'autoOpr' | 'dcOpr' | 'npAvg' | 'npMax';
 
-/**
- * Верхние строки рейтинга команд по выбранному показателю.
- *
- * `sortBy` -- строка, которую провайдер понимает; неизвестную он молча
- * игнорирует и отдаёт сортировку по умолчанию, поэтому здесь используются
- * только проверенные ключи его собственной таблицы.
- */
 export async function tepTop(
   season: number,
-  sortBy: string,
+  sortBy: TepSort,
   take: number,
   region = 'All',
-  extraTeamFields = '',
 ): Promise<{ rows: TepRow[]; count: number } | null> {
-  const type = statsType(season);
-  const pages = Math.max(1, Math.ceil(take / TEP_PAGE));
+  const source = (await storedTeamRows(season, region)) ?? (await scanSeason(season, region)).teams;
+  if (source.length === 0) return null;
 
-  const body = `{
-        count
-        data {
-          filterSkipRank
-          data {
-            teamNumber
-            eventCode
-            team { name location { city state country }${extraTeamFields} }
-            event { name start }
-            stats {
-              ... on ${type} {
-                rank
-                opr { totalPointsNp autoPoints dcPoints }
-                avg { totalPointsNp }
-                dev { totalPointsNp }
-                max { totalPointsNp }
-              }
-            }
-          }
-        }
-      }`;
-
-  const fields = Array.from({ length: pages }, (_, index) =>
-    `p${index}: tepRecords(season: $season, sortBy: $sortBy, sortDir: Desc, region: $region, skip: ${index * TEP_PAGE}, take: ${TEP_PAGE}) ${body}`,
-  ).join('\n      ');
-
-  const query = `query StoryTep($season: Int!, $sortBy: String!, $region: RegionOption!) {\n      ${fields}\n    }`;
-
-  const data = await graph<Record<string, { count: number; data: TepRow[] } | null>>(query, {
-    season,
-    sortBy,
-    region,
-  });
-  if (!data) return null;
-
-  const rows: TepRow[] = [];
-  let count = 0;
-  for (let index = 0; index < pages; index += 1) {
-    const page = data[`p${index}`];
-    if (!page) continue;
-    count = page.count;
-    rows.push(...page.data);
-    // Страница пришла неполной -- дальше строк нет, и остальные псевдонимы
-    // вернули пустоту.
-    if (page.data.length < TEP_PAGE) break;
+  const best = new Map<number, ScanTeamRow>();
+  for (const row of source) {
+    const value = row[sortBy];
+    if (typeof value !== 'number') continue;
+    const current = best.get(row.teamNumber);
+    if (!current || (current[sortBy] ?? 0) < value) best.set(row.teamNumber, row);
   }
 
-  return { rows: rows.slice(0, take), count };
+  const ordered = [...best.values()].sort((a, b) => (b[sortBy] ?? 0) - (a[sortBy] ?? 0));
+
+  const rows: TepRow[] = ordered.slice(0, Math.max(1, take)).map((row, index) => ({
+    filterSkipRank: index + 1,
+    data: {
+      teamNumber: row.teamNumber,
+      eventCode: row.eventCode,
+      team: { name: row.name, location: { city: row.city, state: row.state, country: row.country } },
+      event: { name: row.eventName, start: row.eventStart },
+      stats: {
+        rank: row.rank,
+        opr: { totalPointsNp: row.npOpr, autoPoints: row.autoOpr, dcPoints: row.dcOpr },
+        avg: { totalPointsNp: row.npAvg },
+        dev: { totalPointsNp: row.npDev },
+        max: { totalPointsNp: row.npMax },
+      },
+    },
+  }));
+
+  return { rows, count: ordered.length };
 }
 
 function placeLine(row: TepRow['data']): string | null {
@@ -296,7 +235,7 @@ async function countryStrength(season: number): Promise<Story> {
    * строк OPR уже ниже медианы любой страны из верхушки, и на порядок стран
    * хвост не влияет. Зато один запрос вместо ста двадцати восьми.
    */
-  const top = await tepTop(season, 'totalPointsNpOpr', 1000);
+  const top = await tepTop(season, 'npOpr', 1000);
   if (!top) return EMPTY('country-strength', season, columns);
 
   const byCountry = new Map<string, number[]>();
@@ -353,7 +292,7 @@ async function topAuto(season: number): Promise<Story> {
     { key: 'share', label: 'autoShare', format: 'percent' },
   ];
 
-  const top = await tepTop(season, 'autoPointsOpr', ROWS * 3);
+  const top = await tepTop(season, 'autoOpr', ROWS * 3);
   if (!top) return EMPTY('top-auto', season, columns);
 
   const rows = top.rows
@@ -401,7 +340,7 @@ async function mostConsistent(season: number): Promise<Story> {
     { key: 'dev', label: 'deviation', format: 'decimal' },
   ];
 
-  const top = await tepTop(season, 'totalPointsNpAvg', 300);
+  const top = await tepTop(season, 'npAvg', 300);
   if (!top) return EMPTY('most-consistent', season, columns);
 
   const eligible = top.rows.filter(
@@ -448,7 +387,7 @@ async function recordBreakers(season: number): Promise<Story> {
     { key: 'opr', label: 'npOpr', format: 'decimal' },
   ];
 
-  const top = await tepTop(season, 'totalPointsNpMax', ROWS * 2);
+  const top = await tepTop(season, 'npMax', ROWS * 2);
   if (!top) return EMPTY('record-breakers', season, columns);
 
   const rows = top.rows
@@ -487,52 +426,24 @@ async function rookieWatch(season: number): Promise<Story> {
     { key: 'rookieYear', label: 'rookieYear', format: 'integer' },
   ];
 
-  const type = statsType(season);
-  const query = `query StoryRookies($season: Int!, $take: Int!) {
-    tepRecords(season: $season, sortBy: "totalPointsNpOpr", sortDir: Desc, region: All, skip: 0, take: $take) {
-      count
-      data {
-        filterSkipRank
-        data {
-          teamNumber
-          eventCode
-          team {
-            name
-            rookieYear
-            location { city state country }
-            quickStats(season: $season) { tot { rank } }
-          }
-          event { name start }
-          stats { ... on ${type} { rank opr { totalPointsNp } avg { totalPointsNp } } }
-        }
-      }
-    }
-  }`;
+  // Новички редко попадают в первую сотню, поэтому выборка глубже остальных.
+  const [top, registry, world] = await Promise.all([
+    tepTop(season, 'npOpr', 1500),
+    seasonTeams(season).catch(() => []),
+    worldRanking(season).catch(() => new Map()),
+  ]);
+  if (!top) return EMPTY('rookie-watch', season, columns);
 
-  type RookieRow = TepRow & {
-    data: TepRow['data'] & {
-      team?: (NonNullable<TepRow['data']['team']> & {
-        rookieYear?: number | null;
-        quickStats?: { tot?: { rank: number } | null } | null;
-      }) | null;
-    };
-  };
+  const rookie = new Map(registry.map((team) => [team.number, team.rookieYear]));
 
-  const data = await graph<{ tepRecords?: { count: number; data: RookieRow[] } | null }>(query, {
-    season,
-    // Новички редко попадают в первую сотню, поэтому выборка глубже остальных.
-    take: 1500,
-  });
-  if (!data?.tepRecords) return EMPTY('rookie-watch', season, columns);
-
-  const rows = data.tepRecords.data
-    .filter((entry) => entry.filterSkipRank > 0 && entry.data.team?.rookieYear === season)
+  const rows = top.rows
+    .filter((entry) => rookie.get(entry.data.teamNumber) === season)
     .slice(0, ROWS)
     .map((entry, index) =>
       teamRow(index + 1, entry.data, {
         opr: entry.data.stats?.opr?.totalPointsNp ?? null,
-        worldRank: entry.data.team?.quickStats?.tot?.rank ?? null,
-        rookieYear: entry.data.team?.rookieYear ?? null,
+        worldRank: world.get(entry.data.teamNumber)?.rank ?? null,
+        rookieYear: season,
       }),
     );
 
@@ -614,18 +525,21 @@ async function seasonScale(season: number): Promise<Story> {
   const years: number[] = [];
   for (let year = season; year >= Math.max(2019, season - 7); year -= 1) years.push(year);
 
-  const fields = years
-    .map(
-      (year) => `t${year}: activeTeamsCount(season: ${year})
-      m${year}: matchesPlayedCount(season: ${year})`,
-    )
-    .join('\n    ');
+  /**
+   * Команд -- из реестра сезона у FIRST, по одному дешёвому запросу на год.
+   * Матчей -- из нашего хранилища, а оно заполняется только для сезонов,
+   * по которым прошёл фоновый проход. Для остальных лет стоит пусто: это
+   * честнее, чем подставить ноль, который прочитался бы как «не играли».
+   */
+  const counted = await Promise.all(
+    years.map(async (year) => ({
+      year,
+      teams: await events.getSeasonTeamCount(year).catch(() => null),
+      matches: await storedMatchCount(year),
+    })),
+  );
 
-  const data = await graph<Record<string, number | null>>(`query StoryScale {\n    ${fields}\n  }`, {});
-  if (!data) return EMPTY('season-scale', season, columns);
-
-  const rows = years
-    .map((year) => ({ year, teams: data[`t${year}`] ?? null, matches: data[`m${year}`] ?? null }))
+  const rows = counted
     .filter((row) => row.teams !== null || row.matches !== null)
     .map((row, index) => ({
       place: index + 1,

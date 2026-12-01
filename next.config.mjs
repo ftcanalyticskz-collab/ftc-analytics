@@ -1,6 +1,19 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  /**
+   * Папка сборки -- своя у каждого, кто запускает `next dev` на этой копии.
+   *
+   * Разных порта мало: собирают все в один `.next`, и три сервера на одной
+   * папке затирают друг другу чанки. Снаружи это выглядит как случайные 500 и
+   * пропавшие стили -- страница ссылается на кусок сборки, который только что
+   * переписал сосед. Разводятся они переменной, а не портом:
+   *
+   *   NEXT_DIST_DIR=.next-3002 npx next dev -p 3002
+   *
+   * Без переменной всё как было, поэтому ни сборка, ни деплой не меняются.
+   */
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   // Next.js guesses the workspace root from nearby lockfiles and guessed wrong
   // here, which pulls unrelated files into the deployment's file trace.
   outputFileTracingRoot: import.meta.dirname,

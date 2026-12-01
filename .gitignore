@@ -32,3 +32,8 @@ reel-radar/
 press/
 graphify-out/
 New folder/
+.env.vercel
+
+# Выгрузки, снятые перед удалением данных: доказательство, не источник.
+.backup/
+.next-*

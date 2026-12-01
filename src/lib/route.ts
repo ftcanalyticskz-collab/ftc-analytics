@@ -1,0 +1,47 @@
+import { CURRENT_SEASON, isKnownSeason } from './seasons';
+import { DEFAULT_LANG, LANGS } from './i18n';
+
+/** Страницы, которым сезон в адресе не нужен. */
+const SEASONLESS = new Set(['about', 'legal', 'api-docs', 'admin']);
+
+/**
+ * Окончательный вид адреса: `/{язык}/{сезон}/{раздел}`.
+ *
+ * Возвращает путь, на который посетителя надо увести, или тот же самый путь,
+ * если уводить некуда. Все три правила -- язык, сезон и корень сезона --
+ * применяются здесь вместе, поэтому цепочки редиректов не возникает в
+ * принципе: ответ сразу окончательный.
+ */
+export function normalizePath(parts: string[], asked: string | null): string {
+  const withLang = LANGS.includes(parts[0] as (typeof LANGS)[number]) ? parts : [DEFAULT_LANG, ...parts];
+  const [lang, second, ...rest] = withLang;
+
+  // Страницы без сезона -- «О проекте», админка -- трогать нечем.
+  if (SEASONLESS.has(second ?? '')) return `/${withLang.join('/')}`;
+
+  // Старый адрес турнира `/{язык}/events/{сезон}/{код}`: сезон в нём есть,
+  // просто не на своём месте.
+  if (second === 'events' && isKnownSeason(Number.parseInt(rest[0] ?? '', 10))) {
+    const [eventSeason, ...tail] = rest;
+    return `/${[lang, eventSeason, 'events', ...tail].join('/')}`;
+  }
+
+  if (isKnownSeason(Number.parseInt(second ?? '', 10))) {
+    /**
+     * Корень сезона уводит на рейтинг команд.
+     *
+     * Витрина с рекордами и лентой событий осталась на месте -- просто
+     * перестала быть входом: за рейтингом сюда приходят чаще, чем за всем
+     * остальным вместе. Вернуть прежний вход -- заменить 'teams' на ''; сама
+     * страница лежит там же, где лежала.
+     */
+    return rest.length === 0 ? `/${lang}/${second}/teams` : `/${withLang.join('/')}`;
+  }
+
+  // Сезона в адресе нет: берём из `?season=` старой ссылки, иначе текущий.
+  const fromQuery = Number.parseInt(asked ?? '', 10);
+  const season = isKnownSeason(fromQuery) ? fromQuery : CURRENT_SEASON;
+  const tail = [second, ...rest].filter(Boolean);
+
+  return `/${[lang, season, ...(tail.length > 0 ? tail : ['teams'])].join('/')}`;
+}

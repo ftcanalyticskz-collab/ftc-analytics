@@ -38,7 +38,9 @@ const CHECKS = [
   { path: '/events', want: ['Events', 'on the calendar'] },
   { path: '/events?tab=upcoming', want: ['Upcoming'] },
   { path: '/teams', want: ['Team Rating', 'World rankings'] },
-  { path: '/teams/32728', want: ['Celestial', 'World standing'] },
+  { path: '/teams/32728', want: ['Celestial'] },
+  // Место в мире и разбор OPR живут на вкладке статистики, а не на обзоре.
+  { path: '/teams/32728?tab=stats', want: ['World standing', 'OPR breakdown'] },
   { path: '/teams/32728?tab=matches', want: ['Celestial'] },
   { path: '/events/2026/KZBUQ?tab=advance', want: ['Who advances', 'Inspire'] },
   { path: '/events?q=astana', want: ['Events', 'Astana'] },

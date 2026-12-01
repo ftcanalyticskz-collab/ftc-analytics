@@ -1,22 +1,57 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { DEFAULT_LANG, LANGS, LANG_COOKIE, isLang } from '@/lib/i18n';
-import { CURRENT_SEASON, isKnownSeason } from '@/lib/seasons';
+import { normalizePath } from '@/lib/route';
 
 const SESSION_COOKIE = 'ftc_session';
+
+/**
+ * Потолок обращений к API с одного адреса.
+ *
+ * Данные здесь чужие -- FIRST, -- и выкачивать их пачками через наш сайт
+ * нельзя. Счётчик живёт в памяти экземпляра: на нескольких экземплярах
+ * хостинга общий предел окажется выше заявленного, но против выкачивания в
+ * один поток, ради чего он и стоит, этого достаточно. Общий счётчик потребовал
+ * бы внешнего хранилища на каждый запрос, и это дороже задачи.
+ */
+const API_LIMIT = 400;
+const API_WINDOW_MS = 60_000;
+
+const hits = new Map<string, { count: number; resetAt: number }>();
+
+function overApiLimit(request: NextRequest): boolean {
+  const who =
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip') ||
+    'unknown';
+
+  const now = Date.now();
+  const seen = hits.get(who);
+
+  if (!seen || seen.resetAt < now) {
+    // Заодно чистка: без неё карта растёт на каждый новый адрес навсегда.
+    if (hits.size > 5000) hits.clear();
+    hits.set(who, { count: 1, resetAt: now + API_WINDOW_MS });
+    return false;
+  }
+
+  seen.count += 1;
+  return seen.count > API_LIMIT;
+}
 
 /**
  * Страницы, чей ответ зависит от посетителя, а не только от адреса.
  *
  * «Мой хаб» и профиль команды читают куку списка отслеживаемых. Положить
  * такой ответ в общий кэш -- значит показать чужой список следующему
- * зашедшему, поэтому `Netlify-CDN-Cache-Control` им не выдаётся: заголовок
+ * зашедшему, поэтому `CDN-Cache-Control` им не выдаётся: заголовок
  * для CDN сильнее обычного `Cache-Control`, и полагаться на то, что Next
  * пометил страницу приватной, здесь нельзя.
+ *
+ * Лента и разборы здесь же, хотя куки посетителя не читают: они читают куку
+ * входа в админку и отдают 404 всем остальным. В общем кэше это значит, что
+ * страница, собранная для вошедшего, уйдёт первому зашедшему гостю -- или
+ * наоборот, админ минуту будет видеть чужой 404.
  */
-const PERSONAL = /^\/[a-z]{2}\/\d{4}\/(hub|teams\/\d+)(\/|$)/;
-
-/** Страницы, которым сезон в адресе не нужен. */
-const SEASONLESS = new Set(['about', 'legal', 'api-docs', 'admin']);
+const PERSONAL = /^\/[a-z]{2}\/\d{4}\/(hub|teams\/\d+|today|stories)(\/|$)/;
 
 /**
  * Админка.
@@ -25,20 +60,6 @@ const SEASONLESS = new Set(['about', 'legal', 'api-docs', 'admin']);
  * отдать страницу со всеми полями следующему зашедшему.
  */
 const ADMIN = /^\/[a-z]{2}\/admin(\/|$)/;
-
-/** Язык, на который уводить адрес без языка: выбор посетителя, иначе браузер. */
-function preferredLang(request: NextRequest): string {
-  const chosen = request.cookies.get(LANG_COOKIE)?.value;
-  if (isLang(chosen)) return chosen;
-
-  const header = request.headers.get('accept-language') ?? '';
-  const first = header
-    .split(',')
-    .map((part) => part.split(';')[0]?.trim().toLowerCase())
-    .find((tag) => tag?.startsWith('ru') || tag?.startsWith('en'));
-
-  return first?.startsWith('ru') ? 'ru' : DEFAULT_LANG;
-}
 
 /**
  * Приведение адреса к виду `/{язык}/{сезон}/...` и session id.
@@ -51,37 +72,39 @@ function preferredLang(request: NextRequest): string {
  */
 export function middleware(request: NextRequest): NextResponse {
   const path = request.nextUrl.pathname;
-  const parts = path.split('/').filter(Boolean);
 
-  // Адрес без языка -- старая ссылка. Путь и параметры сохраняются.
-  if (!LANGS.includes(parts[0] as (typeof LANGS)[number])) {
-    const url = request.nextUrl.clone();
-    url.pathname = `/${preferredLang(request)}${path === '/' ? '' : path}`;
-    return NextResponse.redirect(url);
+  // API не знает языков и не редиректится -- только считается.
+  if (path.startsWith('/api/')) {
+    /**
+     * Аватарки не считаются.
+     *
+     * Это картинки, а не данные: одна страница рейтинга тянет их полсотни
+     * разом, и общий потолок съедался бы за восемь обычных заходов. Выкачивать
+     * через них нечего -- отдаётся снимок или заглушка.
+     */
+    if (!path.startsWith('/api/avatar/') && overApiLimit(request)) {
+      return NextResponse.json(
+        { error: 'too many requests' },
+        { status: 429, headers: { 'Retry-After': String(API_WINDOW_MS / 1000) } },
+      );
+    }
+    return NextResponse.next();
   }
 
-  const [lang, second, ...rest] = parts;
+  /**
+   * Весь путь приводится к окончательному виду за один проход.
+   *
+   * Раньше это были три проверки, каждая со своим `redirect`, и вход на сайт
+   * стоил три round trip подряд: `/` -> `/en` -> `/en/2026` ->
+   * `/en/2026/teams`. По адресу, который люди набирают руками и который стоит
+   * в выдаче, это были лишние полсекунды до первого байта. Теперь редирект один.
+   */
+  const target = normalizePath(path.split('/').filter(Boolean), request.nextUrl.searchParams.get('season'));
 
-  if (!SEASONLESS.has(second ?? '') && !isKnownSeason(Number.parseInt(second ?? '', 10))) {
-    /**
-     * Сезона в адресе нет. Берём его из `?season=` старой ссылки, иначе
-     * текущий, и уводим на новый вид адреса.
-     *
-     * Отдельный случай -- старый адрес турнира `/{язык}/events/{сезон}/{код}`:
-     * сезон в нём уже есть, просто не на своём месте.
-     */
-     const url = request.nextUrl.clone();
-    const asked = request.nextUrl.searchParams.get('season');
-    const fromQuery = Number.parseInt(asked ?? '', 10);
-
-    if (second === 'events' && isKnownSeason(Number.parseInt(rest[0] ?? '', 10))) {
-      const [eventSeason, ...tail] = rest;
-      url.pathname = `/${[lang, eventSeason, 'events', ...tail].join('/')}`;
-    } else {
-      const season = isKnownSeason(fromQuery) ? fromQuery : CURRENT_SEASON;
-      url.pathname = `/${[lang, season, second, ...rest].filter(Boolean).join('/')}`;
-    }
-
+  if (target !== path) {
+    const url = request.nextUrl.clone();
+    url.pathname = target;
+    // Сезон переехал в путь, в запросе он больше не нужен.
     url.searchParams.delete('season');
     return NextResponse.redirect(url);
   }
@@ -91,19 +114,20 @@ export function middleware(request: NextRequest): NextResponse {
   /**
    * Разрешаем CDN держать страницу минуту.
    *
-   * Теперь это безопасно: адрес больше не зависит ни от куки, ни от того, кто
-   * его открыл, -- сезон и язык стоят в пути. `Netlify-CDN-Cache-Control`
-   * отдельно от `Cache-Control` именно затем, чтобы кэшировал только CDN, а
-   * браузер по-прежнему спрашивал свежее.
+   * Это безопасно: адрес больше не зависит ни от куки, ни от того, кто его
+   * открыл, -- сезон и язык стоят в пути. `CDN-Cache-Control` отдельно от
+   * `Cache-Control` именно затем, чтобы кэшировал только CDN, а браузер
+   * по-прежнему спрашивал свежее.
    *
-   * `Netlify-Vary: query` обязателен. По умолчанию рантайм Next ставит
-   * `query=__nextDataReq|_rsc`, то есть считает ключ кэша без остальных
-   * параметров -- и `?tab=rankings` получил бы ответ, сохранённый для
-   * `?tab=bracket`. Ровно так на этом сайте ломался поиск, пока это не нашли.
+   * Заголовок именно такой, потому что сайт живёт на Vercel. До переезда тут
+   * стояли `Netlify-CDN-Cache-Control` и `Netlify-Vary: query`, и на Vercel
+   * они не значат ничего: он их просто не читает, и страницы не кэшировались
+   * вовсе. Аналог `Netlify-Vary` не нужен -- Vercel и так считает ключ кэша
+   * по полному адресу с параметрами, так что `?tab=rankings` и
+   * `?tab=bracket` не могут обменяться ответами.
    */
   if (!PERSONAL.test(path) && !ADMIN.test(path)) {
-    response.headers.set('Netlify-CDN-Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
-    response.headers.set('Netlify-Vary', 'query');
+    response.headers.set('CDN-Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
   }
 
   /**
@@ -148,5 +172,5 @@ export const config = {
    * Точка экранирована дважды намеренно: это строка JavaScript, и `\.` теряет
    * обратную косую до того, как её увидит регулярное выражение.
    */
-  matcher: ['/((?!_next/static|_next/image|api/|cover|intro|opengraph-image|favicon|.*\\..*).*)'],
+  matcher: ['/((?!_next/static|_next/image|cover|intro|opengraph-image|favicon|.*\\..*).*)'],
 };

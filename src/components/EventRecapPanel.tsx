@@ -132,7 +132,7 @@ export function EventRecapPanel({
                 {awardMeta(award.name).label} {award.series}
               </span>
               <TeamAvatar teamNumber={award.teamNumber} season={season} size={20} />
-              <span className="nums font-bold text-crimson">{award.teamNumber}</span>
+              <span className="nums font-bold text-ink">{award.teamNumber}</span>
               <span className="max-w-[9rem] truncate text-muted">{names.get(award.teamNumber) ?? ''}</span>
             </LocaleLink>
           ))}
@@ -155,7 +155,7 @@ export function EventRecapPanel({
                       {index + 1}
                     </span>
                     <TeamAvatar teamNumber={slot.teamNumber} season={season} size={20} />
-                    <span className="nums text-[14px] font-bold text-crimson">{slot.teamNumber}</span>
+                    <span className="nums text-[14px] font-bold text-ink">{slot.teamNumber}</span>
                     <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
                       {names.get(slot.teamNumber) ?? ''}
                     </span>
@@ -199,7 +199,7 @@ export function EventRecapPanel({
                         className="flex min-w-0 items-center gap-1.5"
                       >
                         <TeamAvatar teamNumber={row.teamNumber} season={season} size={20} />
-                        <span className="font-bold text-crimson">{row.teamNumber}</span>
+                        <span className="font-bold text-ink">{row.teamNumber}</span>
                         <span className="min-w-0 max-w-[11rem] truncate text-muted">{row.name ?? ''}</span>
                       </LocaleLink>
                     </td>
@@ -261,7 +261,7 @@ function AllianceBox({
               className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 transition hover:bg-panel2"
             >
               <TeamAvatar teamNumber={award.teamNumber} season={season} size={24} />
-              <span className="nums text-[14px] font-bold text-crimson">{award.teamNumber}</span>
+              <span className="nums text-[14px] font-bold text-ink">{award.teamNumber}</span>
               <span className="min-w-0 truncate text-[13px] text-ink">{names.get(award.teamNumber) ?? ''}</span>
             </LocaleLink>
           </li>

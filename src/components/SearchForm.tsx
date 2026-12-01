@@ -6,7 +6,7 @@ import { useState, useTransition } from 'react';
 import { motion } from 'framer-motion';
 
 /**
- * Input method 1 (team number) and 2 (FTC Scout URL) share one box: the server
+ * Input method 1 (team number) and 2 (a FIRST team URL) share one box: the server
  * accepts either, so the box does not make the user classify their own input.
  */
 export function SearchForm({ defaultTeam }: { defaultTeam: number }) {

@@ -118,7 +118,7 @@ export function ComparePicker({
                 className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel2 py-1 pl-1.5 pr-2 text-[13px] transition hover:border-crimson/50"
               >
                 <TeamAvatar teamNumber={team.number} season={season} size={20} />
-                <span className="nums font-bold text-crimson">{team.number}</span>
+                <span className="nums font-bold text-ink">{team.number}</span>
                 <span className="max-w-[8rem] truncate text-muted">{team.name}</span>
                 <span aria-hidden className="text-dim">
                   {'×'}
@@ -151,7 +151,7 @@ export function ComparePicker({
                   className="flex w-full items-center gap-2 border-b border-hairline px-2.5 py-2 text-left transition last:border-0 hover:bg-panel2"
                 >
                   <TeamAvatar teamNumber={hit.number} season={season} size={20} />
-                  <span className="nums text-[13.5px] font-bold text-crimson">{hit.number}</span>
+                  <span className="nums text-[13.5px] font-bold text-ink">{hit.number}</span>
                   <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{hit.name}</span>
                   <span className="text-[12.5px] uppercase tracking-[0.08em] text-dim">{labels.add}</span>
                 </button>
@@ -178,7 +178,7 @@ export function ComparePicker({
                     className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel py-1 pl-1.5 pr-2 text-[13px] transition hover:border-crimson/50 hover:text-crimson"
                   >
                     <TeamAvatar teamNumber={team.number} season={season} size={20} />
-                    <span className="nums font-bold text-crimson">{team.number}</span>
+                    <span className="nums font-bold text-ink">{team.number}</span>
                     <span className="max-w-[7rem] truncate text-muted">{team.name}</span>
                   </button>
                 </li>

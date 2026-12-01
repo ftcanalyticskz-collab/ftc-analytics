@@ -352,7 +352,7 @@ export async function GET(
   /** `?scope=us` -- тот же пост, но только по США, как второй слайд оригинала. */
   const usOnly = url.searchParams.get('scope') === 'us';
 
-  const [fonts, top] = await Promise.all([recapFonts(), tepTop(season, 'totalPointsNpOpr', DEPTH)]);
+  const [fonts, top] = await Promise.all([recapFonts(), tepTop(season, 'npOpr', DEPTH)]);
   if (!top) return new Response('No ranking yet', { status: 404 });
 
   /**

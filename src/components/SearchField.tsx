@@ -19,10 +19,12 @@ export type SearchSize = 'sm' | 'md' | 'lg';
 
 export function searchFieldClass(size: SearchSize = 'md'): string {
   return cx(
-    'w-full rounded-xl border-2 bg-panel text-ink outline-none transition',
-    'border-crimson/40 placeholder:text-muted',
-    'hover:border-crimson/60 focus:border-crimson',
-    'shadow-[0_0_0_3px_rgba(255,77,77,0.06)] focus:shadow-[0_0_0_4px_rgba(255,77,77,0.13)]',
+    // Красный -- только в фокусе. В покое поле стояло в красной рамке с
+    // красным же ореолом вокруг: так выделяют одно действие на экране, а
+    // полей на странице бывает три, и все они кричали одинаково.
+    'w-full rounded-xl border bg-panel text-ink outline-none transition',
+    'border-hairline placeholder:text-dim',
+    'hover:border-muted focus:border-crimson',
     size === 'lg' && 'h-10 pl-10 pr-3 text-[15px] sm:h-14 sm:pl-14 sm:text-base',
     size === 'md' && 'h-9 pl-9 pr-3 text-[14px] sm:h-11 sm:pl-10 sm:pr-3.5 sm:text-[15px]',
     size === 'sm' && 'h-9 rounded-lg pl-8 pr-2.5 text-[14px]',
@@ -49,7 +51,7 @@ export function SearchIcon({ size = 'md' }: { size?: SearchSize }) {
         // opaque background; at z-50 it also sat above the results list that
         // opens under the field, so the magnifier floated across the first
         // team in it.
-        'pointer-events-none absolute top-1/2 z-30 -translate-y-1/2 text-crimson',
+        'pointer-events-none absolute top-1/2 z-30 -translate-y-1/2 text-dim',
         size === 'lg' && 'left-4 h-5 w-5 sm:h-6 sm:w-6',
         size === 'md' && 'left-3 h-[18px] w-[18px]',
         size === 'sm' && 'left-2.5 h-4 w-4',

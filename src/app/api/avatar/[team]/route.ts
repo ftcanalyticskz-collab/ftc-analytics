@@ -15,11 +15,11 @@ import { teamPhotoUrl } from '@/lib/social';
  *   2. the official avatar, if FIRST ever exposes one -- its API answers 501 to
  *      every avatar path today, verified with working credentials, so FTC has
  *      no equivalent of the FRC avatar endpoint;
- *   3. the picture the community snapshot names -- for some teams that is the
- *      official FIRST avatar on the event portal, whose URL carries a per-team
- *      id published nowhere else; fetched here and cached rather than linked
- *      from the page, so the host is asked once per team per cache window
- *      instead of once per visitor;
+ *   3. the picture the snapshot names, fetched here and cached rather than
+ *      linked from the page, so the host is asked once per team per cache
+ *      window instead of once per visitor -- the snapshot is empty today, so
+ *      this step does nothing until records come back with a source of their
+ *      own;
  *   4. the FIRST mark, for the teams that have no picture anywhere.
  *
  * The placeholder used to be the team's own number on a tinted tile. It read
@@ -37,9 +37,6 @@ export const revalidate = 604800;
 
 const DAY = 60 * 60 * 24;
 
-/** The fallback when the snapshot names no picture for this team. */
-const PHOTO_URL = (teamNumber: number) => `https://ftsee.app/instagram-photos/${teamNumber}.jpg`;
-
 /** What a dropped-in logo may be, and how to serve it. */
 const LOGO_TYPES: [string, string][] = [
   ['png', 'image/png'],
@@ -51,6 +48,29 @@ const LOGO_TYPES: [string, string][] = [
 ];
 
 /**
+ * Где лежат аватарки, в порядке предпочтения.
+ *
+ * `public/team-logos` первым: это ручная подмена, и она обязана бить всё
+ * остальное. Дальше -- выгрузки в `avatar/`, собранные за сезон. Порядок в
+ * них не случайный: в `2026_all_active` и `ftsee_2026_1-6900` попадаются
+ * картинки по 225 и 400 пикселей, в остальных папках всё ровно 40x40 --
+ * столько отдаёт FIRST. В посте плитка рисуется в 76, и сорокапиксельная
+ * там мылит, поэтому крупные источники спрашиваются первыми.
+ *
+ * Папки `avatar/` лежат вне `public` и в гит не положены: на сервере их
+ * может не быть, и тогда команда штатно доходит до знака FIRST.
+ */
+const LOGO_DIRS: string[][] = [
+  ['public', 'team-logos'],
+  ['avatar', '2026_all_active'],
+  ['avatar', 'ftsee_2026_1-6900'],
+  ['avatar', 'avatar kz'],
+  ['avatar', '2026_other'],
+  ['avatar', 'avatar'],
+  ['avatar', 'first'],
+];
+
+/**
  * A logo file for this team, if one has been added.
  *
  * Read from disk rather than linked to directly, because the page cannot know
@@ -58,22 +78,30 @@ const LOGO_TYPES: [string, string][] = [
  * through to the monogram instead of rendering as a broken image.
  */
 async function localLogo(teamNumber: number): Promise<{ body: Buffer; type: string } | null> {
-  for (const [extension, type] of LOGO_TYPES) {
-    try {
-      const body = await readFile(join(process.cwd(), 'public', 'team-logos', `${teamNumber}.${extension}`));
-      return { body, type };
-    } catch {
-      // Not this extension; try the next.
+  for (const dir of LOGO_DIRS) {
+    for (const [extension, type] of LOGO_TYPES) {
+      try {
+        const body = await readFile(join(process.cwd(), ...dir, `${teamNumber}.${extension}`));
+        // Пустой файл -- это не картинка: отдать его значит нарисовать битую
+        // плитку там, где знак FIRST был бы честнее.
+        if (body.byteLength > 0) return { body, type };
+      } catch {
+        // Не этот файл; пробуем следующее расширение, потом следующую папку.
+      }
     }
   }
   return null;
 }
 
 /**
- * The team's photo from FTSee, or nothing.
+ * Фотография команды из снимка, если она там есть.
  *
- * Anything that is not plainly an image is treated as absent: a team with no
- * photo must fall through to the monogram rather than render as a broken tile.
+ * Раньше, когда снимок молчал, здесь дёргался ftsee.app -- то есть сайт сам
+ * ходил на чужой адрес за каждой плиткой без картинки. Запрос убран: нет
+ * записи -- нет и картинки, плитка падает на знак FIRST.
+ *
+ * Всё, что не является картинкой, считается отсутствующим: команда без
+ * фотографии должна дойти до знака FIRST, а не нарисоваться битой плиткой.
  */
 /**
  * Хеш заглушки, которую провайдер отдаёт за неимением логотипа.
@@ -90,8 +118,11 @@ function isPlaceholder(body: ArrayBuffer): boolean {
 }
 
 async function communityPhoto(teamNumber: number): Promise<{ body: ArrayBuffer; type: string } | null> {
+  const url = teamPhotoUrl(teamNumber);
+  if (!url) return null;
+
   try {
-    const response = await fetch(teamPhotoUrl(teamNumber) ?? PHOTO_URL(teamNumber), {
+    const response = await fetch(url, {
       headers: { Accept: 'image/*' },
       next: { revalidate: DAY * 7 },
       signal: AbortSignal.timeout(4000),

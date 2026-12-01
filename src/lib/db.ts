@@ -41,9 +41,90 @@ export function hasPersistence(): boolean {
   return getDb() !== null;
 }
 
+/**
+ * Жив ли сервер базы -- вопрос отдельный от того, настроен ли он.
+ *
+ * `getDb()` отвечает «есть ли клиент», и на лежащем Postgres он по-прежнему
+ * отдаёт клиент. Каждый запрос после этого ждёт мёртвый сокет столько,
+ * сколько отпущено драйверу, а запросов на странице десятки: профиль команды
+ * собирался две минуты и не говорил ни слова -- ни ошибки, ни пустого
+ * состояния, просто долго.
+ *
+ * Поэтому живость проверяется дешёвым `SELECT 1` с коротким сроком и
+ * запоминается на десять секунд. На здоровой базе это один лишний запрос в
+ * десять секунд; на лежащей -- одна попытка вместо сотни, и страница
+ * собирается из провайдера сразу, как будто хранилища нет вовсе.
+ */
+const PROBE_TIMEOUT_MS = 1_500;
+const PROBE_TTL_MS = 10_000;
+
+/**
+ * Состояние проверки живёт на `globalThis`, рядом с самим клиентом.
+ *
+ * В модуле его держать нельзя: в разработке Next собирает маршруты по
+ * отдельности, у каждого выходит своя копия модуля со своим счётчиком, и
+ * «пожаловаться один раз» превращается в жалобу на каждый маршрут. Проверено:
+ * до переноса на лежащей базе в лог уходило три одинаковых строки подряд.
+ */
+const probeState = ((globalThis as unknown as { ftcDbProbe?: Probe }).ftcDbProbe ??= {
+  at: 0,
+  live: false,
+  running: null,
+});
+
+interface Probe {
+  at: number;
+  live: boolean;
+  running: Promise<boolean> | null;
+}
+
+export async function databaseLive(): Promise<boolean> {
+  const db = getDb();
+  if (!db) return false;
+  if (probeState.at > 0 && Date.now() - probeState.at < PROBE_TTL_MS) return probeState.live;
+  // Проверка идёт -- ждём её, а не заводим вторую: иначе первый же холодный
+  // заход выпускает в мёртвый сокет столько проверок, сколько на странице
+  // обращений к хранилищу.
+  if (probeState.running) return probeState.running;
+
+  probeState.running = (async () => {
+    const was = probeState.live;
+    const first = probeState.at === 0;
+    try {
+      await Promise.race([
+        db.$queryRaw`SELECT 1`,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('probe timeout')), PROBE_TIMEOUT_MS)),
+      ]);
+      if (!was && !first) console.info('[db] сервер базы снова отвечает');
+      probeState.live = true;
+    } catch (error) {
+      // Жалуемся на переходе, а не каждые десять секунд: иначе лог за ночь
+      // состоит из одной строки, и в нём не видно ничего другого.
+      if (was || first) {
+        console.warn(
+          `[db] сервер базы не отвечает (${error instanceof Error ? error.message : error}); ` +
+            'страницы собираются без хранилища',
+        );
+      }
+      probeState.live = false;
+    } finally {
+      probeState.at = Date.now();
+      probeState.running = null;
+    }
+    return probeState.live;
+  })();
+
+  return probeState.running;
+}
+
+/** Клиент -- только если сервер действительно отвечает. */
+export async function liveDb(): Promise<PrismaClient | null> {
+  return (await databaseLive()) ? getDb() : null;
+}
+
 /** Run a persistence side effect that must never break a request. */
 export async function persist<T>(label: string, work: (db: PrismaClient) => Promise<T>): Promise<T | null> {
-  const db = getDb();
+  const db = await liveDb();
   if (!db) return null;
   try {
     return await work(db);

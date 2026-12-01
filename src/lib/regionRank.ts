@@ -1,95 +1,84 @@
 import { cached } from './cache';
 import { config } from './config';
+import { scanSeason } from './seasonScan';
+import { storedTeamRows } from './seasonStore';
 
 /**
- * Where a team stands inside its country and its own region.
+ * Где команда стоит внутри своего региона -- и внутри своего штата.
  *
- * The provider publishes a worldwide rank per team and nothing finer, and its
- * record filter rejects a per-team condition (the server answers with an
- * internal error however the filter is shaped). So a regional rank has to be
- * read off the regional ranking itself: one page of it, and the team's position
- * in it.
- *
- * That page is capped, which is the honest limit of this: a team outside the
- * top of a very large region gets no figure rather than a guessed one.
+ * Считается по нашему же сезонному хранилищу: у каждой команды берётся её
+ * лучший npOpr за сезон, регион сортируется по нему, и место команды -- это её
+ * позиция в этом списке. Та же величина, по которой строится рейтинг команд,
+ * так что цифры на странице команды и в рейтинге не разойдутся.
  */
 
+/**
+ * По какой величине строить место.
+ *
+ * Раньше была зашита одна -- npOpr. Но «лучший автоном страны» и «лучший матч
+ * страны» -- это тот же расчёт по другой колонке, и ради них незачем заводить
+ * вторую функцию.
+ */
+export type RankMetric = 'npOpr' | 'autoOpr' | 'teleOpr' | 'npMax';
+
 export interface RegionStanding {
-  /** Rank inside the region, or null when it is outside the fetched window. */
+  /** Место внутри региона, или null, если команда там ещё не выступала. */
   rank: number | null;
-  /** How many teams the region has ranked at all. */
+  /** Сколько команд региона вообще отранжировано. */
   total: number | null;
 }
 
-const WINDOW = 300;
-
-const QUERY = `
-  query RegionRank($season: Int!, $region: RegionOption!, $take: Int!) {
-    tepRecords(season: $season, region: $region, sortBy: "totalPointsNpOpr", sortDir: Desc, skip: 0, take: $take) {
-      count
-      data {
-        filterSkipRank
-        data { teamNumber team { location { state } } }
-      }
-    }
-  }
-`;
-
-/**
- * Rank inside a region, and -- from the same page -- inside one state of it.
- *
- * Only US subdivisions exist in the provider's region list, so a state like
- * AKM or ALA cannot be queried directly. It can still be counted: the country's
- * ranking carries each team's state, so the position among its own state's
- * teams falls out of a page already being fetched.
- */
 export async function getRegionStanding(
   season: number,
   region: string,
   teamNumber: number,
   withinState?: string | null,
+  metric: RankMetric = 'npOpr',
 ): Promise<RegionStanding> {
   if (!region) return { rank: null, total: null };
 
-  return cached(`regionRank:${season}:${region}:${teamNumber}:${withinState ?? ''}`, config.ttl.static, async () => {
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query: QUERY, variables: { season, region, take: WINDOW } }),
-        cache: 'no-store',
-      } as RequestInit);
+  return cached(
+    `regionRank:${season}:${region}:${teamNumber}:${withinState ?? ''}:${metric}`,
+    config.ttl.static,
+    async () => {
+    /**
+     * «UnitedStates» -- наша собственная группа, а не код региона FTC.
+     *
+     * США разбиты на полсотни региональных кодов (USTXCE, USFL, USCALA), и
+     * строки лежат под ними; региона с таким именем в хранилище нет и не
+     * будет. Из-за этого у каждой команды из США место по стране и по штату
+     * выходило пустым. Берём сезон целиком и отбираем по стране -- штат
+     * отбирается дальше, общим кодом.
+     */
+    const rows =
+      region === 'UnitedStates'
+        ? ((await storedTeamRows(season, 'All')) ?? []).filter((row) => row.country === 'USA')
+        : ((await storedTeamRows(season, region)) ??
+          (await scanSeason(season, region).catch(() => null))?.teams);
+    if (!rows || rows.length === 0) return { rank: null, total: null };
 
-      if (!response.ok) return { rank: null, total: null };
-
-      const json = (await response.json()) as {
-        data?: {
-          tepRecords?: {
-            count: number;
-            data: {
-              filterSkipRank: number;
-              data: { teamNumber: number; team?: { location?: { state: string | null } | null } | null };
-            }[];
-          } | null;
-        };
-      };
-      const payload = json.data?.tepRecords;
-      if (!payload) return { rank: null, total: null };
-
-      const ranked = payload.data.filter((row) => row.filterSkipRank > 0);
-
-      if (withinState) {
-        const inState = ranked.filter(
-          (row) => (row.data.team?.location?.state ?? '').toUpperCase() === withinState.toUpperCase(),
-        );
-        const index = inState.findIndex((row) => row.data.teamNumber === teamNumber);
-        return index === -1 ? { rank: null, total: inState.length || null } : { rank: index + 1, total: inState.length };
+    // Команда играет несколько турниров -- в рейтинге стоит по лучшему из них.
+    const best = new Map<number, { value: number; state: string }>();
+    for (const row of rows) {
+      const value = row[metric];
+      if (typeof value !== 'number') continue;
+      const prev = best.get(row.teamNumber);
+      if (!prev || value > prev.value) {
+        best.set(row.teamNumber, { value, state: (row.state ?? '').toUpperCase() });
       }
-
-      const found = ranked.find((row) => row.data.teamNumber === teamNumber);
-      return { rank: found?.filterSkipRank ?? null, total: payload.count };
-    } catch {
-      return { rank: null, total: null };
     }
-  });
+
+    const wanted = withinState
+      ? [...best].filter(([, entry]) => entry.state === withinState.toUpperCase())
+      : [...best];
+
+    wanted.sort((a, b) => b[1].value - a[1].value);
+    const index = wanted.findIndex(([number]) => number === teamNumber);
+
+      return {
+        rank: index === -1 ? null : index + 1,
+        total: wanted.length || null,
+      };
+    },
+  );
 }

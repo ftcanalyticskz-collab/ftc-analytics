@@ -31,8 +31,8 @@ export interface ScoutingLabels {
   team: string;
   predicted: string;
   predictedHint: string;
-  deltaPre: string;
-  deltaPreHint: string;
+  luck: string;
+  luckHint: string;
   deltaQual: string;
   deltaQualHint: string;
   rpRank: string;
@@ -197,7 +197,7 @@ function TeamTable({
                 className="flex min-w-0 flex-1 items-center gap-1.5"
               >
                 <TeamAvatar teamNumber={row.teamNumber} season={season} size={24} />
-                <span className="nums shrink-0 text-[14px] font-bold text-crimson">{row.teamNumber}</span>
+                <span className="nums shrink-0 text-[14px] font-bold text-ink">{row.teamNumber}</span>
                 <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted">{row.name ?? ''}</span>
               </LocaleLink>
 
@@ -217,8 +217,13 @@ function TeamTable({
                     {labels.predicted} <span className="font-semibold text-muted">{row.predictedRank ?? '--'}</span>
                   </span>
                   <span>
-                    {mode === 'pre' ? labels.deltaPre : labels.deltaQual} <Delta value={row.delta} />
+                    {labels.luck} <Delta value={row.luck} />
                   </span>
+                  {mode === 'qual' && (
+                    <span>
+                      {labels.deltaQual} <Delta value={row.delta} />
+                    </span>
+                  )}
                 </>
               )}
               {mode === 'qual' && (
@@ -253,12 +258,17 @@ function TeamTable({
                   <th className="px-2 py-2 text-right font-semibold" title={labels.predictedHint}>
                     {labels.predicted}
                   </th>
-                  <th
-                    className="px-2 py-2 text-right font-semibold"
-                    title={mode === 'pre' ? labels.deltaPreHint : labels.deltaQualHint}
-                  >
-                    {mode === 'pre' ? labels.deltaPre : labels.deltaQual}
+                  {/* Везение с расписанием -- в обеих таблицах: до турнира
+                      оно говорит, кому достался лёгкий жребий, после --
+                      кого он тащил или топил весь турнир. */}
+                  <th className="px-2 py-2 text-right font-semibold" title={labels.luckHint}>
+                    {labels.luck}
                   </th>
+                  {mode === 'qual' && (
+                    <th className="px-2 py-2 text-right font-semibold" title={labels.deltaQualHint}>
+                      {labels.deltaQual}
+                    </th>
+                  )}
                 </>
               )}
               {mode === 'qual' && (
@@ -286,7 +296,7 @@ function TeamTable({
                     className="flex min-w-0 items-center gap-1.5 transition hover:text-crimson"
                   >
                     <TeamAvatar teamNumber={row.teamNumber} season={season} size={20} />
-                    <span className="font-bold text-crimson">{row.teamNumber}</span>
+                    <span className="font-bold text-ink">{row.teamNumber}</span>
                     <span className="min-w-0 max-w-[10rem] truncate text-muted">{row.name ?? ''}</span>
                   </LocaleLink>
                 </td>
@@ -298,8 +308,13 @@ function TeamTable({
                   <>
                     <td className="px-2 py-2 text-right text-muted">{row.predictedRank ?? '--'}</td>
                     <td className="px-2 py-2 text-right">
-                      <Delta value={row.delta} />
+                      <Delta value={row.luck} />
                     </td>
+                    {mode === 'qual' && (
+                      <td className="px-2 py-2 text-right">
+                        <Delta value={row.delta} />
+                      </td>
+                    )}
                   </>
                 )}
 
@@ -381,7 +396,7 @@ function AllianceTable({
                     className="flex min-w-0 flex-1 items-center gap-1.5"
                   >
                     <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
-                    <span className="nums shrink-0 text-[13.5px] font-bold text-crimson">{team.teamNumber}</span>
+                    <span className="nums shrink-0 text-[13.5px] font-bold text-ink">{team.teamNumber}</span>
                     <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{team.name ?? ''}</span>
                   </LocaleLink>
                   <span className="nums shrink-0 text-[13px] text-ink">{fmt(team.qualOpr, 0)}</span>
@@ -466,7 +481,7 @@ function AllianceTable({
                       className="flex min-w-0 items-center gap-1.5 transition hover:text-crimson"
                     >
                       <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
-                      <span className="font-bold text-crimson">{team.teamNumber}</span>
+                      <span className="font-bold text-ink">{team.teamNumber}</span>
                       <span className="min-w-0 max-w-[9rem] truncate text-muted">{team.name ?? ''}</span>
                     </LocaleLink>
                   </td>
@@ -558,7 +573,7 @@ function TopMatchTable({
                     className="flex min-w-0 items-center gap-1.5"
                   >
                     <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
-                    <span className="nums shrink-0 text-[13.5px] font-bold text-crimson">{team.teamNumber}</span>
+                    <span className="nums shrink-0 text-[13.5px] font-bold text-ink">{team.teamNumber}</span>
                     <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{team.name ?? ''}</span>
                   </LocaleLink>
                 ))}
@@ -622,7 +637,7 @@ function TopMatchTable({
                         className="flex min-w-0 items-center gap-1 transition hover:text-crimson"
                       >
                         <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
-                        <span className="font-bold text-crimson">{team.teamNumber}</span>
+                        <span className="font-bold text-ink">{team.teamNumber}</span>
                         <span className="min-w-0 max-w-[7rem] truncate text-muted">{team.name ?? ''}</span>
                       </LocaleLink>
                     ))}

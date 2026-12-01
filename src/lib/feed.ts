@@ -4,6 +4,8 @@ import { awardMeta, allianceRole, isMajor, placementLabel } from './awards';
 import { getLandingOverview, type LandingEvent, type LandingRecord } from './landing';
 import { diffSnapshots, readSnapshot, type PulseDelta, type PulseSnapshot } from './pulse';
 import { regionName } from './regions';
+import { loadSeasonEvents } from './eventList';
+import * as events from './providers/ftcEvents';
 
 /**
  * FTC Today -- лента того, что происходит в FTC по миру.
@@ -179,90 +181,78 @@ interface EventDetail {
 }
 
 /**
- * Награды и состав сразу для нескольких турниров.
+ * Награды и состав кончившихся турниров.
  *
- * Один запрос с псевдонимами вместо двадцати: `eventByCode` принимает код
- * переменной, поэтому код турнира не попадает в текст запроса -- подставлять
- * его туда строкой значило бы пускать внешнее значение в синтаксис.
+ * У FIRST и то, и другое -- отдельный запрос на турнир, поэтому двадцать
+ * турниров это сорок запросов; они идут пачками и ложатся в кэш, так что
+ * платит за них только первый сбор ленты. Описание самого турнира берётся из
+ * списка сезона, который и так уже прочитан.
  */
+
+/** Сколько турниров опрашивать одновременно. */
+const DETAIL_CONCURRENCY = 6;
+
 async function loadEventDetails(season: number, codes: string[]): Promise<EventDetail[]> {
   if (codes.length === 0) return [];
 
-  const args = codes.map((_, index) => `$c${index}: String!`).join(', ');
-  const fields = codes
-    .map(
-      (_, index) => `e${index}: eventByCode(season: $season, code: $c${index}) {
-        code name start end type
-        location { city country }
-        awards { teamNumber type placement personName }
-        teams { teamNumber team { name location { country } } }
-      }`,
-    )
-    .join('\n      ');
+  const season_ = await loadSeasonEvents(season).catch(() => []);
+  const meta = new Map(season_.map((event) => [event.code, event]));
 
-  const query = `query FeedEvents($season: Int!, ${args}) {\n      ${fields}\n    }`;
-  const variables: Record<string, unknown> = { season };
-  codes.forEach((code, index) => {
-    variables[`c${index}`] = code;
-  });
+  const details: EventDetail[] = [];
+  let next = 0;
 
-  try {
-    const response = await fetch(config.ftcScout.graphqlUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables }),
-      cache: 'no-store',
-    } as RequestInit);
+  await Promise.all(
+    Array.from({ length: Math.min(DETAIL_CONCURRENCY, codes.length) }, async () => {
+      for (;;) {
+        const index = next;
+        next += 1;
+        if (index >= codes.length) return;
 
-    if (!response.ok) return [];
+        const code = codes[index];
+        const info = meta.get(code);
+        if (!info) continue;
 
-    type RawEvent = {
-      code: string;
-      name: string;
-      start: string | null;
-      end: string | null;
-      type: string | null;
-      location?: { city: string | null; country: string | null } | null;
-      awards?: RawAward[] | null;
-      teams?: {
-        teamNumber: number;
-        team?: { name?: string | null; location?: { country?: string | null } | null } | null;
-      }[] | null;
-    };
+        const [awards, roster] = await Promise.all([
+          events.getAwards(season, code).catch(() => []),
+          events.getEventTeams(season, code).catch(() => []),
+        ]);
 
-    const json = (await response.json()) as { data?: Record<string, RawEvent | null> };
-    if (!json.data) return [];
-
-    const details: EventDetail[] = [];
-    for (let index = 0; index < codes.length; index += 1) {
-      const raw = json.data[`e${index}`];
-      if (!raw) continue;
-
-      const teams = new Map<number, { name: string | null; country: string | null }>();
-      for (const row of raw.teams ?? []) {
-        teams.set(row.teamNumber, {
-          name: row.team?.name ?? null,
-          country: row.team?.location?.country ?? null,
+        details.push({
+          code,
+          name: info.name,
+          type: info.type,
+          start: info.start,
+          end: info.end,
+          city: info.city,
+          country: info.country,
+          // `series` у FIRST -- это место судейской награды или кресло в
+          // альянсе; дальше его разбирает `awards.ts`, здесь оно просто
+          // переносится под прежним именем.
+          awards: awards
+            .filter((award) => typeof award.teamNumber === 'number')
+            .map((award) => ({
+              teamNumber: award.teamNumber,
+              type: award.name,
+              placement: award.series,
+              personName: award.person,
+            })),
+          teams: new Map(
+            roster.map((team) => [
+              team.teamNumber,
+              { name: team.nameShort || team.nameFull || null, country: team.country },
+            ]),
+          ),
         });
       }
+    }),
+  );
 
-      details.push({
-        code: raw.code,
-        name: raw.name,
-        type: raw.type,
-        start: raw.start,
-        end: raw.end,
-        city: raw.location?.city ?? null,
-        country: raw.location?.country ?? null,
-        awards: (raw.awards ?? []).filter((award) => typeof award.teamNumber === 'number'),
-        teams,
-      });
-    }
+  // Порядок после параллельного обхода не гарантирован, а лента читается
+  // сверху вниз: свежие турниры должны стоять первыми.
+  const order = new Map(codes.map((code, index) => [code, index]));
+  details.sort((a, b) => (order.get(a.code) ?? 0) - (order.get(b.code) ?? 0));
 
-    return details;
-  } catch {
-    return [];
-  }
+  return details;
 }
 
 // ---------------------------------------------------------------------------

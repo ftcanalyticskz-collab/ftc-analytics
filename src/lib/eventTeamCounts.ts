@@ -1,50 +1,43 @@
 import { cached } from './cache';
 import { config } from './config';
+import * as events from './providers/ftcEvents';
 
 /**
- * How many teams are registered at each event.
+ * Сколько команд заявлено на каждый турнир.
  *
- * Asked only for the events actually on screen. The provider will return the
- * whole season's team lists in one request, but that takes twelve seconds and
- * a quarter of a megabyte -- for a column. Twenty-five events come back in
- * under a second, and the answer is cached per page.
+ * Спрашивается только про те турниры, что сейчас на экране. У FIRST заявка
+ * живёт отдельным запросом на турнир, поэтому страница в двадцать пять строк
+ * -- это двадцать пять запросов; они идут пачками и кладутся в кэш, так что
+ * платит за них только первый заход на страницу.
  */
+
+/** Сколько заявок тянуть одновременно. */
+const CONCURRENCY = 8;
+
 export async function getEventTeamCounts(season: number, codes: string[]): Promise<Record<string, number>> {
   const wanted = [...new Set(codes)].filter(Boolean);
   if (wanted.length === 0) return {};
 
   return cached(`eventTeams:${season}:${wanted.join(',')}`, config.ttl.static, async () => {
-    const query = `query EventTeamCounts {
-      ${wanted
-        .map((code, index) => `e${index}: eventByCode(season: ${season}, code: ${JSON.stringify(code)}) {
-          code
-          teams { teamNumber }
-        }`)
-        .join('\n      ')}
-    }`;
+    const counts: Record<string, number> = {};
+    let next = 0;
 
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query }),
-        cache: 'no-store',
-      } as RequestInit);
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, wanted.length) }, async () => {
+        for (;;) {
+          const index = next;
+          next += 1;
+          if (index >= wanted.length) return;
 
-      if (!response.ok) return {};
+          const code = wanted[index];
+          const roster = await events.getEventTeams(season, code).catch(() => null);
+          // Отказ и пустая заявка -- разное: ноль ставится только там, где
+          // FIRST ответил, но заявки ещё нет. На отказ графа остаётся пустой.
+          if (roster) counts[code] = roster.length;
+        }
+      }),
+    );
 
-      const json = (await response.json()) as {
-        data?: Record<string, { code: string; teams?: { teamNumber: number }[] } | null>;
-      };
-
-      const counts: Record<string, number> = {};
-      for (const entry of Object.values(json.data ?? {})) {
-        if (entry?.code) counts[entry.code] = entry.teams?.length ?? 0;
-      }
-      return counts;
-    } catch {
-      // The column simply stays empty; it is not worth failing a page for.
-      return {};
-    }
+    return counts;
   });
 }

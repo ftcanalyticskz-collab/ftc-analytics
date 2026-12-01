@@ -1,6 +1,6 @@
+import { oprFromMatches, spreadFromMatches } from './eventAnalytics';
 import { config, currentSeason } from './config';
 import * as events from './providers/ftcEvents';
-import * as scout from './providers/ftcScout';
 import { deviationOf, normalizeSplit, num, rankingPointsFor, reliabilityFrom } from './season';
 import type { StatBlob } from './season';
 import { persist } from './db';
@@ -96,8 +96,8 @@ async function track<T>(
 // ---------------------------------------------------------------------------
 
 /**
- * Accept a bare team number, an ftcscout.org team URL, or an ftc-events team
- * URL. Returns null when no plausible team number is present.
+ * Принимает номер команды или ссылку на её страницу у FIRST. Возвращает null,
+ * когда номера в строке нет.
  */
 export function resolveTeamInput(input: string): number | null {
   const trimmed = input.trim();
@@ -106,7 +106,7 @@ export function resolveTeamInput(input: string): number | null {
   const direct = /^#?(\d{1,6})$/.exec(trimmed);
   if (direct) return Number.parseInt(direct[1], 10);
 
-  // ftcscout.org/teams/32728, ftc-events.firstinspires.org/team/32728, ...
+  // ftc-events.firstinspires.org/team/32728, ...
   const fromUrl = /(?:teams?|team)\/(\d{1,6})/i.exec(trimmed);
   if (fromUrl) return Number.parseInt(fromUrl[1], 10);
 
@@ -119,23 +119,35 @@ export async function loadTeamProfile(
   teamNumber: number,
   season: number,
 ): Promise<TeamProfile | null> {
-  const team = await track(stats, 'ftc-scout', 'team.profile', String(teamNumber), () => scout.getTeam(teamNumber), null);
+  const team = await track(
+    stats,
+    'ftc-events',
+    'team.profile',
+    String(teamNumber),
+    () => events.getTeam(season, teamNumber),
+    null,
+  );
   if (!team) return null;
 
+  /**
+   * Спонсоров FIRST отдельным списком не публикует -- только полное название,
+   * в которое команды их обычно и вписывают. Разбирать его на части мы не
+   * будем: это было бы выдумыванием данных.
+   */
   const profile: TeamProfile = {
-    number: team.number,
-    name: team.name,
-    organization: team.sponsors?.[0] ?? null,
+    number: team.teamNumber,
+    name: team.nameShort || team.nameFull || `Team ${teamNumber}`,
+    organization: team.nameFull ?? null,
     school: team.schoolName ?? null,
     city: team.city ?? null,
-    state: team.state ?? null,
-    region: team.state ?? team.country ?? null,
+    state: team.stateProv ?? null,
+    region: team.stateProv ?? team.country ?? null,
     country: team.country ?? null,
     rookieYear: team.rookieYear ?? null,
     website: team.website ?? null,
-    sponsors: team.sponsors ?? [],
+    sponsors: [],
     season,
-    source: 'ftc-scout',
+    source: 'ftc-events',
   };
 
   void persist('team.upsert', async (db) => {
@@ -180,302 +192,69 @@ export async function loadTeamProfile(
 // Analytics (FTC Scout owns these)
 // ---------------------------------------------------------------------------
 
-/**
- * Expected Points Added, derived from OPR.
- *
- * FTC Scout publishes OPR, not EPA. We express EPA as the points this team is
- * worth above a replacement-level team in the same season, scaling the team's
- * percentile in the OPR distribution by the OPR itself. A median team lands
- * near zero; the field's best teams land near their full OPR. Always labelled
- * "derived" in the UI so it is never mistaken for an official statistic.
- */
-export function deriveEpa(opr: number | null, rank: number | null, rankedTeams: number | null): number | null {
-  if (opr === null) return null;
-  if (rank === null || !rankedTeams || rankedTeams < 2) return opr;
-  const percentile = 1 - (rank - 1) / (rankedTeams - 1);
-  // Centre on the median: a team at the 50th percentile adds nothing over the
-  // field, one at the 100th adds its whole output.
-  return opr * (percentile - 0.5) * 2;
-}
-
-export async function loadAnalytics(stats: SyncStats, teamNumber: number, season: number): Promise<TeamAnalytics> {
-  const quick = await track(
-    stats,
-    'ftc-scout',
-    'team.quickStats',
-    `${teamNumber}/${season}`,
-    () => scout.getQuickStats(teamNumber, season),
-    null,
-  );
-
-  if (!quick) {
-    return {
-      season,
-      opr: null,
-      autoOpr: null,
-      teleOpr: null,
-      endgameOpr: null,
-      oprRank: null,
-      rankedTeams: null,
-      oprPercentile: null,
-      epa: null,
-      source: 'ftc-scout',
-    };
-  }
-
-  const rankedTeams = quick.count ?? null;
-  const percentile =
-    quick.tot?.rank && rankedTeams && rankedTeams > 1 ? 1 - (quick.tot.rank - 1) / (rankedTeams - 1) : null;
-
-  const analytics: TeamAnalytics = {
-    season,
-    opr: quick.tot?.value ?? null,
-    autoOpr: quick.auto?.value ?? null,
-    // FTC Scout's `dc` OPR covers the whole driver-controlled period, endgame
-    // included; subtract the endgame OPR so the phases do not double-count.
-    teleOpr:
-      quick.dc?.value !== undefined && quick.eg?.value !== undefined
-        ? quick.dc.value - quick.eg.value
-        : quick.dc?.value ?? null,
-    endgameOpr: quick.eg?.value ?? null,
-    oprRank: quick.tot?.rank ?? null,
-    rankedTeams,
-    oprPercentile: percentile,
-    epa: deriveEpa(quick.tot?.value ?? null, quick.tot?.rank ?? null, rankedTeams),
-    source: 'ftc-scout',
-  };
-
-  // Analytics are fetched for partners and opponents too, which may be teams
-  // this database has never stored -- the parent row has to exist first.
-  void ensureTeam(teamNumber).then(() =>
-    persist('teamStat.season', (db) =>
-      db.teamStat.upsert({
-      where: { teamNumber_season_eventCode: { teamNumber, season, eventCode: '' } },
-      create: {
-        teamNumber,
-        season,
-        opr: analytics.opr,
-        autoOpr: analytics.autoOpr,
-        teleOpr: analytics.teleOpr,
-        endgameOpr: analytics.endgameOpr,
-        oprRank: analytics.oprRank,
-        oprPercentile: analytics.oprPercentile,
-        epa: analytics.epa,
-        raw: quick as unknown as object,
-      },
-      update: {
-        opr: analytics.opr,
-        autoOpr: analytics.autoOpr,
-        teleOpr: analytics.teleOpr,
-        endgameOpr: analytics.endgameOpr,
-        oprRank: analytics.oprRank,
-        oprPercentile: analytics.oprPercentile,
-        epa: analytics.epa,
-        raw: quick as unknown as object,
-        syncedAt: new Date(),
-      },
-      }),
-    ),
-  );
-
-  return analytics;
-}
-
 // ---------------------------------------------------------------------------
 // Step 2/3 -- event discovery
 // ---------------------------------------------------------------------------
 
-function classifyActivity(event: scout.ScoutEvent, now: Date): EventSummary['activity'] {
-  if (event.ongoing) return 'live';
-  if (!event.started) {
-    // The provider only flips `started` when results arrive; a multi-day event
-    // whose first day is today is live from the team's point of view.
-    if (event.start && new Date(event.start) <= now && (!event.end || new Date(`${event.end}T23:59:59Z`) >= now)) {
-      return 'live';
-    }
-    return 'upcoming';
-  }
-  if (event.finished) return 'completed';
-  return 'live';
-}
-
-export function toEventSummary(event: scout.ScoutEvent, now = new Date()): EventSummary {
-  return {
-    season: event.season,
-    code: event.code,
-    name: event.name,
-    divisionCode: event.divisionCode,
-    type: event.type,
-    regionCode: event.regionCode,
-    venue: event.venue,
-    address: event.address,
-    city: event.city,
-    state: event.state,
-    country: event.country,
-    timezone: event.timezone,
-    startDate: event.start,
-    endDate: event.end,
-    started: event.started,
-    ongoing: event.ongoing,
-    finished: event.finished,
-    remote: event.remote,
-    fieldCount: event.fieldCount,
-    liveStream: event.liveStreamURL,
-    source: 'ftc-scout',
-    activity: classifyActivity(event, now),
-  };
-}
-
-/** Enrich an event summary with the official FTC Events record where available. */
-export async function overlayOfficialEvent(
+/**
+ * Сводка турнира прямо из FTC Events.
+ *
+ * Раньше запись турнира приходила со стороннего сайта, а официальная только
+ * накладывалась сверху (`overlayOfficialEvent`). Теперь официальная -- это
+ * всё, что есть.
+ *
+ * Три признака -- начался, идёт, закончился -- FIRST полем не отдаёт, поэтому
+ * выводятся из даты: турнир идёт, если сегодня попадает в его даты, и
+ * закончился, если последний день уже прошёл. Это чуть грубее, чем флаг
+ * провайдера (тот переключался по приходу результатов), но берётся из того,
+ * что опубликовал сам FIRST, а не из чужой базы.
+ */
+export async function officialEventSummary(
   stats: SyncStats,
-  summary: EventSummary,
-): Promise<EventSummary> {
-  if (!events.available()) return summary;
-
+  season: number,
+  code: string,
+  now = new Date(),
+): Promise<EventSummary | null> {
   const official = await track(
     stats,
     'ftc-events',
     'event.official',
-    `${summary.season}/${summary.code}`,
-    () => events.getEvent(summary.season, summary.code),
+    `${season}/${code}`,
+    () => events.getEvent(season, code),
     null,
   );
-  if (!official) return summary;
+  if (!official) return null;
 
-  // Official record wins for every field it owns; activity stays derived.
+  const start = official.dateStart?.slice(0, 10) ?? null;
+  const end = official.dateEnd?.slice(0, 10) ?? start;
+  const today = now.toISOString().slice(0, 10);
+  const started = Boolean(start && start <= today);
+  const finished = Boolean(end && end < today);
+
   return {
-    ...summary,
-    name: official.name || summary.name,
-    type: official.type ?? summary.type,
-    regionCode: official.regionCode ?? summary.regionCode,
-    venue: official.venue ?? summary.venue,
-    address: official.address ?? summary.address,
-    city: official.city ?? summary.city,
-    state: official.stateprov ?? summary.state,
-    country: official.country ?? summary.country,
-    timezone: official.timezone ?? summary.timezone,
-    startDate: official.dateStart?.slice(0, 10) ?? summary.startDate,
-    endDate: official.dateEnd?.slice(0, 10) ?? summary.endDate,
-    fieldCount: official.fieldCount ?? summary.fieldCount,
-    liveStream: official.liveStreamUrl ?? summary.liveStream,
+    season,
+    code: official.code || code.toUpperCase(),
+    name: official.name,
+    divisionCode: official.divisionCode,
+    type: official.type,
+    regionCode: official.regionCode,
+    venue: official.venue,
+    address: official.address,
+    city: official.city,
+    state: official.stateprov,
+    country: official.country,
+    timezone: official.timezone,
+    startDate: start,
+    endDate: end,
+    started,
+    ongoing: started && !finished,
+    finished,
+    remote: official.remote,
+    fieldCount: official.fieldCount,
+    liveStream: official.liveStreamUrl,
     source: 'ftc-events',
+    activity: finished ? 'completed' : started ? 'live' : 'upcoming',
   };
-}
-
-export interface EventDiscovery {
-  /** Every event the team is registered for this season, newest first. */
-  all: EventSummary[];
-  /** The event the Command Center opens on: live, else next upcoming, else last played. */
-  current: EventSummary | null;
-  teamEvents: scout.ScoutTeamEvent[];
-  /** The season actually used, after falling back for a team with no current-season data. */
-  season: number;
-}
-
-/**
- * Steps 2 and 3: find the team's events for the season and decide which one the
- * team is "at" right now. A live event always wins. Otherwise we prefer the
- * next upcoming event -- during build season that is what a team is preparing
- * for -- and fall back to the most recently completed one.
- */
-export async function discoverEvents(
-  stats: SyncStats,
-  teamNumber: number,
-  requestedSeason: number,
-  preferredEventCode?: string,
-): Promise<EventDiscovery> {
-  const now = new Date();
-  let season = requestedSeason;
-
-  let teamEvents = await track(
-    stats,
-    'ftc-scout',
-    'team.events',
-    `${teamNumber}/${season}`,
-    () => scout.getTeamEvents(teamNumber, season),
-    [],
-  );
-
-  // A rookie or an off-season visit can have an empty current season; step back
-  // one year so the dashboard shows the team's real last competition.
-  if (teamEvents.length === 0 && season === currentSeason(now)) {
-    const previous = season - 1;
-    const fallback = await track(
-      stats,
-      'ftc-scout',
-      'team.events',
-      `${teamNumber}/${previous}`,
-      () => scout.getTeamEvents(teamNumber, previous),
-      [],
-    );
-    if (fallback.length > 0) {
-      stats.warnings.push(`No ${season} events registered for ${teamNumber}; showing season ${previous}.`);
-      season = previous;
-      teamEvents = fallback;
-    }
-  }
-
-  const summaries = await Promise.all(
-    teamEvents.map((entry) =>
-      track(stats, 'ftc-scout', 'event.detail', `${season}/${entry.eventCode}`, () => scout.getEvent(season, entry.eventCode), null),
-    ),
-  );
-
-  const all = summaries
-    .filter((event): event is scout.ScoutEvent => Boolean(event))
-    // Division placeholders carry no schedule of their own; the division event does.
-    .map((event) => toEventSummary(event, now))
-    .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
-
-  const pick =
-    (preferredEventCode && all.find((event) => event.code === preferredEventCode)) ||
-    all.find((event) => event.activity === 'live') ||
-    [...all].reverse().find((event) => event.activity === 'upcoming') ||
-    all.find((event) => event.activity === 'completed') ||
-    all[0] ||
-    null;
-
-  const current = pick ? await overlayOfficialEvent(stats, pick) : null;
-
-  if (current) {
-    void persist('event.upsert', (db) =>
-      db.event.upsert({
-        where: { season_code: { season: current.season, code: current.code } },
-        create: {
-          season: current.season,
-          code: current.code,
-          name: current.name,
-          type: current.type,
-          regionCode: current.regionCode,
-          venue: current.venue,
-          address: current.address,
-          city: current.city,
-          state: current.state,
-          country: current.country,
-          timezone: current.timezone,
-          startDate: current.startDate ? new Date(current.startDate) : null,
-          endDate: current.endDate ? new Date(current.endDate) : null,
-          started: current.started,
-          ongoing: current.ongoing,
-          finished: current.finished,
-          remote: current.remote,
-          fieldCount: current.fieldCount,
-          liveStream: current.liveStream,
-          source: current.source === 'ftc-events' ? 'FTC_EVENTS' : 'FTC_SCOUT',
-        },
-        update: {
-          name: current.name,
-          started: current.started,
-          ongoing: current.ongoing,
-          finished: current.finished,
-          syncedAt: new Date(),
-        },
-      }),
-    );
-  }
-
-  return { all, current, teamEvents, season };
 }
 
 // ---------------------------------------------------------------------------
@@ -490,8 +269,6 @@ export async function loadRankings(
   stats: SyncStats,
   season: number,
   code: string,
-  eventTeams: scout.ScoutTeamEvent[],
-  names: Map<number, scout.TeamIdentity>,
 ): Promise<RankingRow[]> {
   if (events.available()) {
     const official = await track(stats, 'ftc-events', 'event.rankings', `${season}/${code}`, () => events.getRankings(season, code), []);
@@ -499,7 +276,7 @@ export async function loadRankings(
       return official
         .map((row) => ({
           teamNumber: row.teamNumber,
-          teamName: row.teamName ?? names.get(row.teamNumber)?.name ?? null,
+          teamName: row.teamName ?? null,
           rank: row.rank,
           rankingPoints: row.sortOrder1 ?? 0,
           tieBreaker1: row.sortOrder2 ?? 0,
@@ -512,28 +289,15 @@ export async function loadRankings(
         }))
         .sort((a, b) => a.rank - b.rank);
     }
-    stats.warnings.push('FTC Events returned no rankings; using the FTC Scout mirror.');
   }
 
-  return eventTeams
-    .filter((entry) => entry.stats)
-    .map((entry) => {
-      const s = entry.stats!;
-      return {
-        teamNumber: entry.teamNumber,
-        teamName: names.get(entry.teamNumber)?.name ?? null,
-        rank: s.rank,
-        rankingPoints: s.rp,
-        tieBreaker1: s.tb1,
-        tieBreaker2: s.tb2,
-        record: { wins: s.wins, losses: s.losses, ties: s.ties },
-        matchesPlayed: s.qualMatchesPlayed,
-        dq: s.dqs,
-        avgScore: num(s.avg, 'totalPoints'),
-        source: 'ftc-scout' as ProviderName,
-      };
-    })
-    .sort((a, b) => a.rank - b.rank);
+  /**
+   * Запасного источника нет и не будет: рейтинг -- официальная запись, и брать
+   * её больше неоткуда. Пустой список значит «FIRST ещё не опубликовал», и
+   * страница скажет это словами, а не покажет чужие числа.
+   */
+  stats.warnings.push('FTC Events has published no rankings for this event yet.');
+  return [];
 }
 
 // ---------------------------------------------------------------------------
@@ -573,63 +337,6 @@ function scoreFields(side: unknown): Record<string, number | boolean> | null {
   return Object.keys(out).length > 0 ? out : null;
 }
 
-/** Map one FTC Scout match into the domain model. */
-function fromScoutMatch(match: scout.ScoutMatch, names: Map<number, scout.TeamIdentity>): MatchRecord {
-  const level = levelOf(match.tournamentLevel);
-  const red = normalizeSplit(match.scores?.red);
-  const blue = normalizeSplit(match.scores?.blue);
-
-  // In FTC Scout, a qualification match is numbered by `id`, while a bracket
-  // match carries its position in `series` and an encoded `id` (21001, 22001,
-  // ...). Using `series` for the bracket keeps the labels human-readable and
-  // keeps them aligned with FTC Events' own playoff numbering.
-  const matchNumber = level === 'qualification' || match.series === 0 ? match.id : match.series;
-
-  return {
-    key: `${level}-${match.series}-${matchNumber}`,
-    matchNumber,
-    level,
-    series: match.series,
-    label: match.description ?? labelFor(level, matchNumber),
-    field: match.field ?? null,
-    scheduledAt: match.scheduledStartTime,
-    actualStart: match.actualStartTime,
-    played: match.hasBeenPlayed,
-    red: {
-      ...red,
-      rankingPoints: rankingPointsFor(
-        match.scores?.red,
-        outcomeFor(red.total, blue.total, match.hasBeenPlayed),
-      ),
-      raw: scoreFields(match.scores?.red),
-    },
-    blue: {
-      ...blue,
-      rankingPoints: rankingPointsFor(
-        match.scores?.blue,
-        outcomeFor(blue.total, red.total, match.hasBeenPlayed),
-      ),
-      raw: scoreFields(match.scores?.blue),
-    },
-    participants: match.teams
-      .map((team) => {
-        const { alliance, index } = stationOf(`${team.alliance}${team.station}`);
-        return {
-          teamNumber: team.teamNumber,
-          teamName: names.get(team.teamNumber)?.name ?? null,
-          country: names.get(team.teamNumber)?.country ?? null,
-          alliance,
-          station: index,
-          surrogate: team.surrogate,
-          noShow: team.noShow,
-          dq: team.dq,
-        };
-      })
-      .sort((a, b) => a.alliance.localeCompare(b.alliance) || a.station - b.station),
-    source: 'ftc-scout',
-  };
-}
-
 function outcomeFor(ours: number | null, theirs: number | null, played: boolean): MatchOutcome {
   if (!played || ours === null || theirs === null) return 'unplayed';
   if (ours > theirs) return 'win';
@@ -643,31 +350,69 @@ function outcomeFor(ours: number | null, theirs: number | null, played: boolean)
  * mirror supplies the per-phase breakdown either way, so the two are merged by
  * match identity with official scores taking precedence.
  */
-export async function loadMatches(
-  stats: SyncStats,
-  season: number,
-  code: string,
-  names: Map<number, scout.TeamIdentity>,
-): Promise<MatchRecord[]> {
-  const scoutMatches = await track(
-    stats,
-    'ftc-scout',
-    'event.matches',
-    `${season}/${code}`,
-    () => scout.getEventMatches(season, code),
-    [],
-  );
+export async function loadMatches(stats: SyncStats, season: number, code: string): Promise<MatchRecord[]> {
+  /**
+   * Матчи целиком из FTC Events. Зеркала больше нет, поэтому без ключей к
+   * официальному API матчей просто нет -- и страница честно пуста, вместо
+   * того чтобы показывать чужую копию.
+   */
+  const records: MatchRecord[] = [];
 
-  const records = scoutMatches.map((match) => fromScoutMatch(match, names));
+  if (!events.available()) {
+    stats.warnings.push('FTC Events credentials are missing, so no matches can be shown.');
+    return records;
+  }
 
-  if (!events.available()) return records.sort(byMatchOrder);
-
-  const [qualSchedule, playoffSchedule, qualResults, playoffResults] = await Promise.all([
+  const [qualSchedule, playoffSchedule, qualResults, playoffResults, qualScores, playoffScores] = await Promise.all([
     track(stats, 'ftc-events', 'event.schedule.qual', code, () => events.getSchedule(season, code, 'qualification'), []),
     track(stats, 'ftc-events', 'event.schedule.playoff', code, () => events.getSchedule(season, code, 'playoff'), []),
     track(stats, 'ftc-events', 'event.results.qual', code, () => events.getMatchResults(season, code, 'qualification'), []),
     track(stats, 'ftc-events', 'event.results.playoff', code, () => events.getMatchResults(season, code, 'playoff'), []),
+    track(stats, 'ftc-events', 'event.scores.qual', code, () => events.getMatchScores(season, code, 'qualification'), []),
+    track(stats, 'ftc-events', 'event.scores.playoff', code, () => events.getMatchScores(season, code, 'playoff'), []),
   ]);
+
+  /**
+   * Разбивка счёта по фазам, по тому же ключу, что и матчи.
+   *
+   * `/matches` отдаёт только итог, автоном и штрафные; всё остальное -- какие
+   * очки откуда взялись и сколько дала парковка -- живёт в `/scores`. Без неё
+   * у матча не было ни ручного управления, ни финала, и графы стояли пустыми.
+   */
+  const scoreByKey = new Map<string, Record<'red' | 'blue', events.EventsAllianceScore | null>>();
+  for (const entry of [...qualScores, ...playoffScores]) {
+    const level = levelOf(entry.matchLevel);
+    const bracket = level !== 'qualification' && level !== 'practice';
+    const key = bracket
+      ? `${level}:ftc-events:${entry.matchSeries}:${entry.matchNumber}`
+      : `${level}:${entry.matchNumber}`;
+    scoreByKey.set(key, {
+      red: entry.alliances.find((side) => side.alliance === 'Red') ?? null,
+      blue: entry.alliances.find((side) => side.alliance === 'Blue') ?? null,
+    });
+  }
+
+  /** Всё, что не подписано отдельным полем, кладётся как есть. */
+  const rawOf = (side: events.EventsAllianceScore | null): Record<string, number | boolean> | null => {
+    if (!side) return null;
+    const out: Record<string, number | boolean> = {};
+    for (const [field, value] of Object.entries(side)) {
+      if (typeof value === 'number' || typeof value === 'boolean') out[field] = value;
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  };
+
+  /**
+   * Финал матча -- это парковка: в BioBuzz очки последних секунд приходят
+   * только за неё. Поле названо по игре, поэтому ищется по имени, а не
+   * угадывается: не нашлось -- значит в этом сезоне финала как фазы нет, и
+   * графа останется пустой.
+   */
+  const endgameOf = (side: events.EventsAllianceScore | null): number | null => {
+    if (!side) return null;
+    const value = side.teleopParkPoints;
+    return typeof value === 'number' ? value : null;
+  };
 
   const byKey = new Map(records.map((record) => [`${record.level}:${record.matchNumber}`, record]));
 
@@ -693,8 +438,8 @@ export async function loadMatches(
       const { alliance, index } = stationOf(team.station);
       return {
         teamNumber: team.teamNumber,
-        teamName: team.teamName ?? names.get(team.teamNumber)?.name ?? null,
-        country: names.get(team.teamNumber)?.country ?? null,
+        teamName: team.teamName ?? null,
+        country: null,
         alliance,
         station: index,
         surrogate: Boolean(team.surrogate),
@@ -756,19 +501,38 @@ export async function loadMatches(
      * вместо 178. Это та величина, по которой считается OPR и которой
      * подписаны «лучшие матчи», так что расхождение шло во всю аналитику.
      */
+    const detail = scoreByKey.get(
+      bracket ? `${level}:ftc-events:${result.series}:${result.matchNumber}` : `${level}:${result.matchNumber}`,
+    );
+    const redEndgame = endgameOf(detail?.red ?? null);
+    const blueEndgame = endgameOf(detail?.blue ?? null);
+
     record.red = {
       ...record.red,
       total: result.scoreRedFinal,
       totalNoPenalty: result.scoreRedFinal - (result.scoreBlueFoul ?? 0),
-      auto: result.scoreRedAuto ?? record.red.auto,
+      auto: detail?.red?.autoPoints ?? result.scoreRedAuto ?? record.red.auto,
+      // Ручное управление без финала: иначе фазы складывались бы в двойной счёт.
+      teleop:
+        typeof detail?.red?.teleopPoints === 'number'
+          ? detail.red.teleopPoints - (redEndgame ?? 0)
+          : record.red.teleop,
+      endgame: redEndgame ?? record.red.endgame,
       penalty: result.scoreRedFoul ?? record.red.penalty,
+      raw: rawOf(detail?.red ?? null) ?? record.red.raw,
     };
     record.blue = {
       ...record.blue,
       total: result.scoreBlueFinal,
       totalNoPenalty: result.scoreBlueFinal - (result.scoreRedFoul ?? 0),
-      auto: result.scoreBlueAuto ?? record.blue.auto,
+      auto: detail?.blue?.autoPoints ?? result.scoreBlueAuto ?? record.blue.auto,
+      teleop:
+        typeof detail?.blue?.teleopPoints === 'number'
+          ? detail.blue.teleopPoints - (blueEndgame ?? 0)
+          : record.blue.teleop,
+      endgame: blueEndgame ?? record.blue.endgame,
       penalty: result.scoreBlueFoul ?? record.blue.penalty,
+      raw: rawOf(detail?.blue ?? null) ?? record.blue.raw,
     };
     record.source = 'ftc-events';
   }
@@ -839,20 +603,6 @@ export function toTeamMatchViews(matches: MatchRecord[], teamNumber: number): Te
 // Awards, alliances, history
 // ---------------------------------------------------------------------------
 
-export async function loadAwards(stats: SyncStats, season: number, code: string, teamNumber: number): Promise<AwardRow[]> {
-  if (!events.available()) return [];
-  const awards = await track(stats, 'ftc-events', 'event.awards', `${season}/${code}`, () => events.getAwards(season, code), []);
-  return awards
-    .filter((award) => award.teamNumber === teamNumber)
-    .map((award) => ({
-      name: award.name,
-      teamNumber: award.teamNumber ?? teamNumber,
-      series: award.series,
-      person: award.person,
-      source: 'ftc-events' as ProviderName,
-    }));
-}
-
 export async function loadAlliances(stats: SyncStats, season: number, code: string): Promise<AllianceSelectionRow[]> {
   if (!events.available()) return [];
   const alliances = await track(stats, 'ftc-events', 'event.alliances', `${season}/${code}`, () => events.getAlliances(season, code), []);
@@ -864,114 +614,6 @@ export async function loadAlliances(stats: SyncStats, season: number, code: stri
     name: alliance.name,
     source: 'ftc-events' as ProviderName,
   }));
-}
-
-/** The team's performance at every event this season, for the trend charts. */
-export function toEventHistory(
-  teamEvents: scout.ScoutTeamEvent[],
-  summaries: EventSummary[],
-): TeamEventPerformance[] {
-  const byCode = new Map(summaries.map((summary) => [summary.code, summary]));
-
-  return teamEvents
-    .filter((entry) => entry.stats)
-    .map((entry) => {
-      const s = entry.stats!;
-      const summary = byCode.get(entry.eventCode);
-      const split = normalizeSplit(s.opr);
-      return {
-        season: entry.season,
-        eventCode: entry.eventCode,
-        eventName: summary?.name ?? null,
-        rank: s.rank,
-        rankingPoints: s.rp,
-        record: { wins: s.wins, losses: s.losses, ties: s.ties },
-        matchesPlayed: s.qualMatchesPlayed,
-        avgScore: num(s.avg, 'totalPoints'),
-        opr: num(s.opr, 'totalPointsNp') ?? num(s.opr, 'totalPoints'),
-        autoOpr: split.auto,
-        teleOpr: split.teleop,
-        endgameOpr: split.endgame,
-        maxScore: num(s.max, 'totalPoints'),
-        startDate: summary?.startDate ?? null,
-        finished: summary?.finished ?? false,
-      };
-    })
-    .sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''));
-}
-
-export function aggregateRecord(lines: RecordLine[]): RecordLine {
-  return lines.reduce(
-    (total, line) => ({
-      wins: total.wins + line.wins,
-      losses: total.losses + line.losses,
-      ties: total.ties + line.ties,
-    }),
-    { wins: 0, losses: 0, ties: 0 },
-  );
-}
-
-/** Per-event analytics for every team at the event, keyed by team number. */
-export interface EventTeamAnalytics {
-  teamNumber: number;
-  rank: number;
-  rankingPoints: number;
-  record: RecordLine;
-  matchesPlayed: number;
-  avgScore: number | null;
-  maxScore: number | null;
-  opr: number | null;
-  autoOpr: number | null;
-  teleOpr: number | null;
-  endgameOpr: number | null;
-  reliability: number | null;
-}
-
-export function toEventTeamAnalytics(eventTeams: scout.ScoutTeamEvent[]): Map<number, EventTeamAnalytics> {
-  const map = new Map<number, EventTeamAnalytics>();
-
-  for (const entry of eventTeams) {
-    if (!entry.stats) continue;
-    const s = entry.stats;
-    const split = normalizeSplit(s.opr);
-    const avg = num(s.avg, 'totalPoints');
-
-    map.set(entry.teamNumber, {
-      teamNumber: entry.teamNumber,
-      rank: s.rank,
-      rankingPoints: s.rp,
-      record: { wins: s.wins, losses: s.losses, ties: s.ties },
-      matchesPlayed: s.qualMatchesPlayed,
-      avgScore: avg,
-      maxScore: num(s.max, 'totalPoints'),
-      opr: num(s.opr, 'totalPointsNp') ?? num(s.opr, 'totalPoints'),
-      autoOpr: split.auto,
-      teleOpr: split.teleop,
-      endgameOpr: split.endgame,
-      reliability: reliabilityFrom(avg, deviationOf(s.dev)),
-    });
-  }
-
-  return map;
-}
-
-export async function loadEventTeamIdentities(
-  stats: SyncStats,
-  season: number,
-  code: string,
-): Promise<Map<number, scout.TeamIdentity>> {
-  return track(
-    stats,
-    'ftc-scout',
-    'event.teamIdentities',
-    `${season}/${code}`,
-    () => scout.getEventTeamIdentities(season, code),
-    new Map<number, scout.TeamIdentity>(),
-  );
-}
-
-export async function loadEventTeams(stats: SyncStats, season: number, code: string): Promise<scout.ScoutTeamEvent[]> {
-  return track(stats, 'ftc-scout', 'event.teams', `${season}/${code}`, () => scout.getEventTeams(season, code), []);
 }
 
 export { config, currentSeason };
@@ -988,24 +630,40 @@ export interface CareerEvent {
   pending: boolean;
 }
 
+/** Суммарный счёт по списку строк. */
+function aggregateRecord(lines: RecordLine[]): RecordLine {
+  return lines.reduce(
+    (total, line) => ({
+      wins: total.wins + line.wins,
+      losses: total.losses + line.losses,
+      ties: total.ties + line.ties,
+    }),
+    { wins: 0, losses: 0, ties: 0 },
+  );
+}
+
 export interface CareerDiscovery {
-  /** Every event the team has ever been registered for, newest first. */
+  /** Каждый турнир команды за всю карьеру, новые сверху. */
   events: CareerEvent[];
-  /** Seasons the team has competed in, newest first. */
+  /** Сезоны, в которых команда играла, новые сверху. */
   seasons: number[];
   current: EventSummary | null;
   currentSeason: number;
-  /** Raw provider rows for the chosen season, used by the event-scoped loaders. */
-  teamEvents: scout.ScoutTeamEvent[];
   careerRecord: RecordLine;
   recordBySeason: Map<number, RecordLine>;
 }
 
 /**
- * Steps 2 and 3, widened to the whole career: find every event the team has
- * attended across every season, then decide which one the Command Center opens
- * on. A live event always wins, then an upcoming one, then the most recent
- * result -- and a season the caller asked for is always honoured.
+ * Каждый турнир команды за всю карьеру и тот, на котором открывается страница.
+ *
+ * Всё из FTC Events: список турниров команды по сезонам, официальный рейтинг
+ * каждого турнира и -- для сезона, который смотрят, -- OPR, посчитанный нами
+ * из результатов этих же матчей.
+ *
+ * OPR за прошлые сезоны не считается: это по четыре запроса на турнир, а
+ * карьера бывает в семь сезонов. За прошлые годы остаются место, счёт и
+ * средний балл -- всё официальное, -- а OPR пуст, и страница говорит это
+ * словами, а не берёт число со стороны.
  */
 export async function discoverCareerEvents(
   stats: SyncStats,
@@ -1017,10 +675,9 @@ export async function discoverCareerEvents(
   const now = new Date();
 
   /**
-   * Always scan from the latest season down, never from the one being viewed:
-   * the requested season decides which event opens, not which seasons exist.
-   * Scanning downwards from the request hid every newer season, which left the
-   * season switcher with no way back to the present.
+   * Считаем всегда сверху вниз от последнего сезона, а не от того, который
+   * смотрят: запрошенный сезон решает, какой турнир открыть, а не какие
+   * сезоны существуют.
    */
   const latest = Math.max(requestedSeason, currentSeason(now));
   const earliest = Math.max(rookieYear ?? latest, latest - 6, Math.min(requestedSeason, latest - 6));
@@ -1033,123 +690,156 @@ export async function discoverCareerEvents(
       season,
       rows: await track(
         stats,
-        'ftc-scout',
+        'ftc-events',
         'team.events',
-        `${teamNumber}/${season}`,
-        () => scout.getTeamEvents(teamNumber, season),
+        String(teamNumber) + '/' + String(season),
+        () => events.getTeamEvents(season, teamNumber),
         [],
       ),
     })),
   );
 
-  // Event details, one call each, fetched in parallel across the whole career.
-  const detailed = await Promise.all(
+  const today = now.toISOString().slice(0, 10);
+
+  const built = await Promise.all(
     perSeason.flatMap(({ season, rows }) =>
-      rows.map(async (row) => {
-        const event = await track(
-          stats,
-          'ftc-scout',
-          'event.detail',
-          `${season}/${row.eventCode}`,
-          () => scout.getEvent(season, row.eventCode),
-          null,
-        );
-        return event ? { season, row, event } : null;
+      rows.map(async (event): Promise<CareerEvent> => {
+        const start = event.dateStart ? event.dateStart.slice(0, 10) : null;
+        const end = event.dateEnd ? event.dateEnd.slice(0, 10) : start;
+        const started = Boolean(start && start <= today);
+        const finished = Boolean(end && end < today);
+
+        const summary: EventSummary = {
+          season,
+          code: event.code,
+          name: event.name,
+          divisionCode: event.divisionCode,
+          type: event.type,
+          regionCode: event.regionCode,
+          venue: event.venue,
+          address: event.address,
+          city: event.city,
+          state: event.stateprov,
+          country: event.country,
+          timezone: event.timezone,
+          startDate: start,
+          endDate: end,
+          started,
+          ongoing: started && !finished,
+          finished,
+          remote: event.remote,
+          fieldCount: event.fieldCount,
+          liveStream: event.liveStreamUrl,
+          source: 'ftc-events',
+          activity: finished ? 'completed' : started ? 'live' : 'upcoming',
+        };
+
+        // Рейтинг есть только у турнира, который уже начался.
+        const ranking = started
+          ? (await loadRankings(stats, season, event.code)).find((row) => row.teamNumber === teamNumber) ?? null
+          : null;
+
+        let opr: number | null = null;
+        let autoOpr: number | null = null;
+        let teleOpr: number | null = null;
+        let endgameOpr: number | null = null;
+        let maxScore: number | null = null;
+
+        if (started && season === requestedSeason) {
+          const matches = await loadMatches(stats, season, event.code);
+          const row = oprFromMatches(matches).get(teamNumber);
+          opr = row ? row.npOpr : null;
+          autoOpr = row ? row.autoOpr : null;
+          teleOpr = row ? row.teleOpr : null;
+          endgameOpr = row ? row.endgameOpr : null;
+          const spread = spreadFromMatches(matches).get(teamNumber);
+          maxScore = spread ? spread.maxScore : null;
+        }
+
+        return {
+          summary,
+          pending: !ranking,
+          performance: {
+            season,
+            eventCode: event.code,
+            eventName: summary.name,
+            rank: ranking ? ranking.rank : null,
+            rankingPoints: ranking ? ranking.rankingPoints : 0,
+            record: ranking ? ranking.record : { wins: 0, losses: 0, ties: 0 },
+            matchesPlayed: ranking ? ranking.matchesPlayed : 0,
+            avgScore: ranking ? ranking.avgScore : null,
+            opr,
+            autoOpr,
+            teleOpr,
+            endgameOpr,
+            maxScore,
+            startDate: summary.startDate,
+            finished: summary.finished,
+          },
+        };
       }),
     ),
   );
 
-  let events: CareerEvent[] = detailed
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-    .map(({ season, row, event }) => {
-      const summary = toEventSummary(event, now);
-      const s = row.stats;
-      const split = s ? normalizeSplit(s.opr) : null;
-
-      return {
-        summary,
-        pending: !s,
-        performance: {
-          season,
-          eventCode: row.eventCode,
-          eventName: summary.name,
-          rank: s?.rank ?? null,
-          rankingPoints: s?.rp ?? 0,
-          record: { wins: s?.wins ?? 0, losses: s?.losses ?? 0, ties: s?.ties ?? 0 },
-          matchesPlayed: s?.qualMatchesPlayed ?? 0,
-          avgScore: s ? num(s.avg, 'totalPoints') : null,
-          opr: s ? num(s.opr, 'totalPointsNp') ?? num(s.opr, 'totalPoints') : null,
-          autoOpr: split?.auto ?? null,
-          teleOpr: split?.teleop ?? null,
-          endgameOpr: split?.endgame ?? null,
-          maxScore: s ? num(s.max, 'totalPoints') : null,
-          startDate: summary.startDate,
-          finished: summary.finished,
-        },
-      };
-    });
-
   /**
-   * Championship parent events are kept, not filtered out.
+   * Родительские турниры чемпионата не выбрасываются.
    *
-   * A championship is published as a parent plus one event per division, and it
-   * is tempting to drop the parent as a duplicate. But FIRST lists both, and
-   * awards attach to the parent -- team 32728 won its Control Award at the
-   * Kazakhstan Central Asia Championship itself, not at the Janibek division.
-   * Dropping it removed an event the team genuinely attended and left that
-   * award with nothing to link to.
+   * Чемпионат публикуется как родитель плюс по турниру на дивизион, и его
+   * хочется убрать как дубль. Но FIRST перечисляет оба, а награды висят на
+   * родителе: Control Award команды 32728 -- на самом чемпионате Центральной
+   * Азии, а не на дивизионе Janibek.
    */
-  events = events.sort((a, b) =>
-    (b.summary.startDate ?? '').localeCompare(a.summary.startDate ?? '') || b.summary.season - a.summary.season,
+  const careerEvents = built.sort(
+    (a, b) =>
+      (b.summary.startDate ?? '').localeCompare(a.summary.startDate ?? '') || b.summary.season - a.summary.season,
   );
 
-  const seasons = [...new Set(events.map((entry) => entry.summary.season))].sort((a, b) => b - a);
+  const seasons = [...new Set(careerEvents.map((entry) => entry.summary.season))].sort((a, b) => b - a);
 
   const pick =
-    (preferredEventCode && events.find((entry) => entry.summary.code === preferredEventCode)?.summary) ||
-    events.find((entry) => entry.summary.season === requestedSeason && entry.summary.activity === 'live')?.summary ||
-    events.find((entry) => entry.summary.activity === 'live')?.summary ||
-    [...events].reverse().find((entry) => entry.summary.activity === 'upcoming')?.summary ||
-    events.find((entry) => entry.summary.season === requestedSeason)?.summary ||
-    events[0]?.summary ||
+    (preferredEventCode && careerEvents.find((entry) => entry.summary.code === preferredEventCode)?.summary) ||
+    careerEvents.find((entry) => entry.summary.season === requestedSeason && entry.summary.activity === 'live')
+      ?.summary ||
+    careerEvents.find((entry) => entry.summary.activity === 'live')?.summary ||
+    [...careerEvents].reverse().find((entry) => entry.summary.activity === 'upcoming')?.summary ||
+    careerEvents.find((entry) => entry.summary.season === requestedSeason)?.summary ||
+    careerEvents[0]?.summary ||
     null;
 
-  // Named apart from the imported helper of the same name, which this
-  // function also calls.
-  const openedSeason = pick?.season ?? requestedSeason;
-  const current = pick ? await overlayOfficialEvent(stats, pick) : null;
+  const openedSeason = pick ? pick.season : requestedSeason;
 
-  if (current) {
+  if (pick) {
+    const chosen = pick;
     void persist('event.upsert', (db) =>
       db.event.upsert({
-        where: { season_code: { season: current.season, code: current.code } },
+        where: { season_code: { season: chosen.season, code: chosen.code } },
         create: {
-          season: current.season,
-          code: current.code,
-          name: current.name,
-          type: current.type,
-          regionCode: current.regionCode,
-          venue: current.venue,
-          address: current.address,
-          city: current.city,
-          state: current.state,
-          country: current.country,
-          timezone: current.timezone,
-          startDate: current.startDate ? new Date(current.startDate) : null,
-          endDate: current.endDate ? new Date(current.endDate) : null,
-          started: current.started,
-          ongoing: current.ongoing,
-          finished: current.finished,
-          remote: current.remote,
-          fieldCount: current.fieldCount,
-          liveStream: current.liveStream,
-          source: current.source === 'ftc-events' ? 'FTC_EVENTS' : 'FTC_SCOUT',
+          season: chosen.season,
+          code: chosen.code,
+          name: chosen.name,
+          type: chosen.type,
+          regionCode: chosen.regionCode,
+          venue: chosen.venue,
+          address: chosen.address,
+          city: chosen.city,
+          state: chosen.state,
+          country: chosen.country,
+          timezone: chosen.timezone,
+          startDate: chosen.startDate ? new Date(chosen.startDate) : null,
+          endDate: chosen.endDate ? new Date(chosen.endDate) : null,
+          started: chosen.started,
+          ongoing: chosen.ongoing,
+          finished: chosen.finished,
+          remote: chosen.remote,
+          fieldCount: chosen.fieldCount,
+          liveStream: chosen.liveStream,
+          source: 'FTC_EVENTS',
         },
         update: {
-          name: current.name,
-          started: current.started,
-          ongoing: current.ongoing,
-          finished: current.finished,
+          name: chosen.name,
+          started: chosen.started,
+          ongoing: chosen.ongoing,
+          finished: chosen.finished,
           syncedAt: new Date(),
         },
       }),
@@ -1160,17 +850,18 @@ export async function discoverCareerEvents(
   for (const season of seasons) {
     recordBySeason.set(
       season,
-      aggregateRecord(events.filter((entry) => entry.summary.season === season).map((entry) => entry.performance.record)),
+      aggregateRecord(
+        careerEvents.filter((entry) => entry.summary.season === season).map((entry) => entry.performance.record),
+      ),
     );
   }
 
   return {
-    events,
+    events: careerEvents,
     seasons,
-    current,
+    current: pick,
     currentSeason: openedSeason,
-    teamEvents: perSeason.find((entry) => entry.season === openedSeason)?.rows ?? [],
-    careerRecord: aggregateRecord(events.map((entry) => entry.performance.record)),
+    careerRecord: aggregateRecord(careerEvents.map((entry) => entry.performance.record)),
     recordBySeason,
   };
 }
@@ -1178,198 +869,3 @@ export async function discoverCareerEvents(
 // ---------------------------------------------------------------------------
 // Record book
 // ---------------------------------------------------------------------------
-
-function recordFromScoutMatch(
-  entry: scout.ScoutRecordMatch,
-  alliance: AllianceColor,
-  teamNumber: number,
-): ScoreRecord | null {
-  const side = alliance === 'red' ? entry.scores?.red : entry.scores?.blue;
-  if (!side) return null;
-
-  const teams = entry.teams
-    .filter((team) => team.alliance.toLowerCase() === alliance)
-    .map((team) => team.teamNumber);
-
-  const place = [entry.event?.location?.city, entry.event?.location?.country].filter(Boolean).join(', ');
-
-  return {
-    points: side.totalPoints,
-    pointsNoPenalty: side.totalPointsNp,
-    penaltyPoints: side.totalPoints - side.totalPointsNp,
-    season: entry.season,
-    eventCode: entry.eventCode,
-    eventName: entry.event?.name ?? null,
-    eventPlace: place || null,
-    eventDate: entry.event?.start ?? null,
-    matchNumber: entry.matchNum,
-    level: entry.tournamentLevel,
-    alliance,
-    teams,
-    byUs: teams.includes(teamNumber),
-    weWereThere: entry.teams.some((team) => team.teamNumber === teamNumber),
-  };
-}
-
-/** For a world record the scoring alliance is simply the higher-scoring one. */
-function strongerAlliance(entry: scout.ScoutRecordMatch, byPenaltyInclusive: boolean): AllianceColor {
-  const red = byPenaltyInclusive ? entry.scores?.red?.totalPoints : entry.scores?.red?.totalPointsNp;
-  const blue = byPenaltyInclusive ? entry.scores?.blue?.totalPoints : entry.scores?.blue?.totalPointsNp;
-  return (red ?? 0) >= (blue ?? 0) ? 'red' : 'blue';
-}
-
-/**
- * Our best score at one event, ranked two ways: by the scoreboard total and by
- * what the robots earned. These can be different matches, and the gap between
- * them is the whole point -- a total inflated by the opponent's fouls says
- * nothing about how well we played.
- */
-function bestOfOurMatches(
-  views: TeamMatchView[],
-  teamNumber: number,
-  event: { season: number; code: string; name: string; place: string | null } | null,
-): { scoreboard: ScoreRecord | null; earned: ScoreRecord | null } {
-  let best: ScoreRecord | null = null;
-  let earned: ScoreRecord | null = null;
-
-  for (const view of views) {
-    const side = view.alliance === 'red' ? view.match.red : view.match.blue;
-    if (side.total === null) continue;
-
-    const candidate: ScoreRecord = {
-      points: side.total,
-      pointsNoPenalty: side.totalNoPenalty ?? side.total,
-      penaltyPoints: side.total - (side.totalNoPenalty ?? side.total),
-      season: event?.season ?? 0,
-      eventCode: event?.code ?? '',
-      eventName: event?.name ?? null,
-      eventPlace: event?.place ?? null,
-      eventDate: view.match.scheduledAt,
-      matchNumber: view.match.matchNumber,
-      level: view.match.level,
-      alliance: view.alliance,
-      teams: [teamNumber, ...view.partners],
-      byUs: true,
-      weWereThere: true,
-    };
-
-    if (!best || candidate.points > best.points) best = candidate;
-    if (!earned || candidate.pointsNoPenalty > earned.pointsNoPenalty) earned = candidate;
-  }
-
-  return { scoreboard: best, earned };
-}
-
-/**
- * Build the record book: our best, the region's best and the world's best, each
- * reported both as it appeared on the scoreboard and with penalties stripped.
- *
- * The distinction matters. A score inflated by the opponent's fouls is not the
- * same achievement as the same number earned by the robots, and FTC's own
- * record keeping uses the penalty-free figure -- so a team comparing itself to
- * "the world record" needs to know which number it is looking at.
- */
-export async function loadRecords(
-  stats: SyncStats,
-  teamNumber: number,
-  season: number,
-  regionCode: string | null,
-  ourEventMatches: TeamMatchView[],
-  careerEvents: CareerEvent[],
-  currentEvent: { season: number; code: string; name: string; place: string | null } | null,
-): Promise<RecordBook | null> {
-  const records = await track(
-    stats,
-    'ftc-scout',
-    'records',
-    `${season}/${regionCode ?? 'world'}`,
-    () => scout.getRecords(season, regionCode),
-    null,
-  );
-
-  const eventBest = bestOfOurMatches(ourEventMatches, teamNumber, currentEvent);
-
-  /**
-   * Season and all-time bests come from the per-event maximums FTC Scout
-   * already publishes, which saves fetching every match of every event the team
-   * has ever played.
-   */
-  const fromCareer = (filter: (entry: CareerEvent) => boolean): ScoreRecord | null => {
-    let best: ScoreRecord | null = null;
-    for (const entry of careerEvents) {
-      if (!filter(entry)) continue;
-      const points = entry.performance.maxScore;
-      if (points === null) continue;
-      const candidate: ScoreRecord = {
-        points,
-        // The per-event maximum is published penalties-included only; the
-        // penalty-free equivalent is not broken out, so it is left equal rather
-        // than invented.
-        pointsNoPenalty: points,
-        penaltyPoints: 0,
-        season: entry.summary.season,
-        eventCode: entry.summary.code,
-        eventName: entry.summary.name,
-        eventPlace: [entry.summary.city, entry.summary.country].filter(Boolean).join(', ') || null,
-        eventDate: entry.summary.startDate,
-        matchNumber: 0,
-        level: null,
-        alliance: 'red',
-        teams: [teamNumber],
-        byUs: true,
-        weWereThere: true,
-      };
-      if (!best || candidate.points > best.points) best = candidate;
-    }
-    return best;
-  };
-
-  const teamSeasonBest = fromCareer((entry) => entry.summary.season === season);
-  const teamAllTimeBest = fromCareer(() => true);
-
-  if (!records) {
-    return {
-      season,
-      regionCode,
-      regionLabel: regionCode,
-      teamEventBest: eventBest.scoreboard,
-      teamEventBestEarned: eventBest.earned,
-      teamSeasonBest,
-      teamAllTimeBest,
-      regional: null,
-      regionalWithPenalties: null,
-      regionalTop: [],
-      world: null,
-      worldWithPenalties: null,
-    };
-  }
-
-  const toAlliance = (value: string | undefined | null): AllianceColor => (value?.toLowerCase() === 'blue' ? 'blue' : 'red');
-
-  const regionalTop = records.regional
-    .map((row) => recordFromScoutMatch(row.match, toAlliance(row.alliance), teamNumber))
-    .filter((row): row is ScoreRecord => row !== null);
-
-  return {
-    season,
-    regionCode,
-    regionLabel: regionCode,
-    teamEventBest: eventBest.scoreboard,
-    teamEventBestEarned: eventBest.earned,
-    teamSeasonBest,
-    teamAllTimeBest,
-    regional: regionalTop[0] ?? null,
-    regionalWithPenalties: records.regionalWithPenalties
-      ? recordFromScoutMatch(
-          records.regionalWithPenalties.match,
-          toAlliance(records.regionalWithPenalties.alliance),
-          teamNumber,
-        )
-      : null,
-    regionalTop,
-    world: records.world ? recordFromScoutMatch(records.world, strongerAlliance(records.world, false), teamNumber) : null,
-    worldWithPenalties: records.worldWithPenalties
-      ? recordFromScoutMatch(records.worldWithPenalties, strongerAlliance(records.worldWithPenalties, true), teamNumber)
-      : null,
-  };
-}

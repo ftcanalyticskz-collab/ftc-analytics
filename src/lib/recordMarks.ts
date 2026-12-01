@@ -1,6 +1,3 @@
-import { cached } from './cache';
-import { config } from './config';
-import * as scout from './providers/ftcScout';
 
 /**
  * Which matches of an event hold a season record.
@@ -60,44 +57,18 @@ function keyOfRecord(tournamentLevel: string | null, series: number, matchNum: n
 }
 
 /**
- * The season's record matches, as `eventCode -> match key -> marks`.
+ * Рекорды сезона сейчас не помечаются.
  *
- * Fetched for the whole season in one request and cached, because every event
- * page would otherwise ask the same question again.
+ * Раньше список рекордов сезона приходил готовым со стороннего сайта. Теперь
+ * источник только официальный, а FIRST рекордов сезона не публикует: их
+ * пришлось бы считать, пройдя все турниры сезона и сложив их результаты.
+ * Это отдельная работа -- ночной пересчёт в свою базу, -- и пока она не
+ * сделана, сайт не помечает ничего, вместо того чтобы брать пометку со
+ * стороны.
+ *
+ * Лучший счёт самого турнира помечается по-прежнему: он считается из его же
+ * официальных результатов -- см. `withEventBest`.
  */
-async function seasonMarks(season: number): Promise<Map<string, EventRecordMarks>> {
-  return cached(`recordMarks:${season}`, config.ttl.static, async () => {
-    const overview = await scout.getSeasonOverview(season).catch(() => null);
-    const marks = new Map<string, EventRecordMarks>();
-    if (!overview) return marks;
-
-    const add = (kind: RecordMarkKind, match: scout.ScoutRecordMatch | null | undefined, alliance: 'red' | 'blue' | null) => {
-      if (!match?.eventCode || match.matchNum === undefined) return;
-      const key = keyOfRecord(match.tournamentLevel, match.series ?? 0, match.matchNum);
-      const forEvent = marks.get(match.eventCode) ?? new Map<string, RecordMark[]>();
-      const forMatch = forEvent.get(key) ?? [];
-      forMatch.push({ kind, alliance });
-      forEvent.set(key, forMatch);
-      marks.set(match.eventCode, forEvent);
-    };
-
-    // The two world records come back as a match; the phase records come back as
-    // an alliance of one, which is why the alliance is known only for those.
-    add('np', overview.worldRecord, null);
-    add('scoreboard', overview.worldRecordWithPenalties, null);
-
-    for (const [kind, record] of [
-      ['auto', overview.topAuto],
-      ['tele', overview.topTeleOp],
-      ['endgame', overview.topEndgame],
-    ] as const) {
-      if (!record) continue;
-      add(kind, record.match, record.alliance === 'Red' ? 'red' : 'blue');
-    }
-
-    return marks;
-  });
-}
 
 /**
  * Добавить пометку лучшего счёта турнира.
@@ -119,7 +90,6 @@ export function withEventBest(
 }
 
 /** The record marks for one event, empty when it holds none. */
-export async function getEventRecordMarks(season: number, code: string): Promise<EventRecordMarks> {
-  const marks = await seasonMarks(season).catch(() => null);
-  return marks?.get(code) ?? EMPTY;
+export async function getEventRecordMarks(_season: number, _code: string): Promise<EventRecordMarks> {
+  return EMPTY;
 }

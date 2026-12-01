@@ -2,7 +2,6 @@ import type { MetadataRoute } from 'next';
 import { siteOrigin } from '@/lib/site';
 import { LANGS } from '@/lib/i18n';
 import { CURRENT_SEASON } from '@/lib/seasons';
-import { STORY_ORDER } from '@/lib/stories';
 
 /**
  * The pages worth indexing.
@@ -13,27 +12,19 @@ import { STORY_ORDER } from '@/lib/stories';
  */
 const PATHS: { path: string; priority: number; frequency: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
   { path: '', priority: 1, frequency: 'daily' },
-  // Лента обновляется чаще всего на сайте, и её стоит обходить первой после
-  // главной: именно она ведёт на свежие страницы турниров.
   { path: '/teams', priority: 0.9, frequency: 'daily' },
-  { path: '/today', priority: 0.9, frequency: 'hourly' },
   { path: '/events', priority: 0.9, frequency: 'daily' },
   { path: '/records', priority: 0.8, frequency: 'daily' },
-  { path: '/stories', priority: 0.8, frequency: 'weekly' },
   /**
-   * Разборы перечислены по одному, в отличие от команд и турниров.
+   * Ленты (`/today`) и разборов (`/stories/*`) здесь нет намеренно.
    *
-   * Их семь, и каждый -- отдельная страница с собственным вопросом в
-   * заголовке: это ровно те страницы, которые ищут словами («у какой страны
-   * самые сильные команды FTC»), и находят их только если они в карте.
+   * Они закрыты админкой и каждому постороннему отвечают `notFound()`. В
+   * карте они обещали поисковику семь страниц с осмысленными заголовками, а
+   * отдавали экран «не найдено»: для Google это мягкий 404, и платит за него
+   * доверием весь домен. Вернуть их сюда следует в тот же день, когда они
+   * откроются всем, и ни днём раньше.
    */
-  ...STORY_ORDER.map((slug) => ({
-    path: `/stories/${slug}`,
-    priority: 0.6,
-    frequency: 'weekly' as const,
-  })),
   { path: '/predictions', priority: 0.7, frequency: 'weekly' },
-  { path: '/robogame-guide', priority: 0.7, frequency: 'monthly' },
   { path: '/hub', priority: 0.6, frequency: 'weekly' },
   { path: '/scouting', priority: 0.5, frequency: 'monthly' },
   { path: '/about', priority: 0.4, frequency: 'monthly' },

@@ -1,0 +1,70 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { currentSeason } from '@/lib/config';
+import { isKnownSeason } from '@/lib/seasons';
+import { refreshSeason, scanProgress } from '@/lib/seasonStore';
+
+/**
+ * Фоновый проход по сезону.
+ *
+ * Считает турниры по официальным данным FIRST и складывает в базу: рейтинг
+ * команд и рекорды по всему миру. За один вызов -- столько, сколько успеет;
+ * остальное остаётся в очереди до следующего. Закончившийся турнир больше не
+ * перечитывается, поэтому после первого заполнения работы остаётся немного.
+ *
+ * Вызывает его расписание, но руками вызывать безопасно: каждый турнир
+ * переписывается целиком и одной транзакцией.
+ */
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Под предел функции на хостинге. Проход всё равно прерываемый, так что
+ * упереться в предел -- не потеря, а просто «продолжим в следующий раз».
+ */
+export const maxDuration = 60;
+
+function authorized(request: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET ?? '';
+  // Секрет не задан -- маршрут открыт: так он работает на машине разработчика.
+  if (!secret) return true;
+
+  const header = request.headers.get('authorization') ?? '';
+  const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
+  return bearer === secret || request.nextUrl.searchParams.get('key') === secret;
+}
+
+export async function GET(request: NextRequest) {
+  if (!authorized(request)) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
+
+  const asked = Number.parseInt(request.nextUrl.searchParams.get('season') ?? '', 10);
+  const season = isKnownSeason(asked) ? asked : currentSeason();
+  const limit = Number.parseInt(request.nextUrl.searchParams.get('limit') ?? '', 10);
+
+  try {
+    /**
+     * `live=1` -- проход только по идущим сегодня турнирам.
+     *
+     * Их единицы, проход занимает секунды, и его можно звать часто, не трогая
+     * остальной сезон. Это и есть liveSync: отдельного кода он не требует,
+     * только другой выборки турниров.
+     */
+    const live = request.nextUrl.searchParams.get('live') === '1';
+
+    const result = await refreshSeason(season, {
+      live,
+      // Запас до предела функции: начатую пачку проход всегда дописывает.
+      budgetMs: 45_000,
+      ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
+    });
+
+    return NextResponse.json({ ...result, progress: await scanProgress(season) });
+  } catch (error) {
+    // Причина -- в ответе: маршрут закрыт секретом, а без неё из журнала
+    // хостинга не понять, молчит ли FIRST или недоступна база.
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn('[scan] failed:', message);
+    return NextResponse.json({ error: 'scan failed', message }, { status: 502 });
+  }
+}

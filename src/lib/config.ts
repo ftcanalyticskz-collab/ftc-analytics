@@ -33,11 +33,6 @@ export const config = {
     },
   },
 
-  ftcScout: {
-    restUrl: process.env.FTC_SCOUT_REST_URL ?? 'https://api.ftcscout.org/rest/v1',
-    graphqlUrl: process.env.FTC_SCOUT_GRAPHQL_URL ?? 'https://api.ftcscout.org/graphql',
-  },
-
   database: {
     url: process.env.DATABASE_URL ?? '',
     get enabled(): boolean {

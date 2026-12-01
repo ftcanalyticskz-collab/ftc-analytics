@@ -11,6 +11,8 @@ import { cx, fmt, pct } from './ui';
 export interface ForecastLabels {
   title: string;
   expected: string;
+  /** Подпись строки с шансом на победу. */
+  winChance: string;
   confidence: string;
   high: string;
   medium: string;

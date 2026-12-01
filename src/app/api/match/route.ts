@@ -90,8 +90,10 @@ export async function GET(request: Request): Promise<NextResponse> {
     scheduledAt: match.scheduledAt,
     red: summaryOf(match, 'red'),
     blue: summaryOf(match, 'blue'),
-    rows: phaseRows(match.red.raw, match.blue.raw),
     rp: rpFlags(match.red.raw, match.blue.raw),
+    // Разбор по задачам -- та же таблица, что на странице матча: окно теперь
+    // отвечает на «за что эти очки», не уводя со списка.
+    rows: phaseRows(match.red.raw, match.blue.raw),
     participants: match.participants.map((entry) => ({
       teamNumber: entry.teamNumber,
       teamName: entry.teamName,

@@ -90,8 +90,12 @@ export function TypePicker({
     value.length === 0 ? allLabel : value.length === 1 ? eventTypeLabel(value[0]) : `${value.length} × ${label}`;
 
   return (
-    <div ref={box} className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-initial">
-      <span className="label">{label}</span>
+    <div
+      ref={box}
+      className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-initial sm:flex-row sm:items-center sm:gap-2"
+    >
+      <span className="label sm:hidden">{label}</span>
+      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
 
       <button
         ref={trigger}

@@ -103,14 +103,16 @@ export function ProfileControls({
             type="button"
             onClick={() => setOpen((state) => !state)}
             aria-expanded={open}
-            className="h-8 flex-1 rounded-lg border border-hairline bg-panel px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-ink transition hover:border-crimson/50 hover:text-crimson sm:h-10 sm:w-[8.5rem] sm:px-0 sm:text-[13.5px] sm:tracking-[0.1em]"
+            // Ширина по надписи, а не 8.5rem на обе: «Season analysis» в них
+            // не помещалась и ломалась на две строки рядом с однострочной YOY.
+            className="h-8 flex-1 whitespace-nowrap rounded-lg border border-hairline bg-panel px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-ink transition hover:border-crimson/50 hover:text-crimson sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
           >
             {open ? yoyClose : yoyOpen}
           </button>
           <button
             type="button"
             onClick={() => setShowRecap(true)}
-            className="h-8 flex-1 rounded-lg border border-crimson/50 bg-crimson/10 px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-crimson transition hover:bg-crimson/20 sm:h-10 sm:w-[8.5rem] sm:px-0 sm:text-[13.5px] sm:tracking-[0.1em]"
+            className="h-8 flex-1 whitespace-nowrap rounded-lg border border-crimson/50 bg-crimson/10 px-3 text-[11.5px] sm:flex-none font-bold uppercase tracking-[0.08em] text-crimson transition hover:bg-crimson/20 sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
           >
             {recapOpen}
           </button>
@@ -157,7 +159,7 @@ function RecapOverlay({ children, onClose }: { children: ReactNode; onClose: () 
       }}
       className="fixed inset-0 z-[90] flex items-start justify-center overflow-auto bg-void/80 p-3 backdrop-blur-sm sm:p-6"
     >
-      <div className="recap-in my-auto w-full max-w-5xl">{children}</div>
+      <div className="recap-in my-auto w-full max-w-2xl">{children}</div>
     </div>,
     document.body,
   );

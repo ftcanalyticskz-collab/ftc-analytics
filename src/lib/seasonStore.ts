@@ -1,0 +1,584 @@
+import { cached } from './cache';
+import { config } from './config';
+import { liveDb } from './db';
+import { loadSeasonEvents, type SeasonEvent } from './eventList';
+import { scanEvent, scanSeason, type ScanAllianceRow, type ScanTeamRow } from './seasonScan';
+
+/**
+ * Сезон целиком, посчитанный заранее.
+ *
+ * Живой проход (`seasonScan`) считает регион на лету -- это несколько десятков
+ * турниров и пара секунд. Мир -- это шестьсот с лишним начавшихся турниров и
+ * около пяти тысяч запросов к FIRST: столько ответ страницы не ждёт. Поэтому
+ * мир считается в фоне, турнир за турниром, и ложится в базу; страницы читают
+ * уже посчитанное.
+ *
+ * Проход прерываемый: каждый вызов берёт столько турниров, сколько успевает за
+ * отведённое время, и помечает сделанное. Закончившийся турнир больше не
+ * меняется, поэтому второй раз его не читают -- после первого заполнения
+ * ежедневная работа это только то, что шло на этой неделе.
+ */
+
+/** Сколько турниров считать одновременно. Каждый -- семь запросов к FIRST. */
+const CONCURRENCY = 5;
+
+/**
+ * Через сколько дней после конца турнир считается закрытым.
+ *
+ * Не в тот же день: итоги и награды FIRST иногда досылает позже, и турнир,
+ * закрытый вечером последнего дня, остался бы без них навсегда.
+ */
+const SETTLE_DAYS = 3;
+
+/**
+ * Как часто перечитывать ещё не закрытый турнир.
+ *
+ * Идущий сегодня -- чаще: его счёт меняется каждые несколько минут, и рейтинг,
+ * отставший на полчаса, в день этапа заметен. Закончившийся, но ещё не
+ * закрытый, столько ждать может.
+ */
+const STALE_MS = { live: 10 * 60 * 1000, other: 30 * 60 * 1000 };
+
+export interface RefreshResult {
+  season: number;
+  /** Сколько турниров прошли в этот раз. */
+  scanned: number;
+  /** Сколько ещё ждёт своей очереди. */
+  pending: number;
+  teams: number;
+  matches: number;
+  durationMs: number;
+  stored: boolean;
+}
+
+async function pool<T>(items: T[], size: number, run: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(size, items.length) }, async () => {
+      for (;;) {
+        const index = next;
+        next += 1;
+        if (index >= items.length) return;
+        await run(items[index]);
+      }
+    }),
+  );
+}
+
+function settledBy(event: SeasonEvent, now: Date): boolean {
+  if (!event.end) return false;
+  const ended = new Date(`${event.end}T23:59:59Z`).getTime();
+  return now.getTime() - ended > SETTLE_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * Пройти столько турниров сезона, сколько успеется.
+ *
+ * `budgetMs` -- не жёсткий предел, а условие продолжать: начатую пачку проход
+ * всегда дописывает, чтобы турнир не остался записанным наполовину.
+ */
+export async function refreshSeason(
+  season: number,
+  {
+    budgetMs = 40_000,
+    limit = 400,
+    live = false,
+  }: { budgetMs?: number; limit?: number; live?: boolean } = {},
+): Promise<RefreshResult> {
+  const started = Date.now();
+  const db = await liveDb();
+
+  if (!db) {
+    return { season, scanned: 0, pending: 0, teams: 0, matches: 0, durationMs: 0, stored: false };
+  }
+
+  const now = new Date();
+  const all = await loadSeasonEvents(season);
+  // `live` -- это и есть liveSync: только то, что идёт сегодня, и без ожидания.
+  const playable = all.filter((event) =>
+    live ? event.activity === 'live' : event.activity !== 'upcoming',
+  );
+
+  const state = new Map(
+    (await db.seasonScanState.findMany({ where: { season } })).map((row) => [row.eventCode, row]),
+  );
+
+  /**
+   * Сначала то, чего в базе ещё нет, и свежее раньше старого: первый проход
+   * растянут на несколько вызовов, и всё это время страницы должны показывать
+   * хотя бы последние турниры, а не пустоту.
+   */
+  const queue = playable
+    .filter((event) => {
+      const seen = state.get(event.code);
+      if (!seen) return true;
+      if (seen.settled) return false;
+      if (live) return true;
+      const wait = event.activity === 'live' ? STALE_MS.live : STALE_MS.other;
+      return now.getTime() - seen.scannedAt.getTime() > wait;
+    })
+    .sort((a, b) => {
+      const known = (event: SeasonEvent) => (state.has(event.code) ? 1 : 0);
+      return known(a) - known(b) || (b.start ?? '').localeCompare(a.start ?? '');
+    });
+
+  const batch = queue.slice(0, limit);
+  let scanned = 0;
+  let teams = 0;
+  let matches = 0;
+
+  await pool(batch, CONCURRENCY, async (event) => {
+    if (Date.now() - started > budgetMs) return;
+
+    let result;
+    try {
+      result = await scanEvent(season, event);
+    } catch {
+      // Турнир, который FIRST сейчас не отдал, просто остаётся в очереди.
+      return;
+    }
+
+    const teamRows = result.teams.map((row) => ({
+      season,
+      teamNumber: row.teamNumber,
+      eventCode: row.eventCode,
+      region: event.region,
+      name: row.name,
+      city: row.city,
+      state: row.state,
+      country: row.country,
+      eventName: row.eventName,
+      eventStart: row.eventStart,
+      eventEnd: row.eventEnd,
+      npOpr: row.npOpr,
+      autoOpr: row.autoOpr,
+      dcOpr: row.dcOpr,
+      totalOpr: row.totalOpr,
+      teleOpr: row.teleOpr,
+      endgameOpr: row.endgameOpr,
+      npAvg: row.npAvg,
+      npMax: row.npMax,
+      npDev: row.npDev,
+      rank: row.rank,
+      wins: row.wins,
+      losses: row.losses,
+      ties: row.ties,
+    }));
+
+    const matchRows = result.alliances.map((row) => ({
+      season,
+      eventCode: row.eventCode,
+      matchKey: `${row.level}:${row.series}:${row.matchNumber}:${row.alliance}`,
+      region: event.region,
+      alliance: row.alliance,
+      teams: row.teams,
+      opponents: row.opponents,
+      npPoints: row.npPoints,
+      totalPoints: row.totalPoints,
+      autoPoints: row.autoPoints,
+      telePoints: row.telePoints,
+      endgamePoints: row.endgamePoints,
+      penaltyPoints: row.penaltyPoints,
+      opponentTotal: row.opponentTotal,
+      eventName: row.eventName,
+      place: row.place,
+      date: row.date,
+      matchNumber: row.matchNumber,
+      series: row.series,
+      level: row.level,
+    }));
+
+    /**
+     * Турнир переписывается целиком, одной транзакцией.
+     *
+     * Матч могут переиграть, а команду снять, и тогда строка, оставшаяся от
+     * прошлого прохода, навсегда осталась бы в рекордах. Транзакция нужна,
+     * чтобы между удалением и записью страница не увидела турнир пустым.
+     */
+    await db.$transaction([
+      db.seasonTeamStat.deleteMany({ where: { season, eventCode: event.code } }),
+      db.seasonMatchStat.deleteMany({ where: { season, eventCode: event.code } }),
+      db.seasonTeamStat.createMany({ data: teamRows }),
+      db.seasonMatchStat.createMany({ data: matchRows }),
+      db.seasonScanState.upsert({
+        where: { season_eventCode: { season, eventCode: event.code } },
+        create: {
+          season,
+          eventCode: event.code,
+          scannedAt: new Date(),
+          settled: settledBy(event, now),
+          teams: teamRows.length,
+          matches: matchRows.length,
+        },
+        update: {
+          scannedAt: new Date(),
+          settled: settledBy(event, now),
+          teams: teamRows.length,
+          matches: matchRows.length,
+        },
+      }),
+    ]);
+
+    scanned += 1;
+    teams += teamRows.length;
+    matches += matchRows.length;
+  });
+
+  return {
+    season,
+    scanned,
+    pending: Math.max(0, queue.length - scanned),
+    teams,
+    matches,
+    durationMs: Date.now() - started,
+    stored: true,
+  };
+}
+
+/**
+ * Строки рейтинга из базы.
+ *
+ * Регион целиком, а не страница: место в рейтинге считается по лучшему
+ * турниру каждой команды, то есть зависит от всех строк сразу, а не от той
+ * пачки, что попала на экран. Весь сезон мира -- это около двадцати тысяч
+ * строк, один запрос раз в четверть часа.
+ */
+export async function storedTeamRows(season: number, region: string): Promise<ScanTeamRow[] | null> {
+  const db = await liveDb();
+  if (!db) return null;
+
+  return cached(`storedTeams:${season}:${region}`, config.ttl.static, async () => {
+    try {
+      const rows = await db.seasonTeamStat.findMany({
+        where: { season, ...(region && region !== 'All' ? { region } : {}) },
+      });
+      if (rows.length === 0) return null;
+
+      return rows.map((row) => ({
+        teamNumber: row.teamNumber,
+        name: row.name,
+        city: row.city,
+        state: row.state,
+        country: row.country,
+        eventCode: row.eventCode,
+        eventName: row.eventName,
+        eventStart: row.eventStart,
+        eventEnd: row.eventEnd,
+        npOpr: row.npOpr,
+        autoOpr: row.autoOpr,
+        dcOpr: row.dcOpr,
+        totalOpr: row.totalOpr,
+        teleOpr: row.teleOpr,
+        endgameOpr: row.endgameOpr,
+        npAvg: row.npAvg,
+        npMax: row.npMax,
+        npDev: row.npDev,
+        rank: row.rank,
+        wins: row.wins,
+        losses: row.losses,
+        ties: row.ties,
+      }));
+    } catch {
+      return null;
+    }
+  });
+}
+
+/** По какому полю базы сортировать рекорды. */
+export type StoredMatchSort = 'npPoints' | 'totalPoints' | 'autoPoints' | 'telePoints' | 'endgamePoints';
+
+/**
+ * Страница рекордов из базы.
+ *
+ * Здесь, в отличие от рейтинга, страница режется самой базой: место в списке
+ * -- это просто позиция строки, и тащить в память полтораста тысяч матчей
+ * мира ради двадцати пяти строк незачем.
+ */
+export async function storedMatchPage(
+  season: number,
+  region: string,
+  sort: StoredMatchSort,
+  desc: boolean,
+  skip: number,
+  take: number,
+): Promise<{ rows: ScanAllianceRow[]; total: number } | null> {
+  const db = await liveDb();
+  if (!db) return null;
+
+  const where = {
+    season,
+    ...(region && region !== 'All' ? { region } : {}),
+    [sort]: { not: null },
+  };
+
+  try {
+    const [total, rows] = await Promise.all([
+      db.seasonMatchStat.count({ where }),
+      db.seasonMatchStat.findMany({
+        where,
+        orderBy: [{ [sort]: desc ? 'desc' : 'asc' }, { eventCode: 'asc' }, { matchNumber: 'asc' }],
+        skip,
+        take,
+      }),
+    ]);
+
+    if (total === 0) return null;
+
+    return {
+      total,
+      rows: rows.map((row) => ({
+        alliance: row.alliance === 'blue' ? 'blue' : 'red',
+        teams: row.teams as ScanAllianceRow['teams'],
+        opponents: row.opponents as ScanAllianceRow['opponents'],
+        npPoints: row.npPoints,
+        totalPoints: row.totalPoints,
+        autoPoints: row.autoPoints,
+        telePoints: row.telePoints,
+        endgamePoints: row.endgamePoints,
+        penaltyPoints: row.penaltyPoints,
+        opponentTotal: row.opponentTotal,
+        eventCode: row.eventCode,
+        eventName: row.eventName,
+        region: row.region,
+        place: row.place,
+        date: row.date,
+        matchNumber: row.matchNumber,
+        series: row.series,
+        level: row.level,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Сколько турниров сезона уже пройдено, а сколько ещё нет. */
+export async function scanProgress(season: number): Promise<{ scanned: number; total: number } | null> {
+  const db = await liveDb();
+  if (!db) return null;
+
+  try {
+    const [scanned, all] = await Promise.all([
+      db.seasonScanState.count({ where: { season } }),
+      loadSeasonEvents(season),
+    ]);
+    return { scanned, total: all.filter((event) => event.activity !== 'upcoming').length };
+  } catch {
+    return null;
+  }
+}
+
+/** Поля, по которым ведутся рекорды сезона. */
+export const RECORD_FIELDS = ['npPoints', 'totalPoints', 'autoPoints', 'telePoints', 'endgamePoints'] as const;
+
+export interface SeasonHighlights {
+  /** Лучший альянс сезона по каждому полю. */
+  best: Partial<Record<StoredMatchSort, ScanAllianceRow>>;
+  topOpr: { teamNumber: number; teamName: string | null; eventCode: string } | null;
+  /** Правда, если это мир из базы, а не запасной расчёт по одному региону. */
+  worldwide: boolean;
+}
+
+/**
+ * Рекорды сезона и лучший OPR -- для главной.
+ *
+ * Берутся из базы, то есть по всему миру. Пока фоновый проход не заполнил её,
+ * вместо мира считается один регион на месте: лучше честный рекорд Казахстана,
+ * чем пустая главная.
+ */
+export async function seasonHighlights(season: number, fallbackRegion: string): Promise<SeasonHighlights> {
+  const db = await liveDb();
+
+  if (db) {
+    const stored = await cached(`highlights:${season}`, config.ttl.static, async () => {
+      try {
+        const picked = await Promise.all(
+          RECORD_FIELDS.map((field) => storedMatchPage(season, 'All', field, true, 0, 1)),
+        );
+        if (picked.every((entry) => entry === null)) return null;
+
+        const best: SeasonHighlights['best'] = {};
+        RECORD_FIELDS.forEach((field, index) => {
+          const row = picked[index]?.rows[0];
+          if (row) best[field] = row;
+        });
+
+        const leader = await db.seasonTeamStat.findFirst({
+          where: { season, npOpr: { not: null } },
+          orderBy: { npOpr: 'desc' },
+        });
+
+        return {
+          best,
+          topOpr: leader
+            ? { teamNumber: leader.teamNumber, teamName: leader.name, eventCode: leader.eventCode }
+            : null,
+          worldwide: true,
+        } satisfies SeasonHighlights;
+      } catch {
+        return null;
+      }
+    });
+
+    if (stored) return stored;
+  }
+
+  const scan = await scanSeason(season, fallbackRegion).catch(() => null);
+  const best: SeasonHighlights['best'] = {};
+
+  for (const field of RECORD_FIELDS) {
+    let top: ScanAllianceRow | null = null;
+    for (const row of scan?.alliances ?? []) {
+      const value = row[field];
+      if (value == null) continue;
+      const current = top?.[field];
+      if (current == null || value > current) top = row;
+    }
+    if (top) best[field] = top;
+  }
+
+  let topOpr: SeasonHighlights['topOpr'] = null;
+  let bestOpr = -Infinity;
+  for (const row of scan?.teams ?? []) {
+    if (row.npOpr == null || row.npOpr <= bestOpr) continue;
+    bestOpr = row.npOpr;
+    topOpr = { teamNumber: row.teamNumber, teamName: row.name, eventCode: row.eventCode };
+  }
+
+  return { best, topOpr, worldwide: false };
+}
+
+/** Место команды в мире и из скольких. */
+export interface WorldRank {
+  rank: number;
+  outOf: number;
+}
+
+/**
+ * Мировой рейтинг сезона: по лучшему турниру каждой команды.
+ *
+ * Считается один раз на сезон и держится в кэше: это та же выборка, которую
+ * читает страница рейтинга, просто свёрнутая до «команда -- её лучший OPR».
+ * Пока фоновый проход не заполнил базу, мирового места нет -- и тогда в
+ * таблице стоит прочерк, а не придуманное число.
+ */
+export async function worldRanking(season: number): Promise<Map<number, WorldRank>> {
+  return cached(`worldRank:${season}`, config.ttl.static, async () => {
+    const rows = await storedTeamRows(season, 'All');
+    const best = new Map<number, number>();
+
+    for (const row of rows ?? []) {
+      if (row.npOpr == null) continue;
+      const current = best.get(row.teamNumber);
+      if (current == null || row.npOpr > current) best.set(row.teamNumber, row.npOpr);
+    }
+
+    const ordered = [...best.entries()].sort((a, b) => b[1] - a[1]);
+    const outOf = ordered.length;
+
+    return new Map(ordered.map(([teamNumber], index) => [teamNumber, { rank: index + 1, outOf }]));
+  });
+}
+
+/** Сколько команд с результатами в регионе и в мире. */
+export async function rankedCounts(
+  season: number,
+  region: string,
+): Promise<{ ranked: number; rankedWorld: number } | null> {
+  const world = await worldRanking(season);
+  if (world.size === 0) return null;
+
+  if (!region || region === 'All') return { ranked: world.size, rankedWorld: world.size };
+
+  const rows = await storedTeamRows(season, region);
+  if (!rows) return { ranked: 0, rankedWorld: world.size };
+
+  return { ranked: new Set(rows.map((row) => row.teamNumber)).size, rankedWorld: world.size };
+}
+
+/** Какие величины команды мы умеем ранжировать по миру. */
+export const WORLD_METRICS = ['totalOpr', 'npOpr', 'autoOpr', 'teleOpr', 'endgameOpr', 'npMax'] as const;
+export type WorldMetric = (typeof WORLD_METRICS)[number];
+
+export interface MetricStanding {
+  /** Лучшее значение команды за сезон. */
+  value: number | null;
+  rank: number | null;
+  outOf: number | null;
+  /** Доля отранжированных команд, которых команда опережает: 0..1. */
+  percentile: number | null;
+}
+
+/**
+ * Места команды в мире по каждой величине.
+ *
+ * Берётся лучший турнир команды в каждой величине отдельно: сильнейший автоном
+ * и сильнейший финал матча бывают на разных этапах, и сводить их к одному
+ * турниру значило бы занижать и то, и другое.
+ *
+ * Считается один раз на сезон на всю таблицу и держится в кэше -- страница
+ * команды из него только читает свою строку.
+ */
+export async function metricStandings(
+  season: number,
+  teamNumber: number,
+): Promise<Record<WorldMetric, MetricStanding>> {
+  const table = await cached(`metricRanks:${season}`, config.ttl.static, async () => {
+    const rows = await storedTeamRows(season, 'All');
+    const out = {} as Record<WorldMetric, Map<number, { rank: number; outOf: number; value: number }>>;
+
+    for (const metric of WORLD_METRICS) {
+      const best = new Map<number, number>();
+      for (const row of rows ?? []) {
+        const value = row[metric];
+        if (value == null) continue;
+        const current = best.get(row.teamNumber);
+        if (current == null || value > current) best.set(row.teamNumber, value);
+      }
+
+      const ordered = [...best.entries()].sort((a, b) => b[1] - a[1]);
+      out[metric] = new Map(
+        ordered.map(([team, value], index) => [team, { rank: index + 1, outOf: ordered.length, value }]),
+      );
+    }
+
+    return out;
+  });
+
+  const empty: MetricStanding = { value: null, rank: null, outOf: null, percentile: null };
+  const result = {} as Record<WorldMetric, MetricStanding>;
+
+  for (const metric of WORLD_METRICS) {
+    const found = table[metric]?.get(teamNumber);
+    result[metric] = found
+      ? {
+          value: found.value,
+          rank: found.rank,
+          outOf: found.outOf,
+          // Первое место из тысячи -- 100%, последнее -- не ноль, а 1/1000.
+          percentile: found.outOf > 0 ? (found.outOf - found.rank + 1) / found.outOf : null,
+        }
+      : empty;
+  }
+
+  return result;
+}
+
+/**
+ * Сколько матчей сезона лежит в хранилище.
+ *
+ * В базе хранится по строке на альянс, то есть две на матч -- отсюда деление.
+ * Сезон, до которого фоновый проход не доходил, даёт null: пусто здесь значит
+ * «не считали», а не «матчей не было».
+ */
+export async function storedMatchCount(season: number): Promise<number | null> {
+  const db = await liveDb();
+  if (!db) return null;
+
+  try {
+    const rows = await db.seasonMatchStat.count({ where: { season } });
+    return rows > 0 ? Math.round(rows / 2) : null;
+  } catch {
+    return null;
+  }
+}

@@ -18,6 +18,7 @@ import { EventPredictor } from '@/lib/prediction';
 import { ForecastBoard } from '@/components/ForecastBoard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EventAdvancement } from '@/components/EventAdvancement';
+import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
 import { AllianceSimulator } from '@/components/AllianceSimulator';
 import { CompareBoard } from '@/components/CompareBoard';
 import { ComparePicker } from '@/components/ComparePicker';
@@ -25,7 +26,8 @@ import { getTeamPage } from '@/lib/team';
 import { matchDialogLabels, scoutingLabels, simulatorLabels } from '@/lib/matchDialog';
 import { EventScouting } from '@/components/EventScouting';
 import { buildScouting } from '@/lib/scouting';
-import { getEventPriorOpr, type PriorOpr } from '@/lib/providers/ftcScout';
+import { getEventPriorOpr } from '@/lib/priorOpr';
+import type { PriorOpr } from '@/lib/opr';
 import { getEventOverride, type EventOverride } from '@/lib/adminStore';
 import { EventBracket } from '@/components/EventBracket';
 import { buildBracket } from '@/lib/bracket';
@@ -261,12 +263,21 @@ export default async function EventPage({ params, searchParams }: PageProps) {
       }`
     : '--';
 
-  const awardsByTeam = new Map<number, string[]>();
-  for (const award of awards) {
-    const list = awardsByTeam.get(award.teamNumber) ?? [];
-    list.push(award.name);
-    awardsByTeam.set(award.teamNumber, list);
-  }
+  /**
+   * Сколько мест турниру выделено.
+   *
+   * Четыре -- обычная квота отборочного; точное число зависит от региона, и
+   * провайдер его не публикует. Вынесено в константу, чтобы тот же счёт шёл и
+   * в расчёт прошлых турниров.
+   */
+  const ADVANCE_SLOTS = override.slots ?? 4;
+
+  const alreadyAdvanced = await teamsAlreadyAdvanced(
+    season,
+    { code: event.code, start: event.startDate, state: event.state, country: event.country },
+    ADVANCE_SLOTS,
+  );
+
 
   return (
     <main className="px-3 py-5 sm:px-5">
@@ -290,6 +301,22 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               }}
             />
             <span className="chip">{event.code}</span>
+
+            {/* Рекорд счёта турнира -- в шапке, а не только в разборе под
+                кнопкой: это первое, что спрашивают о прошедшем турнире.
+                Без штрафов соперника -- так его считают в рекордах, и так
+                же он стоит в разборе ниже, чтобы числа не разошлись. */}
+            {statistics.highestScore && (
+              <LocaleLink
+                href={`/${season}/events/${code}/matches/${encodeURIComponent(statistics.highestScore.matchKey)}`}
+                prefetch={false}
+                className="chip border-crimson/40 text-crimson transition hover:bg-crimson/10"
+                title={statistics.highestScore.label}
+              >
+                {t.event.highestScore}{' '}
+                <span className="nums font-bold">{statistics.highestScore.pointsNoPenalty}</span>
+              </LocaleLink>
+            )}
           </>
         }
         title={event.name}
@@ -414,7 +441,8 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             alliances={alliances}
             matches={matches}
             names={new Map(teams.map((row) => [row.teamNumber, row.name ?? null]))}
-            slots={4}
+            slots={ADVANCE_SLOTS}
+            alreadyAdvanced={alreadyAdvanced}
             season={season}
             t={t}
           />
@@ -446,6 +474,23 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                         {t.landing.colEarned}
                       </th>
                       <th className="w-12 px-1.5 py-1.5 text-right font-semibold sm:w-auto sm:px-3 sm:py-2">OPR</th>
+                      {/* Общий OPR говорит, сколько команда добавляет альянсу;
+                          эти три -- откуда она это берёт. Робот с автономкой и
+                          робот, который всё добирает руками, в одной цифре
+                          выглядят одинаково. На телефоне скрыты: там и шести
+                          колонок хватало впритык. */}
+                      <th className="hidden px-1.5 py-1.5 text-right font-semibold md:table-cell sm:px-3 sm:py-2">
+                        auOPR
+                      </th>
+                      <th className="hidden px-1.5 py-1.5 text-right font-semibold md:table-cell sm:px-3 sm:py-2">
+                        teOPR
+                      </th>
+                      <th className="hidden px-1.5 py-1.5 text-right font-semibold lg:table-cell sm:px-3 sm:py-2">
+                        egOPR
+                      </th>
+                      <th className="hidden px-1.5 py-1.5 text-right font-semibold lg:table-cell sm:px-3 sm:py-2">
+                        MAX
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="nums divide-y divide-hairline">
@@ -471,11 +516,6 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                             <span className="shrink-0">{row.teamNumber}</span>
                             <span className="min-w-0 truncate font-normal text-muted">{row.name ?? ''}</span>
                           </LocaleLink>
-                          {awardsByTeam.get(row.teamNumber)?.map((award) => (
-                            <Badge key={award} tone="scarlet">
-                              {award}
-                            </Badge>
-                          ))}
                         </td>
                         <td className="px-1.5 py-1.5 text-right text-ink sm:px-3 sm:py-2">
                           {fmt(row.rankingPoints, 2)}
@@ -487,6 +527,18 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                           {fmt(row.avgScore, 0)}
                         </td>
                         <td className="px-1.5 py-1.5 text-right text-crimson sm:px-3 sm:py-2">{fmt(row.opr, 1)}</td>
+                        <td className="hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
+                          {fmt(row.autoOpr, 1)}
+                        </td>
+                        <td className="hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
+                          {fmt(row.teleOpr, 1)}
+                        </td>
+                        <td className="hidden px-1.5 py-1.5 text-right text-muted lg:table-cell sm:px-3 sm:py-2">
+                          {fmt(row.endgameOpr, 1)}
+                        </td>
+                        <td className="hidden px-1.5 py-1.5 text-right text-ink lg:table-cell sm:px-3 sm:py-2">
+                          {fmt(row.maxScore, 0)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

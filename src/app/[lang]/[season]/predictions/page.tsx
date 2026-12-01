@@ -101,7 +101,7 @@ export default async function PredictionsPage({ params, searchParams }: PageProp
       />
 
       <PageHeader
-        eyebrow={<Badge tone="scarlet">{seasonLabel(season)}</Badge>}
+        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
         title={t.predict.navTitle}
         subtitle={t.predict.intro}
       />

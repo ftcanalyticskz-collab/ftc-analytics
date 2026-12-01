@@ -37,7 +37,7 @@ export default async function ScoutingPage({ params, searchParams }: PageProps) 
   return (
     <main className="max-w-5xl px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge tone="scarlet">{seasonLabel(season)}</Badge>}
+        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
         title={t.nav.scouting}
         subtitle={t.scouting.subtitle}
       />

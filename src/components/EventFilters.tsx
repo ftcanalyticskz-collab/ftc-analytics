@@ -105,8 +105,12 @@ function Field({
   onPick: (value: string) => void;
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 sm:flex-1 sm:gap-1.5 md:flex-initial">
-      <span className="label truncate">{label}</span>
+    // Подпись слева от поля на широком экране -- как у страны рядом.
+    // Сверху и капсом она стояла только здесь, и три фильтра одной строки
+    // читались как три разные вещи.
+    <label className="flex min-w-0 flex-col gap-1 sm:flex-1 sm:flex-row sm:items-center sm:gap-2 md:flex-initial">
+      <span className="label truncate sm:hidden">{label}</span>
+      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
       <select
         key={value}
         defaultValue={value}

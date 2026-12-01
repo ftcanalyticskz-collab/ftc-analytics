@@ -1,26 +1,18 @@
-import { cookies, headers } from 'next/headers';
-import { DEFAULT_LANG, dict, isLang, LANG_COOKIE, type Dict, type Lang } from './i18n';
+import { cookies } from 'next/headers';
+import { DEFAULT_LANG, dict, type Dict, type Lang } from './i18n';
 import { isTheme, SEASON_COOKIE, THEME_COOKIE, type Theme } from './prefs';
 import { CURRENT_SEASON, isKnownSeason } from './seasons';
 
 /**
- * Server-side preference resolution.
+ * Язык страницы.
  *
- * Language falls back to the browser's `Accept-Language` before English, so a
- * Russian-speaking visitor gets Russian on the first page view without having
- * to find the switcher -- an explicit choice, once made, always wins.
+ * Сайт отдаётся только на английском, поэтому выбирать не из чего. Раньше тут
+ * читались кука и `Accept-Language` -- каждое такое чтение делает страницу
+ * динамической, то есть собираемой заново на каждый заход, и ради одного
+ * языка это чистая трата.
  */
-export async function resolveLang(): Promise<Lang> {
-  const chosen = (await cookies()).get(LANG_COOKIE)?.value;
-  if (isLang(chosen)) return chosen;
-
-  const header = (await headers()).get('accept-language') ?? '';
-  const preferred = header
-    .split(',')
-    .map((part) => part.split(';')[0]?.trim().toLowerCase())
-    .find((tag) => tag?.startsWith('ru') || tag?.startsWith('en'));
-
-  return preferred?.startsWith('ru') ? 'ru' : DEFAULT_LANG;
+export function resolveLang(): Lang {
+  return DEFAULT_LANG;
 }
 
 /**
@@ -59,7 +51,7 @@ export async function getShellContext(
    * Тема здесь не читается вовсе: её ставит скрипт в <head> до первой
    * отрисовки. Каждое чтение куки делает страницу динамической.
    */
-  const resolved = lang ?? (await resolveLang());
+  const resolved = lang ?? resolveLang();
 
   return { lang: resolved, t: dict(resolved), season: resolveSeason(requestedSeason) };
 }

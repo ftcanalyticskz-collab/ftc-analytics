@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { SeasonRecap } from '@/lib/seasonRecap';
-import type { ScopeStanding } from '@/lib/evolution';
 import { countryCode } from '@/lib/flags';
+import { seasonInfo } from '@/lib/seasons';
 import { Flag } from './Flag';
 import { TeamAvatar } from './TeamAvatar';
 import { cx, fmt, pct } from './ui';
@@ -167,10 +167,12 @@ export function SeasonRecapCard({
   const others = seasons.filter((entry) => entry !== season);
 
   return (
-    <section className="rounded-xl border border-hairline bg-panel shadow-2xl">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
+    <section className="relative overflow-hidden rounded-xl border border-hairline bg-void shadow-2xl">
+      <Backdrop />
+
+      <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
         <span className="nums text-[15px] font-bold text-ink">
-          {labels.title} · {season} · {teamNumber}
+          {labels.title} {'·'} {season} {'·'} {teamNumber}
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -215,7 +217,7 @@ export function SeasonRecapCard({
         </div>
       </header>
 
-      <div className="space-y-4 px-4 py-4">
+      <div className="relative space-y-2.5 px-3 py-3.5 sm:px-4">
         {failed ? (
           <p className="py-8 text-center text-[13.5px] text-magma">{labels.failed}</p>
         ) : !recap ? (
@@ -224,94 +226,15 @@ export function SeasonRecapCard({
           <p className="py-8 text-center text-[13.5px] text-dim">{labels.noSeason}</p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-3 border-b border-hairline pb-3">
-              <TeamAvatar teamNumber={recap.teamNumber} season={season} size={40} />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="nums text-lg font-bold text-crimson">{recap.teamNumber}</span>
-                  {countryCode(recap.country) && (
-                    <Flag code={countryCode(recap.country)!} title={recap.country ?? ''} />
-                  )}
-                  <span className="truncate text-[15px] font-semibold text-ink">{recap.name ?? ''}</span>
-                </div>
-                <p className="truncate text-[13px] text-dim">
-                  {[recap.state, recap.country].filter(Boolean).join(', ')}
-                </p>
-              </div>
-            </div>
-
-            <Stats recap={recap} against={against} labels={labels} locale={locale} />
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Tile title={labels.highestOprEvent}>
-                {recap.bestEvent ? (
-                  <>
-                    <span className="block truncate text-[13.5px] font-semibold text-ink">
-                      {recap.bestEvent.name ?? recap.bestEvent.code}
-                    </span>
-                    <span className="nums text-[13px] text-muted">
-                      {labels.opr} {fmt(recap.bestEvent.opr, 1)} · {labels.record} {recap.bestEvent.wins}-
-                      {recap.bestEvent.losses}-{recap.bestEvent.ties}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-[13px] text-dim">{labels.noData}</span>
-                )}
-              </Tile>
-
-              <Tile title={labels.bestEvent}>
-                {recap.events.length > 0 ? (
-                  (() => {
-                    const best = [...recap.events].sort(
-                      (a, b) => (a.rank ?? 9999) - (b.rank ?? 9999),
-                    )[0];
-                    return (
-                      <>
-                        <span className="block truncate text-[13.5px] font-semibold text-ink">
-                          {best.name ?? best.code}
-                        </span>
-                        <span className="nums text-[13px] text-muted">
-                          {best.rank ? `#${best.rank}` : labels.noData} · {best.wins}-{best.losses}-{best.ties}
-                        </span>
-                      </>
-                    );
-                  })()
-                ) : (
-                  <span className="text-[13px] text-dim">{labels.noData}</span>
-                )}
-              </Tile>
-
-              <Tile title={labels.bestPartner}>
-                <Partner partner={recap.bestPartner} season={season} labels={labels} />
-              </Tile>
-
-              <Tile title={labels.mostPlayed}>
-                <Partner partner={recap.mostPlayedWith} season={season} labels={labels} />
-              </Tile>
-            </div>
-
-            {recap.progression.length > 0 && (
-              <div className="rounded-lg border border-hairline bg-panel2/40 p-3">
-                <span className="label">{labels.progression}</span>
-                <div className="mt-2 flex items-end gap-3">
-                  {recap.progression.map((point) => {
-                    const peak = Math.max(...recap.progression.map((entry) => entry.opr ?? 0), 1);
-                    return (
-                      <div key={point.eventCode} className="flex w-16 shrink-0 flex-col items-center gap-1">
-                        <span className="nums text-[13px] font-bold text-ink">{fmt(point.opr, 0)}</span>
-                        <div className="flex h-20 w-full items-end rounded bg-panel2">
-                          <div
-                            className="w-full rounded bg-crimson/80 transition-all duration-700"
-                            style={{ height: `${(((point.opr ?? 0) / peak) * 100).toFixed(1)}%` }}
-                          />
-                        </div>
-                        <span className="nums truncate text-[12.5px] text-dim">{point.eventCode}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <Head recap={recap} season={season} labels={labels} locale={locale} />
+            <RankGrid recap={recap} labels={labels} locale={locale} />
+            <EventTiles recap={recap} labels={labels} />
+            <PartnersBox recap={recap} season={season} labels={labels} />
+            <TrendBox recap={recap} labels={labels} />
+            {against && <CompareBox recap={recap} against={against} labels={labels} locale={locale} />}
+            <p className="pt-1 text-center text-[13px] font-bold text-muted">
+              ftcanalytics.kz
+            </p>
           </>
         )}
       </div>
@@ -319,16 +242,320 @@ export function SeasonRecapCard({
   );
 }
 
-function Tile({ title, children }: { title: string; children: React.ReactNode }) {
+/**
+ * Фон карточки -- те же соты и звёзды, что на фоне сайта.
+ *
+ * Карточку открывают, чтобы посмотреть и переслать, и плоская чёрная подложка
+ * в ней читается как незагрузившийся блок. Рисунок лежит одним слоем под
+ * содержимым: на вёрстку он не влияет и кликам не мешает.
+ */
+function Backdrop() {
+  const combs =
+    'url("data:image/svg+xml;utf8,' +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='56' height='97'>" +
+    "<g fill='none' stroke='rgba(255,77,77,0.07)' stroke-width='1.2'>" +
+    "<path d='M28 0 L56 16 L56 48 L28 64 L0 48 L0 16 Z'/>" +
+    "<path d='M0 48 L28 64 L28 96 L0 112 L-28 96 L-28 64 Z'/>" +
+    "<path d='M56 48 L84 64 L84 96 L56 112 L28 96 L28 64 Z'/></g></svg>\")";
+
   return (
-    <div className="rounded-lg border border-hairline bg-panel2/40 p-2.5">
-      <span className="label">{title}</span>
-      <div className="mt-1">{children}</div>
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0"
+      style={{
+        backgroundImage: [
+          'radial-gradient(900px 480px at 12% -8%, rgba(255,77,77,0.06), transparent 64%)',
+          'radial-gradient(1.7px 1.7px at 30px 40px, rgba(255,255,255,0.45), transparent 62%)',
+          'radial-gradient(1.2px 1.2px at 150px 95px, rgba(255,255,255,0.3), transparent 62%)',
+          'radial-gradient(1.5px 1.5px at 85px 190px, rgba(255,255,255,0.38), transparent 62%)',
+          'radial-gradient(1.1px 1.1px at 215px 230px, rgba(255,255,255,0.26), transparent 62%)',
+          'radial-gradient(1.3px 1.3px at 55px 300px, rgba(255,255,255,0.32), transparent 62%)',
+          combs,
+        ].join(', '),
+        backgroundSize: '100% 100%, 260px 360px, 260px 360px, 260px 360px, 260px 360px, 190px 340px, 46px 80px',
+      }}
+    />
+  );
+}
+
+/** Карточка про сезон целиком, поэтому в шапке игра сезона, а не турнир. */
+function Head({
+  recap,
+  season,
+  labels,
+  locale,
+}: {
+  recap: SeasonRecap;
+  season: number;
+  labels: RecapLabels;
+  locale: string;
+}) {
+  const info = seasonInfo(season);
+  const today = new Date().toLocaleDateString(locale, { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+  return (
+    <div className="flex items-start gap-3">
+      <TeamAvatar teamNumber={recap.teamNumber} season={season} size={64} />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="nums text-[30px] font-black leading-none text-crimson sm:text-[36px]">
+            {recap.teamNumber}
+          </span>
+          {countryCode(recap.country) && <Flag code={countryCode(recap.country)!} title={recap.country ?? ''} />}
+          {recap.state && <span className="text-[15px] font-extrabold text-ink">{recap.state}</span>}
+        </div>
+        <p className="truncate text-[20px] font-extrabold leading-tight text-ink sm:text-[24px]">
+          {recap.name ?? ''}
+        </p>
+        <p className="text-[17px] font-bold uppercase leading-tight tracking-[0.02em] text-muted sm:text-[19px]">
+          {labels.title}
+        </p>
+        <p className="nums mt-0.5 truncate text-[12.5px] font-semibold text-dim">
+          {season} {'—'} {info.game} {'·'} {today}
+        </p>
+      </div>
+
+      <div className="flex shrink-0 flex-col items-end gap-1 sm:gap-1.5">
+        <span className="whitespace-nowrap text-[11px] font-black leading-none text-ink sm:text-[15px]">
+          FTC <span className="text-crimson">ANALYTICS</span>
+        </span>
+        <img src={info.logo} alt={info.game} width={78} height={57} className="h-auto w-[52px] sm:w-[78px]" />
+      </div>
     </div>
   );
 }
 
-function Partner({
+function sharePct(rank: number | null | undefined, total: number | null | undefined): string | null {
+  if (!rank || !total) return null;
+  return `${Math.round((rank / total) * 100)}%`;
+}
+
+/**
+ * Сезон в трёх масштабах сразу: мир, страна, область.
+ *
+ * Ранг значит что-то только рядом с полем, в котором он взят: #185 из 4 007 в
+ * мире и #2 из 7 по области -- это одна и та же команда в один и тот же день.
+ * Поэтому рядом с каждым местом стоит и доля поля, которую команда обошла.
+ */
+function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: RecapLabels; locale: string }) {
+  const scopes = recap.stats?.scopes;
+  const stats = recap.stats;
+  if (!scopes || !stats) return null;
+
+  const region = recap.regionStanding;
+
+  const columns = [
+    { key: 'world', label: labels.world, total: scopes.world.total, standing: scopes.world },
+    {
+      key: 'country',
+      label: countryCode(recap.country) ?? recap.country ?? labels.country,
+      total: scopes.country?.total ?? null,
+      standing: scopes.country,
+    },
+    {
+      key: 'region',
+      label: recap.state ?? labels.region,
+      total: region?.total ?? null,
+      standing: null,
+      /** У области провайдер не публикует разбивку -- только общее место. */
+      oprRank: region?.rank ?? null,
+    },
+  ].filter((column) => (column.key === 'region' ? Boolean(region?.rank) : Boolean(column.standing?.opr.rank)));
+
+  const headRow = 'border-b border-hairline';
+  const cell = 'nums flex flex-col items-center justify-center gap-0.5 px-1 py-2.5 text-center';
+  const lead = 'flex flex-col justify-center gap-0.5 border-r border-hairline px-1.5 py-2.5 sm:px-3';
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-hairline bg-panel/90">
+      <div
+        className="grid"
+        style={{ gridTemplateColumns: `minmax(0, 1.2fr) repeat(${columns.length}, minmax(0, 1fr))` }}
+      >
+        <div className={cx(lead, headRow)}>
+          <span className="nums text-[14px] font-extrabold text-ink sm:text-[15px]">
+            {stats.events} {labels.events}
+          </span>
+          <span className="nums text-[13px] font-bold text-crimson">
+            {stats.wins}-{stats.losses}-{stats.ties}
+          </span>
+        </div>
+        {columns.map((column, index) => (
+          <div
+            key={column.key}
+            className={cx(cell, headRow, index > 0 && 'border-l border-hairline')}
+          >
+            <span className="text-[12px] font-extrabold uppercase text-ink sm:text-[13.5px]">{column.label}</span>
+            {column.total ? (
+              <span className="nums text-[11.5px] font-bold text-dim">{column.total.toLocaleString(locale)}</span>
+            ) : null}
+          </div>
+        ))}
+
+        <Row
+          lead={
+            <>
+              <span className="nums text-[26px] font-black leading-none text-crimson sm:text-[34px]">
+                {fmt(scopes.world.opr.value, 1)}
+              </span>
+              <span className="text-[12.5px] font-bold text-muted">{labels.opr}</span>
+            </>
+          }
+          cells={columns.map((column) => {
+            const rank = column.key === 'region' ? column.oprRank ?? null : column.standing?.opr.rank ?? null;
+            const slice = sharePct(rank, column.total);
+
+            return rank ? (
+              <>
+                <span className="text-[17px] font-extrabold text-ink sm:text-[22px]">#{rank}</span>
+                {slice && <span className="text-[11.5px] font-bold text-scarlet">{slice}</span>}
+              </>
+            ) : (
+              <span className="text-[12.5px] font-bold text-dim">{labels.noData}</span>
+            );
+          })}
+        />
+
+        <Row
+          lead={
+            <span className="nums text-[12.5px] font-extrabold leading-snug text-ink sm:text-[14px]">
+              {fmt(scopes.world.auto.value, 1)}
+              <i className="mx-1 text-[12px] font-bold not-italic text-muted">{labels.auto}</i>
+              {' / '}
+              {fmt(scopes.world.teleop.value, 1)}
+              <i className="ml-1 text-[12px] font-bold not-italic text-muted">{labels.teleop}</i>
+            </span>
+          }
+          cells={columns.map((column) =>
+            column.standing?.auto.rank || column.standing?.teleop.rank ? (
+              <span className="whitespace-nowrap text-[12.5px] font-bold text-ink sm:text-[16px]">
+                {column.standing.auto.rank ? `#${column.standing.auto.rank}` : '—'}
+                {' / '}
+                {column.standing.teleop.rank ? `#${column.standing.teleop.rank}` : '—'}
+              </span>
+            ) : (
+              <span className="text-[12.5px] font-bold text-dim">{'—'}</span>
+            ),
+          )}
+        />
+
+        {/* Лучший матч и итог сезона идут полосой во всю ширину: рангов для
+            них провайдер не публикует, и три клетки «нет данных» подряд
+            выглядели как сломанная таблица, а не как честный пропуск. */}
+        <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-hairline px-2 py-2.5 sm:px-3">
+          <span className="nums text-[20px] font-black leading-none text-crimson">{fmt(recap.bestMatch, 0)}</span>
+          <span className="text-[12.5px] font-bold text-muted">{labels.bestMatch}</span>
+        </div>
+
+        <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 px-2 py-2.5 sm:px-3">
+          <span className="nums text-[20px] font-black leading-none text-crimson">
+            {stats.winRate != null ? pct(stats.winRate, 1) : labels.noData}
+          </span>
+          <span className="text-[12.5px] font-bold text-muted">{labels.winRate}</span>
+          <span className="nums text-[20px] font-black leading-none text-crimson">{fmt(recap.totalPoints, 0)}</span>
+          <span className="text-[12.5px] font-bold text-muted">{labels.points}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Одна строка матрицы: подпись слева, по одной клетке на масштаб. */
+function Row({ lead, cells, last }: { lead: ReactNode; cells: ReactNode[]; last?: boolean }) {
+  const line = last ? '' : 'border-b border-hairline';
+
+  return (
+    <>
+      <div className={cx('flex flex-col justify-center gap-0.5 border-r border-hairline px-1.5 py-2.5 sm:px-3', line)}>
+        {lead}
+      </div>
+      {cells.map((content, index) => (
+        <div
+          key={index}
+          className={cx(
+            'nums flex flex-col items-center justify-center gap-0.5 px-0.5 py-2.5 text-center sm:px-1',
+            line,
+            index > 0 && 'border-l border-hairline',
+          )}
+        >
+          {content}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Турнир, на котором команда показала свой лучший OPR, и её лучшее место за сезон. */
+function EventTiles({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels }) {
+  const best = [...recap.events].sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999))[0] ?? null;
+  if (!recap.bestEvent && !best) return null;
+
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+      <Tile label={labels.highestOprEvent}>
+        {recap.bestEvent ? (
+          <>
+            <span className="nums text-[17px] font-black leading-none text-crimson sm:text-[20px]">
+              {fmt(recap.bestEvent.opr, 1)}
+            </span>
+            <span className="block truncate text-[12.5px] font-bold text-ink sm:text-[14px]">
+              {recap.bestEvent.name ?? recap.bestEvent.code}
+            </span>
+            <span className="nums block truncate text-[11px] font-semibold text-dim sm:text-[12.5px]">
+              {recap.bestEvent.date ?? ''} {'·'} {recap.bestEvent.code}
+            </span>
+          </>
+        ) : (
+          <span className="text-[13px] text-dim">{labels.noData}</span>
+        )}
+      </Tile>
+
+      <Tile label={labels.bestEvent}>
+        {best ? (
+          <>
+            <span className="nums text-[17px] font-black leading-none text-crimson sm:text-[20px]">
+              {best.rank ? `#${best.rank}` : labels.noData}
+            </span>
+            <span className="block truncate text-[12.5px] font-bold text-ink sm:text-[14px]">{best.name ?? best.code}</span>
+            <span className="nums block truncate text-[11px] font-semibold text-dim sm:text-[12.5px]">
+              {best.wins}-{best.losses}-{best.ties} {'·'} {labels.awards} {recap.stats?.awards.length ?? 0}
+            </span>
+          </>
+        ) : (
+          <span className="text-[13px] text-dim">{labels.noData}</span>
+        )}
+      </Tile>
+    </div>
+  );
+}
+
+function Tile({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-hairline bg-panel/90 px-2 py-2 sm:px-3 sm:py-2.5">
+      <span className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted sm:text-[11.5px]">{label}</span>
+      <div className="mt-1 min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/** Напарники -- та часть сезона, которой нет ни в одном рейтинге. */
+function PartnersBox({ recap, season, labels }: { recap: SeasonRecap; season: number; labels: RecapLabels }) {
+  if (!recap.bestPartner && !recap.mostPlayedWith) return null;
+
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+      <Tile label={labels.bestPartner}>
+        <PartnerRow partner={recap.bestPartner} season={season} labels={labels} />
+      </Tile>
+      <Tile label={labels.mostPlayed}>
+        <PartnerRow partner={recap.mostPlayedWith} season={season} labels={labels} />
+      </Tile>
+    </div>
+  );
+}
+
+function PartnerRow({
   partner,
   season,
   labels,
@@ -340,13 +567,13 @@ function Partner({
   if (!partner) return <span className="text-[13px] text-dim">{labels.noData}</span>;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5 sm:gap-2.5">
       <TeamAvatar teamNumber={partner.teamNumber} season={season} size={24} />
-      <span className="min-w-0">
-        <span className="nums block text-[13.5px] font-bold text-ink">{partner.teamNumber}</span>
-        <span className="block truncate text-[13px] text-dim">{partner.name ?? ''}</span>
+      <span className="min-w-0 flex-1">
+        <span className="nums block text-[14px] font-extrabold text-ink sm:text-[16px]">{partner.teamNumber}</span>
+        <span className="block truncate text-[11px] text-muted sm:text-[12.5px]">{partner.name ?? ''}</span>
       </span>
-      <span className="nums ml-auto shrink-0 text-right text-[12.5px] text-muted">
+      <span className="nums shrink-0 text-right text-[10.5px] font-bold text-muted sm:text-[12.5px]">
         {partner.matches} {labels.matches}
         <br />
         {labels.avgScore} {fmt(partner.averageScore, 0)}
@@ -355,183 +582,107 @@ function Partner({
   );
 }
 
-/**
- * The season at three scales at once.
- *
- * A rank only means something beside the field it was earned in: #28 of 1,310
- * worldwide and #3 of 44 at home are the same team on the same day. The matrix
- * puts each measurement in a row and each field in a column, so one glance
- * answers "how good is that" in all three -- which a vertical list never did.
- */
-function Stats({
+/** OPR по турнирам: пустую часть дорожки не рисуем -- она читается как часть столбика. */
+function TrendBox({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels }) {
+  if (recap.progression.length === 0) return null;
+
+  const peak = Math.max(...recap.progression.map((point) => point.opr ?? 0), 1);
+
+  return (
+    <div className="rounded-xl border border-hairline bg-panel/90 px-3 py-3 sm:px-4">
+      <span className="block text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-muted">
+        {labels.progression}
+      </span>
+
+      <div className="mt-2.5 flex items-end gap-3 sm:gap-4">
+        {recap.progression.map((point) => {
+          const best = (point.opr ?? 0) === peak;
+
+          return (
+            <div key={point.eventCode} className="flex min-w-0 flex-1 flex-col items-center">
+              <span className={cx('nums text-[16px] font-black', best ? 'text-crimson' : 'text-ink')}>
+                {fmt(point.opr, 1)}
+              </span>
+              <div className="mt-1.5 flex h-[96px] w-full items-end border-b border-hairline sm:h-[124px]">
+                <div
+                  className={cx(
+                    'w-full rounded-t-lg transition-all duration-700',
+                    best
+                      ? 'bg-gradient-to-b from-[#ff5366] to-crimson shadow-[0_0_24px_rgba(232,56,79,0.35)]'
+                      : 'bg-gradient-to-b from-[#5b6878] to-[#39414c]',
+                  )}
+                  style={{ height: `${(((point.opr ?? 0) / peak) * 100).toFixed(1)}%` }}
+                />
+              </div>
+              <span className="nums mt-1.5 w-full truncate text-center text-[11.5px] font-semibold text-dim">
+                {point.date ?? ''}
+              </span>
+              <span className="nums w-full truncate text-center text-[12.5px] font-extrabold text-muted">
+                {point.eventCode}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Выбранный для сравнения сезон живёт отдельным блоком: всё выше -- про один сезон. */
+function CompareBox({
   recap,
   against,
   labels,
   locale,
 }: {
   recap: SeasonRecap;
-  against: SeasonRecap | null;
+  against: SeasonRecap;
   labels: RecapLabels;
   locale: string;
 }) {
-  const scopes = recap.stats?.scopes;
-
-  // Only the fields this team was actually ranked in get a column.
-  const columns = [
-    { key: 'world', label: labels.world, standing: scopes?.world ?? null },
-    { key: 'country', label: recap.country ?? labels.country, standing: scopes?.country ?? null },
-    { key: 'region', label: recap.state ?? labels.region, standing: scopes?.region ?? null },
-  ].filter((column) => column.standing && column.standing.opr.rank !== null);
-
-  const rows: { key: string; label: string; pick: (standing: ScopeStanding) => ScopeStanding['opr'] }[] = [
-    { key: 'opr', label: labels.opr, pick: (standing) => standing.opr },
-    { key: 'auto', label: labels.auto, pick: (standing) => standing.auto },
-    { key: 'teleop', label: labels.teleop, pick: (standing) => standing.teleop },
-    { key: 'endgame', label: labels.endgame, pick: (standing) => standing.endgame },
-  ];
-
   return (
-    <div className="space-y-3">
-      {columns.length > 0 && (
-        <div className="scroll-thin overflow-auto rounded-lg border border-hairline">
-          <table className="w-full text-left text-[13.5px]">
-            <thead className="bg-panel2 text-dim">
-              <tr>
-                <th className="w-full px-3 py-2 font-semibold" />
-                {columns.map((column) => (
-                  <th key={column.key} className="whitespace-nowrap px-3 py-2 text-right font-semibold">
-                    <span className="block text-ink">{column.label}</span>
-                    {column.standing?.total ? (
-                      <span className="nums block text-[12.5px] font-normal text-dim">
-                        {column.standing.total.toLocaleString(locale)}
-                      </span>
-                    ) : null}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="nums divide-y divide-hairline">
-              {rows.map((row) => {
-                const value = scopes ? row.pick(scopes.world).value : null;
-                if (value === null) return null;
-
-                return (
-                  <tr key={row.key}>
-                    <td className="px-3 py-2">
-                      <span className="text-muted">{row.label}</span>
-                      <span className="ml-2 font-bold text-crimson">{fmt(value, 1)}</span>
-                    </td>
-
-                    {columns.map((column) => {
-                      const stat = column.standing ? row.pick(column.standing) : null;
-                      const total = column.standing?.total ?? null;
-
-                      return (
-                        <td key={column.key} className="whitespace-nowrap px-3 py-2 text-right">
-                          {stat?.rank ? (
-                            <>
-                              <span className="font-bold text-ink">#{stat.rank}</span>
-                              {total ? (
-                                <span className="ml-1 text-[13px] text-scarlet">
-                                  {Math.round((stat.rank / total) * 100)}%
-                                </span>
-                              ) : null}
-                            </>
-                          ) : (
-                            <span className="text-dim">{labels.noData}</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* What the season produced, which no field ranks. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        <Figure
-          label={labels.winRate}
-          value={recap.stats?.winRate != null ? pct(recap.stats.winRate, 0) : labels.noData}
-        />
-        <Figure
-          label={labels.record}
-          value={recap.stats ? `${recap.stats.wins}-${recap.stats.losses}-${recap.stats.ties}` : labels.noData}
-        />
-        <Figure label={labels.events} value={String(recap.stats?.events ?? 0)} />
-        <Figure label={labels.awards} value={String(recap.stats?.awards.length ?? 0)} />
-        <Figure label={labels.bestMatch} value={fmt(recap.bestMatch, 0) ?? labels.noData} />
-      </div>
-
-      {/* A chosen comparison season keeps its own block, so the matrix above
-          stays about one season. */}
-      {against && (
-        <div className="rounded-lg border border-hairline bg-panel2/40 p-3">
-          <span className="label">
-            {recap.season} {'\u00b7'} {against.season}
-          </span>
-          <table className="mt-1.5 w-full text-left text-[13.5px]">
-            <thead className="text-dim">
-              <tr>
-                <th className="w-full py-1 pr-2 font-semibold" />
-                <th className="px-2 py-1 text-right font-semibold text-crimson">{recap.season}</th>
-                <th className="px-2 py-1 text-right font-semibold">{against.season}</th>
-              </tr>
-            </thead>
-            <tbody className="nums divide-y divide-hairline">
-              <Versus
-                label={labels.opr}
-                now={fmt(recap.stats?.opr ?? null, 1) ?? labels.noData}
-                then={fmt(against.stats?.opr ?? null, 1) ?? labels.noData}
-              />
-              <Versus
-                label={labels.world}
-                now={rankText(recap.stats?.worldRank, recap.stats?.worldTotal, locale, labels.noData)}
-                then={rankText(against.stats?.worldRank, against.stats?.worldTotal, locale, labels.noData)}
-              />
-              <Versus
-                label={labels.winRate}
-                now={recap.stats?.winRate != null ? pct(recap.stats.winRate, 0) : labels.noData}
-                then={against.stats?.winRate != null ? pct(against.stats.winRate, 0) : labels.noData}
-              />
-              <Versus
-                label={labels.record}
-                now={recap.stats ? `${recap.stats.wins}-${recap.stats.losses}-${recap.stats.ties}` : labels.noData}
-                then={
-                  against.stats ? `${against.stats.wins}-${against.stats.losses}-${against.stats.ties}` : labels.noData
-                }
-              />
-              <Versus
-                label={labels.events}
-                now={String(recap.stats?.events ?? 0)}
-                then={String(against.stats?.events ?? 0)}
-              />
-              <Versus
-                label={labels.awards}
-                now={String(recap.stats?.awards.length ?? 0)}
-                then={String(against.stats?.awards.length ?? 0)}
-              />
-              <Versus
-                label={labels.points}
-                now={fmt(recap.totalPoints, 0) ?? labels.noData}
-                then={fmt(against.totalPoints, 0) ?? labels.noData}
-              />
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-hairline bg-panel2/40 p-2">
-      <span className="label">{label}</span>
-      <span className="nums mt-0.5 block text-[15px] font-bold text-ink">{value}</span>
+    <div className="rounded-xl border border-hairline bg-panel/90 px-3 py-3 sm:px-4">
+      <span className="nums block text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-muted">
+        {recap.season} {'·'} {against.season}
+      </span>
+      <table className="mt-1.5 w-full text-left text-[13.5px]">
+        <thead className="text-dim">
+          <tr>
+            <th className="w-full py-1 pr-2 font-semibold" />
+            <th className="px-2 py-1 text-right font-semibold text-crimson">{recap.season}</th>
+            <th className="px-2 py-1 text-right font-semibold">{against.season}</th>
+          </tr>
+        </thead>
+        <tbody className="nums divide-y divide-hairline">
+          <Versus label={labels.opr} now={fmt(recap.stats?.opr ?? null, 1)} then={fmt(against.stats?.opr ?? null, 1)} />
+          <Versus
+            label={labels.world}
+            now={rankText(recap.stats?.worldRank, recap.stats?.worldTotal, locale, labels.noData)}
+            then={rankText(against.stats?.worldRank, against.stats?.worldTotal, locale, labels.noData)}
+          />
+          <Versus
+            label={labels.winRate}
+            now={recap.stats?.winRate != null ? pct(recap.stats.winRate, 0) : labels.noData}
+            then={against.stats?.winRate != null ? pct(against.stats.winRate, 0) : labels.noData}
+          />
+          <Versus
+            label={labels.record}
+            now={recap.stats ? `${recap.stats.wins}-${recap.stats.losses}-${recap.stats.ties}` : labels.noData}
+            then={against.stats ? `${against.stats.wins}-${against.stats.losses}-${against.stats.ties}` : labels.noData}
+          />
+          <Versus
+            label={labels.events}
+            now={String(recap.stats?.events ?? 0)}
+            then={String(against.stats?.events ?? 0)}
+          />
+          <Versus
+            label={labels.awards}
+            now={String(recap.stats?.awards.length ?? 0)}
+            then={String(against.stats?.awards.length ?? 0)}
+          />
+          <Versus label={labels.points} now={fmt(recap.totalPoints, 0)} then={fmt(against.totalPoints, 0)} />
+        </tbody>
+      </table>
     </div>
   );
 }

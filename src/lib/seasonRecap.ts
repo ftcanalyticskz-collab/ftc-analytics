@@ -1,6 +1,15 @@
 import { cached } from './cache';
 import { config } from './config';
+import { countryCode } from './flags';
+import { getRegionStanding, type RegionStanding } from './regionRank';
 import { getTeamEvolution, type SeasonEvolution } from './evolution';
+import {
+  discoverCareerEvents,
+  loadMatches,
+  newSyncStats,
+  toTeamMatchViews,
+} from './sync';
+import { seasonTeams } from './teamRegistry';
 
 /**
  * One season, as a report.
@@ -64,6 +73,12 @@ export interface SeasonRecap {
   totalPoints: number | null;
   /** The best single alliance score of the season. */
   bestMatch: number | null;
+  /**
+   * Место среди команд своей области. Провайдер ранжирует только мир и страну,
+   * поэтому региональное место считается отдельно -- тем же способом, что и на
+   * странице команды.
+   */
+  regionStanding: RegionStanding | null;
   progression: RecapPoint[];
 }
 
@@ -91,15 +106,6 @@ interface RawEvent {
   } | null;
 }
 
-/** The 2020 and 2021 seasons were split into traditional and remote play. */
-function statsFragment(season: number): string {
-  if (season === 2020 || season === 2021) {
-    return `... on TeamEventStats${season}Trad { rank wins losses ties opr { totalPointsNp } tot { totalPointsNp } }
-            ... on TeamEventStats${season}Remote { rank opr { totalPointsNp } tot { totalPointsNp } }`;
-  }
-  return `... on TeamEventStats${season} { rank wins losses ties opr { totalPointsNp } tot { totalPointsNp } }`;
-}
-
 export async function getSeasonRecap(teamNumber: number, season: number): Promise<SeasonRecap | null> {
   if (!Number.isInteger(teamNumber) || teamNumber < 1) return null;
 
@@ -111,54 +117,41 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
 
     const stats = evolution.seasons.find((row) => row.season === season) ?? null;
 
-    const query = `{
-      teamByNumber(number: ${teamNumber}) {
-        matches(season: ${season}) { match {
-          eventCode
-          scores { ... on MatchScores${season} { red { totalPointsNp } blue { totalPointsNp } } }
-          teams { teamNumber alliance team { name } }
-        } }
-        events(season: ${season}) {
-          eventCode
-          event { name start }
-          stats { ${statsFragment(season)} }
-        }
-      }
-    }`;
+    /**
+     * Турниры сезона и матчи на них.
+     *
+     * Турниры уже разобраны обходом карьеры -- там же посчитаны место, OPR и
+     * счёт побед. Матчи читаются по каждому турниру отдельно: имена напарников
+     * в них не приходят, поэтому берутся из реестра сезона, который и так
+     * прочитан целиком и лежит в кэше.
+     */
+    const sync = newSyncStats();
+    const discovery = await discoverCareerEvents(sync, teamNumber, season, null).catch(() => null);
+    const inSeason = (discovery?.events ?? []).filter((entry) => entry.summary.season === season);
 
-    let matches: RawMatch[] = [];
-    let events: RawEvent[] = [];
-
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query }),
-        cache: 'no-store',
-      } as RequestInit);
-
-      if (response.ok) {
-        const json = (await response.json()) as {
-          data?: { teamByNumber?: { matches?: RawMatch[]; events?: RawEvent[] } | null };
-        };
-        matches = json.data?.teamByNumber?.matches ?? [];
-        events = json.data?.teamByNumber?.events ?? [];
-      }
-    } catch {
-      // The standing above still stands on its own; the detail is what is lost.
-    }
-
-    const recapEvents: RecapEvent[] = events.map((entry) => ({
-      code: entry.eventCode,
-      name: entry.event?.name ?? null,
-      date: entry.event?.start ?? null,
-      rank: entry.stats?.rank ?? null,
-      opr: entry.stats?.opr?.totalPointsNp ?? null,
-      points: entry.stats?.tot?.totalPointsNp ?? null,
-      wins: entry.stats?.wins ?? 0,
-      losses: entry.stats?.losses ?? 0,
-      ties: entry.stats?.ties ?? 0,
+    const recapEvents: RecapEvent[] = inSeason.map((entry) => ({
+      code: entry.summary.code,
+      name: entry.summary.name ?? null,
+      date: entry.summary.startDate,
+      rank: entry.performance.rank,
+      opr: entry.performance.opr,
+      points: entry.performance.avgScore,
+      wins: entry.performance.record.wins,
+      losses: entry.performance.record.losses,
+      ties: entry.performance.record.ties,
     }));
+
+    const registry = await seasonTeams(season).catch(() => []);
+    const names = new Map(registry.map((team) => [team.number, team.name]));
+
+    const views = (
+      await Promise.all(
+        inSeason.map(async (entry) => {
+          const matches = await loadMatches(sync, season, entry.summary.code).catch(() => []);
+          return toTeamMatchViews(matches, teamNumber);
+        }),
+      )
+    ).flat();
 
     // Partners, from the matches themselves.
     const partners = new Map<number, { name: string | null; scores: number[]; wins: number }>();
@@ -166,13 +159,14 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
     let scored = 0;
     let bestMatch: number | null = null;
 
-    for (const entry of matches) {
-      const seat = entry.match.teams.find((team) => team.teamNumber === teamNumber);
-      if (!seat) continue;
+    for (const view of views) {
+      if (!view.match.played) continue;
 
-      const ours = seat.alliance === 'Red' ? entry.match.scores?.red : entry.match.scores?.blue;
-      const theirs = seat.alliance === 'Red' ? entry.match.scores?.blue : entry.match.scores?.red;
-      const value = ours?.totalPointsNp ?? null;
+      // Счёт без штрафных: штрафы соперника команда не зарабатывала.
+      const ourSide = view.alliance === 'red' ? view.match.red : view.match.blue;
+      const theirSide = view.alliance === 'red' ? view.match.blue : view.match.red;
+      const value = ourSide.totalNoPenalty ?? ourSide.total;
+      const theirs = theirSide.totalNoPenalty ?? theirSide.total;
 
       if (typeof value === 'number') {
         totalPoints += value;
@@ -180,14 +174,13 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
         if (bestMatch === null || value > bestMatch) bestMatch = value;
       }
 
-      const won = typeof value === 'number' && typeof theirs?.totalPointsNp === 'number' && value > theirs.totalPointsNp;
+      const won = typeof value === 'number' && typeof theirs === 'number' && value > theirs;
 
-      for (const mate of entry.match.teams) {
-        if (mate.alliance !== seat.alliance || mate.teamNumber === teamNumber) continue;
-        const found = partners.get(mate.teamNumber) ?? { name: mate.team?.name ?? null, scores: [], wins: 0 };
+      for (const mate of view.partners) {
+        const found = partners.get(mate) ?? { name: names.get(mate) ?? null, scores: [], wins: 0 };
         if (typeof value === 'number') found.scores.push(value);
         if (won) found.wins += 1;
-        partners.set(mate.teamNumber, found);
+        partners.set(mate, found);
       }
     }
 
@@ -206,6 +199,15 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
       null,
     );
 
+    const iso = countryCode(evolution.country);
+    const countryRegion = iso === 'US' ? 'UnitedStates' : iso;
+    const regionStanding =
+      countryRegion && evolution.state
+        ? iso === 'US'
+          ? await getRegionStanding(season, `US${evolution.state.toUpperCase()}`, teamNumber)
+          : await getRegionStanding(season, countryRegion, teamNumber, evolution.state)
+        : null;
+
     return {
       teamNumber,
       name: evolution.name,
@@ -220,6 +222,7 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
       mostPlayedWith: [...partnerRows].sort((a, b) => b.matches - a.matches)[0] ?? null,
       totalPoints: scored > 0 ? totalPoints : null,
       bestMatch,
+      regionStanding: regionStanding?.rank ? regionStanding : null,
       // The season's shape, event by event, in the order they happened.
       progression: [...recapEvents]
         .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))

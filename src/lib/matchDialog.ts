@@ -46,6 +46,7 @@ export function forecastLabels(t: Dict): ForecastLabels {
   return {
     title: t.predict.title,
     expected: t.predict.expected,
+    winChance: t.predict.winChance,
     confidence: t.predict.confidence,
     high: t.predict.high,
     medium: t.predict.medium,
@@ -300,8 +301,8 @@ export function scoutingLabels(t: Dict): ScoutingLabels {
     team: t.scoutTab.team,
     predicted: t.scoutTab.predicted,
     predictedHint: t.scoutTab.predictedHint,
-    deltaPre: t.scoutTab.deltaPre,
-    deltaPreHint: t.scoutTab.deltaPreHint,
+    luck: t.scoutTab.luck,
+    luckHint: t.scoutTab.luckHint,
     deltaQual: t.scoutTab.deltaQual,
     deltaQualHint: t.scoutTab.deltaQualHint,
     rpRank: t.scoutTab.rpRank,

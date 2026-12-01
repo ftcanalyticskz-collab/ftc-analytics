@@ -28,7 +28,7 @@ no API key and no database.
 | Method | Example |
 | --- | --- |
 | Team number | `32728` |
-| FTC Scout URL | `https://ftcscout.org/teams/32728` |
+| FIRST team URL | `https://ftc-events.firstinspires.org/team/32728` |
 | Uploaded schedule | PNG, JPG, JPEG, WEBP, PDF |
 
 ## Routes
@@ -44,20 +44,22 @@ no API key and no database.
 
 ## Data sources and who owns what
 
-The two providers are never allowed to contradict each other: ownership is fixed,
-and analytics never overwrite an official record.
+One source only: official FIRST. Nothing is read from any third-party FTC site.
+See `SOURCES.md` for the full list and for what has no official equivalent.
 
 **FTC Events** (`https://ftc-api.firstinspires.org`) owns official rankings,
 schedules, results, awards and alliance selection.
 
-**FTC Scout** (`https://api.ftcscout.org`) owns analytics: OPR, per-phase output,
-world ranks, historical performance.
+**Analytics are computed here** from those official results -- OPR, npOPR and
+the per-phase OPRs in `src/lib/opr.ts`, checked by `scripts/check-opr.mjs`.
+Season-wide figures FIRST does not publish (world rank, season records) are
+shown as unavailable rather than taken from elsewhere.
 
-**Derived here**: Power Score, EPA, alliance synergy, win probability, playoff
-odds and the coaching plan. Every one of these is badged `Derived` in the UI.
+**Derived here**: Power Score, alliance synergy, win probability, playoff odds
+and the coaching plan. Every one of these is badged `Derived` in the UI.
 
 FTC Events needs credentials. Without them the app still runs: official records
-are read from FTC Scout's mirror of the same data, and only **awards** and
+come from the official API only, so without credentials **awards** and
 **alliance-selection** detail become unavailable. The Data Pipeline panel says
 so explicitly rather than quietly rendering zeros.
 
@@ -117,7 +119,7 @@ cp .env.example .env
 
 | Variable | Effect when unset |
 | --- | --- |
-| `FTC_EVENTS_USERNAME` / `FTC_EVENTS_TOKEN` | Official data falls back to the FTC Scout mirror; awards and alliance selection unavailable |
+| `FTC_EVENTS_USERNAME` / `FTC_EVENTS_TOKEN` | No official data at all: the site has no other source |
 | `DATABASE_URL` | Runs on an in-process cache; nothing is persisted |
 | | (set here to the portable server on loopback:5433) |
 | `FTC_SEASON` | Auto-detected (rolls over on 1 August) |
@@ -178,12 +180,11 @@ remaining weights renormalized; the panel reports how much of the formula was
 actually backed by data. Tiers: 90+ Elite, 80+ Strong, 70+ Competitive, 60+
 Average, below 60 Developing.
 
-**EPA** -- FTC Scout publishes OPR, not EPA, so EPA is derived: the team's OPR
-scaled by where it sits in the season's OPR distribution, centred so a median
-team is worth zero. Labelled `Derived` everywhere it appears.
+**EPA** -- removed. It was derived from a third party's world rank, and FIRST
+publishes no season-wide ranking, so there is nothing honest to derive it from.
 
-**Reliability** -- `1 - (standard deviation / mean)` of match score, from FTC
-Scout's per-event deviation figures.
+**Reliability** -- `1 - (standard deviation / mean)` of the team's own match
+scores at the event, computed from the official results.
 
 **Recent form** -- the last five matches, weighted toward the newest, with each
 result adjusted by the strength of the opposition faced.
@@ -203,7 +204,7 @@ For an event that is already over, the panel reports the recorded outcome
 instead of a prediction.
 
 **Season-agnostic scoring** -- FTC renames every scoring element each year. The
-app normalizes on the keys FTC Scout keeps stable (`autoPoints`, `dcPoints`,
+app normalizes on the keys FIRST keeps stable (`autoPoints`, `teleopPoints`,
 `totalPoints`) and discovers the endgame share from the driver-controlled keys
 by name, so a new game year needs no code change.
 
@@ -243,5 +244,5 @@ failure degrades to cache-only operation; the Data Pipeline panel reports it as
 a skipped step rather than failing the page a drive team is reading.
 
 **`awards` stays empty without FTC Events credentials** -- that table is fed
-only by the official API, which is also the one thing the FTC Scout mirror
+only by the official API, which is also the one thing no other source
 cannot substitute for.

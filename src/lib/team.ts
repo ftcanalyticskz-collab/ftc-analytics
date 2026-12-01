@@ -1,10 +1,9 @@
 import { cached } from './cache';
-import { config } from './config';
-import * as scout from './providers/ftcScout';
+import { oprFromMatches, spreadFromMatches } from './eventAnalytics';
+import { config, currentSeason } from './config';
+import * as events from './providers/ftcEvents';
 import {
   discoverCareerEvents,
-  loadEventTeamIdentities,
-  loadEventTeams,
   loadMatches,
   loadRankings,
   newSyncStats,
@@ -13,6 +12,7 @@ import {
   type SyncStats,
 } from './sync';
 import { normalizeSplit, num } from './season';
+import { metricStandings, type MetricStanding } from './seasonStore';
 import type { AwardRow, EventSummary, RankingRow, RecordLine, TeamMatchView, TeamProfile } from './types';
 
 /**
@@ -99,7 +99,14 @@ export interface TeamEventMatches {
   fieldOpr: Record<number, number>;
 }
 
-/** Season-wide analytics, carried on the page so callers need no extra call. */
+/**
+ * Сезонная аналитика команды -- значения и места в мире.
+ *
+ * Места берутся из нашего же сезонного хранилища: FIRST таких сводок не
+ * публикует, но мы проходим сезон целиком в фоне, и мировая таблица у нас
+ * есть. Пока проход её не заполнил, места пусты -- и тогда на странице стоит
+ * «пока нет данных», а не придуманное число.
+ */
 export interface TeamAnalyticsSummary {
   worldRank: number | null;
   rankedTeams: number | null;
@@ -112,6 +119,14 @@ export interface TeamAnalyticsSummary {
   autoRank: number | null;
   teleRank: number | null;
   endgameRank: number | null;
+  /** Место и перцентиль по каждой величине отдельно. */
+  standings: {
+    totalOpr: MetricStanding;
+    npOpr: MetricStanding;
+    autoOpr: MetricStanding;
+    teleOpr: MetricStanding;
+    endgameOpr: MetricStanding;
+  } | null;
 }
 
 export interface TeamPage {
@@ -128,53 +143,61 @@ export interface TeamPage {
   warnings: string[];
 }
 
-/** Awards come straight from the provider's team record. */
-async function loadTeamAwards(teamNumber: number): Promise<TeamAward[]> {
-  const query = `
-    query TeamAwards($number: Int!) {
-      teamByNumber(number: $number) {
-        awards { season eventCode type placement personName event { name } }
-      }
-    }
-  `;
+/**
+ * Награды команды за всю карьеру -- из официального FTC Events.
+ *
+ * Сезонного списка «все награды команды» у FIRST нет: награды публикуются по
+ * турнирам. Поэтому берутся сезоны, в которых команда выступала, и по каждому
+ * спрашивается `/awards/{team}` -- один запрос на сезон, с кэшем.
+ */
+async function loadTeamAwards(teamNumber: number, rookieYear: number | null): Promise<TeamAward[]> {
+  const latest = currentSeason();
+  const earliest = Math.max(rookieYear ?? latest, latest - 8);
 
-  try {
-    const response = await fetch(config.ftcScout.graphqlUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables: { number: teamNumber } }),
-      cache: 'no-store',
-    } as RequestInit);
+  const seasons: number[] = [];
+  for (let year = latest; year >= earliest; year -= 1) seasons.push(year);
 
-    if (!response.ok) return [];
-    const json = (await response.json()) as {
-      data?: {
-        teamByNumber?: {
-          awards?: {
-            season: number;
-            eventCode: string;
-            type: string;
-            placement: number;
-            personName: string | null;
-            event?: { name?: string } | null;
-          }[];
-        } | null;
-      };
-    };
+  const perSeason = await Promise.all(
+    seasons.map(async (season) => {
+      const [awards, seasonEvents] = await Promise.all([
+        events.getTeamAwards(season, teamNumber).catch(() => []),
+        events.getTeamEvents(season, teamNumber).catch(() => []),
+      ]);
+      const byCode = new Map(seasonEvents.map((event) => [event.code, event]));
+      return { season, awards, byCode };
+    }),
+  );
 
-    return (json.data?.teamByNumber?.awards ?? [])
-      .map((award) => ({
-        season: award.season,
-        eventCode: award.eventCode,
-        eventName: award.event?.name ?? null,
-        name: award.type,
-        placement: award.placement,
-        person: award.personName,
-      }))
-      .sort((a, b) => b.season - a.season || a.eventCode.localeCompare(b.eventCode));
-  } catch {
-    return [];
-  }
+  /**
+   * Сначала самая свежая награда.
+   *
+   * Внутри сезона порядок задаёт дата турнира, а не его код: коды соседних
+   * турниров одного региона отличаются произвольно (KZASN1 идёт раньше
+   * KZASQ1 по алфавиту, но позже по календарю), и сортировка по строке
+   * выдавала за последнюю награду самую первую.
+   */
+  return perSeason
+    .flatMap(({ season, awards, byCode }) =>
+      awards.map((award) => {
+        const event = award.eventCode ? byCode.get(award.eventCode) : undefined;
+        return {
+          season,
+          eventCode: award.eventCode ?? '',
+          eventName: event?.name ?? null,
+          start: event?.dateStart ? event.dateStart.slice(0, 10) : null,
+          name: award.name,
+          placement: award.series,
+          person: award.person,
+        };
+      }),
+    )
+    .sort(
+      (a, b) =>
+        b.season - a.season ||
+        (b.start ?? '').localeCompare(a.start ?? '') ||
+        b.eventCode.localeCompare(a.eventCode),
+    )
+    .map(({ start: _start, ...award }) => award);
 }
 
 /**
@@ -199,48 +222,67 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
   return cached(`team:${teamNumber}:${requestedSeason}`, config.ttl.live, async () => {
     const stats = newSyncStats();
 
-    const team = await scout.getTeam(teamNumber);
+    const team = await events.getTeam(requestedSeason, teamNumber);
     if (!team) return null;
 
     const profile: TeamProfile = {
-      number: team.number,
-      name: team.name,
-      organization: team.sponsors?.[0] ?? null,
+      number: team.teamNumber,
+      name: team.nameShort || team.nameFull || `Team ${teamNumber}`,
+      organization: team.nameFull ?? null,
       school: team.schoolName ?? null,
       city: team.city ?? null,
-      state: team.state ?? null,
-      region: team.state ?? team.country ?? null,
+      state: team.stateProv ?? null,
+      region: team.stateProv ?? team.country ?? null,
       country: team.country ?? null,
       rookieYear: team.rookieYear ?? null,
       website: team.website ?? null,
-      sponsors: team.sponsors ?? [],
+      // Спонсоров FIRST отдельным списком не публикует.
+      sponsors: [],
       season: requestedSeason,
-      source: 'ftc-scout',
+      source: 'ftc-events',
     };
 
-    const [discovery, awards, quick] = await Promise.all([
+    const [discovery, awards] = await Promise.all([
       discoverCareerEvents(stats, teamNumber, requestedSeason, team.rookieYear ?? null),
-      loadTeamAwards(teamNumber),
-      scout.getQuickStats(teamNumber, requestedSeason).catch(() => null),
+      loadTeamAwards(teamNumber, team.rookieYear ?? null),
     ]);
 
-    const rankedTeams = quick?.count ?? null;
-    const worldRank = quick?.tot?.rank ?? null;
-    const dc = quick?.dc?.value ?? null;
-    const eg = quick?.eg?.value ?? null;
+    /**
+     * Сезонный OPR -- по турнирам этого сезона, которые команда отыграла.
+     *
+     * Берётся лучший из них, а не средний: на отборах поле разное, и среднее
+     * между слабым и сильным турниром не описывает ни один из них. Место в
+     * мире и в стране здесь пусто -- FIRST таких сводок не публикует, а
+     * считать их значит пройти все турниры сезона; это отдельная работа, и
+     * выдумывать число вместо неё нельзя.
+     */
+    const seasonRows = discovery.events
+      .filter((entry) => entry.summary.season === requestedSeason)
+      .map((entry) => entry.performance)
+      .filter((row) => row.opr !== null);
+
+    const best = seasonRows.reduce<(typeof seasonRows)[number] | null>(
+      (top, row) => (top === null || (row.opr ?? 0) > (top.opr ?? 0) ? row : top),
+      null,
+    );
+
+    const world = await metricStandings(requestedSeason, teamNumber).catch(() => null);
+    const np = world?.npOpr;
 
     const analytics: TeamAnalyticsSummary = {
-      worldRank,
-      rankedTeams,
-      percentile: worldRank && rankedTeams && rankedTeams > 1 ? 1 - (worldRank - 1) / (rankedTeams - 1) : null,
-      opr: quick?.tot?.value ?? null,
-      autoOpr: quick?.auto?.value ?? null,
-      // `dc` spans the whole driver-controlled period, endgame included.
-      teleOpr: dc !== null && eg !== null ? dc - eg : dc,
-      endgameOpr: eg,
-      autoRank: quick?.auto?.rank ?? null,
-      teleRank: quick?.dc?.rank ?? null,
-      endgameRank: quick?.eg?.rank ?? null,
+      worldRank: np?.rank ?? null,
+      rankedTeams: np?.outOf ?? null,
+      percentile: np?.percentile ?? null,
+      // Значение берётся из нашего расчёта по турнирам команды: оно то же, что
+      // в хранилище, но есть и тогда, когда фоновый проход ещё не дошёл.
+      opr: best?.opr ?? null,
+      autoOpr: best?.autoOpr ?? null,
+      teleOpr: best?.teleOpr ?? null,
+      endgameOpr: best?.endgameOpr ?? null,
+      autoRank: world?.autoOpr.rank ?? null,
+      teleRank: world?.teleOpr.rank ?? null,
+      endgameRank: world?.endgameOpr.rank ?? null,
+      standings: world ?? null,
     };
 
     /**
@@ -263,17 +305,13 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
       const season = pick.summary.season;
       const code = pick.summary.code;
 
-      const [names, eventTeams] = await Promise.all([
-        loadEventTeamIdentities(stats, season, code),
-        loadEventTeams(stats, season, code),
-      ]);
       const [rankings, matches] = await Promise.all([
-        loadRankings(stats, season, code, eventTeams, names),
-        loadMatches(stats, season, code, names),
+        loadRankings(stats, season, code),
+        loadMatches(stats, season, code),
       ]);
 
       const views = toTeamMatchViews(matches, teamNumber);
-      const ours = eventTeams.find((entry) => entry.teamNumber === teamNumber)?.stats ?? null;
+      const ours = rankings.find((row) => row.teamNumber === teamNumber) ?? null;
       const eventAwards: AwardRow[] = awards
         .filter((award) => award.eventCode === code && award.season === season)
         .map((award) => ({
@@ -281,19 +319,19 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
           teamNumber,
           series: award.placement,
           person: award.person,
-          source: 'ftc-scout' as const,
+          source: 'ftc-events' as const,
         }));
 
       standing = {
         event: pick.summary,
         rank: ours?.rank ?? pick.performance.rank,
-        rankingPoints: ours?.rp ?? pick.performance.rankingPoints,
+        rankingPoints: ours?.rankingPoints ?? pick.performance.rankingPoints,
         record: pick.performance.record,
         matchesPlayed: pick.performance.matchesPlayed,
         avgScore: pick.performance.avgScore,
         maxScore: pick.performance.maxScore,
         opr: pick.performance.opr,
-        teamsAtEvent: rankings.length || eventTeams.length,
+        teamsAtEvent: rankings.length,
         rankings,
         played: views.filter((view) => view.outcome !== 'unplayed'),
         upcoming: views.filter((view) => view.outcome === 'unplayed'),
@@ -328,12 +366,14 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
               teamsAtEvent = standing.teamsAtEvent;
             } else {
               try {
-                const names = await loadEventTeamIdentities(stats, entry.summary.season, entry.summary.code);
-                const matches = await loadMatches(stats, entry.summary.season, entry.summary.code, names);
+                const matches = await loadMatches(stats, entry.summary.season, entry.summary.code);
                 const views = toTeamMatchViews(matches, teamNumber);
                 played = views.filter((view) => view.outcome !== 'unplayed');
                 upcoming = views.filter((view) => view.outcome === 'unplayed');
-                teamsAtEvent = names.size || null;
+                // Сколько команд было на турнире -- по числу участников матчей:
+                // отдельного списка команд официальный API не даёт.
+                teamsAtEvent =
+                  new Set(matches.flatMap((match) => match.participants.map((team) => team.teamNumber))).size || null;
               } catch {
                 return null;
               }
@@ -348,11 +388,8 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
              */
             const fieldOpr: Record<number, number> = {};
             try {
-              for (const row of await loadEventTeams(stats, entry.summary.season, entry.summary.code)) {
-                if (!row.stats) continue;
-                const value = num(row.stats.opr, 'totalPointsNp') ?? num(row.stats.opr, 'totalPoints');
-                if (value !== null) fieldOpr[row.teamNumber] = value;
-              }
+              const matches = await loadMatches(stats, entry.summary.season, entry.summary.code);
+              for (const [number, row] of oprFromMatches(matches)) fieldOpr[number] = row.npOpr;
             } catch {
               // Без поля карточка просто не покажет сложность соперников.
             }
@@ -493,24 +530,38 @@ async function loadSeasonPhaseBests(teamNumber: number, season: number): Promise
   };
 
   try {
-    const events = await scout.getTeamEvents(teamNumber, season);
+    const stats = newSyncStats();
+    const season_events = await events.getTeamEvents(season, teamNumber);
     const best: PhaseBests = { ...empty };
 
-    for (const entry of events) {
-      if (!entry.stats) continue;
-      const split = normalizeSplit(entry.stats.max);
-      const autoMax = split.auto ?? num(entry.stats.max, 'autoPoints');
-      if (autoMax !== null && (best.auto === null || autoMax > best.auto)) {
-        best.auto = autoMax;
-        best.autoAt = entry.eventCode;
-      }
-      if (split.teleop !== null && (best.teleop === null || split.teleop > best.teleop)) {
-        best.teleop = split.teleop;
-        best.teleopAt = entry.eventCode;
-      }
-      if (split.endgame !== null && (best.endgame === null || split.endgame > best.endgame)) {
-        best.endgame = split.endgame;
-        best.endgameAt = entry.eventCode;
+    /**
+     * Лучшие фазы считаются из матчей, а не берутся готовыми.
+     *
+     * Разбивку по фазам отдаёт официальный `/scores`: автоном, ручное
+     * управление и парковка приходят отдельными числами, поэтому все три
+     * максимума настоящие.
+     */
+    for (const entry of season_events) {
+      const matches = await loadMatches(stats, season, entry.code).catch(() => []);
+      for (const match of matches) {
+        const seat = match.participants.find((team) => team.teamNumber === teamNumber);
+        if (!seat || !match.played) continue;
+        const side = seat.alliance === 'red' ? match.red : match.blue;
+
+        if (side.auto !== null && (best.auto === null || side.auto > best.auto)) {
+          best.auto = side.auto;
+          best.autoAt = entry.code;
+        }
+
+        if (side.teleop !== null && (best.teleop === null || side.teleop > best.teleop)) {
+          best.teleop = side.teleop;
+          best.teleopAt = entry.code;
+        }
+
+        if (side.endgame !== null && (best.endgame === null || side.endgame > best.endgame)) {
+          best.endgame = side.endgame;
+          best.endgameAt = entry.code;
+        }
       }
     }
 
@@ -574,8 +625,7 @@ async function resolveRecordMatches(
       const [year, code] = key.split('|');
       try {
         const season = Number(year);
-        const names = await loadEventTeamIdentities(stats, season, code);
-        const matches = await loadMatches(stats, season, code, names);
+        const matches = await loadMatches(stats, season, code);
         cache.set(
           key,
           toTeamMatchViews(matches, teamNumber).filter((view) => view.outcome !== 'unplayed'),

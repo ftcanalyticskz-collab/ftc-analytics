@@ -1,4 +1,5 @@
 import { USER_AGENT } from './config';
+import { limited } from './limit';
 
 export class ProviderError extends Error {
   constructor(
@@ -52,12 +53,14 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
     }
 
     try {
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...headers },
-        signal: controller.signal,
-        next: revalidate > 0 ? { revalidate } : undefined,
-        cache: revalidate > 0 ? undefined : 'no-store',
-      } as RequestInit);
+      const response = await limited(() =>
+        fetch(url, {
+          headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...headers },
+          signal: controller.signal,
+          next: revalidate > 0 ? { revalidate } : undefined,
+          cache: revalidate > 0 ? undefined : 'no-store',
+        } as RequestInit),
+      );
 
       if (response.status === 404 && nullOn404) return null;
 

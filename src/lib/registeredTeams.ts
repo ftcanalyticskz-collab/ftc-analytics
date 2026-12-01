@@ -1,79 +1,50 @@
-import { cached } from './cache';
-import { config } from './config';
 import type { TeamRecordRow } from './leaderboard';
+import { teamsOfRegion } from './teamRegistry';
 
 /**
- * The teams registered in a region, whatever they have played.
+ * Команды региона -- какими бы ни были их результаты.
  *
- * The leaderboard ranks teams by their results, which means a region where the
- * season has not started yet ranks nobody and the page said "not published
- * yet" -- as though the country had no teams at all. It has: China has well
- * over a hundred, they simply have not competed.
+ * Рейтинг строится по сыгранному, поэтому регион, где сезон ещё не начался,
+ * не ранжирует никого, и страница говорила «пока не опубликовано» -- будто в
+ * стране вообще нет команд. Они есть: в Китае их больше сотни, они просто ещё
+ * не выступали.
  *
- * This lists them from the registry instead, with every figure left empty
- * rather than filled with a zero. A blank is the truth; a zero would read as a
- * team that scored nothing.
+ * Здесь они берутся из официального реестра сезона, и каждая цифра оставлена
+ * пустой, а не заполнена нулём: пусто -- это правда, а ноль читался бы как
+ * «вышла на поле и ничего не набрала».
  */
-export async function getRegisteredTeams(region: string, limit = 500): Promise<TeamRecordRow[]> {
-  if (!region || region === 'All') return [];
+export async function getRegisteredTeams(region: string, season: number, limit = 500): Promise<TeamRecordRow[]> {
+  const teams = await teamsOfRegion(season, region).catch(() => []);
 
-  return cached(`registered:${region}`, config.ttl.static, async () => {
-    const query = `{
-      teamsSearch(region: ${region}, limit: ${Math.max(1, Math.min(1000, limit))}) {
-        number
-        name
-        location { city state country }
-      }
-    }`;
-
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query }),
-        cache: 'no-store',
-      } as RequestInit);
-
-      if (!response.ok) return [];
-
-      const json = (await response.json()) as {
-        data?: {
-          teamsSearch?: {
-            number: number;
-            name: string | null;
-            location?: { city: string | null; state: string | null; country: string | null } | null;
-          }[];
-        };
-      };
-
-      return (json.data?.teamsSearch ?? [])
-        .map((team) => ({
-          // No result means no place in any ranking, and none is invented.
-          place: null,
-          teamNumber: team.number,
-          name: team.name ?? '',
-          city: team.location?.city ?? null,
-          state: team.location?.state ?? null,
-          country: team.location?.country ?? null,
-          eventCode: '',
-          eventName: '',
-          eventStart: null,
-          eventEnd: null,
-          npOpr: null,
-          autoOpr: null,
-          dcOpr: null,
-          npAvg: null,
-          eventRank: null,
-          rank: null,
-          worldRank: null,
-          rankedTeams: null,
-          wins: 0,
-          losses: 0,
-          ties: 0,
-        }))
-        .sort((a, b) => a.teamNumber - b.teamNumber);
-    } catch {
-      return [];
-    }
-  });
+  return teams
+    .slice(0, Math.max(1, limit))
+    .map((team) => ({
+      // Нет результата -- нет и места ни в одном рейтинге, и выдумывать его нельзя.
+      place: null,
+      teamNumber: team.number,
+      name: team.name,
+      city: team.city,
+      state: team.state,
+      country: team.country,
+      eventCode: '',
+      eventName: '',
+      eventStart: null,
+      eventEnd: null,
+      npOpr: null,
+      autoOpr: null,
+      dcOpr: null,
+      totalOpr: null,
+      teleOpr: null,
+      endgameOpr: null,
+      npAvg: null,
+      npMax: null,
+      npDev: null,
+      rank: null,
+      worldRank: null,
+      rankedTeams: null,
+      wins: 0,
+      losses: 0,
+      ties: 0,
+    }))
+    .sort((a, b) => a.teamNumber - b.teamNumber);
 }

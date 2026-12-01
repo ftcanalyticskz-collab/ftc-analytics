@@ -21,6 +21,7 @@ export type SectionId =
   | 'teams'
   | 'predictions'
   | 'records'
+  | 'countries'
   | 'guide'
   | 'hub'
   | 'scouting'
@@ -41,6 +42,15 @@ export interface NavSection {
    * extra line makes the rest harder to find.
    */
   inSidebar?: boolean;
+  /**
+   * Раздел попадает во вторую группу меню -- «Инструменты».
+   *
+   * Это страницы, за которыми не ходят каждый день, но за которыми приходят
+   * в зал: таймер матча, скаутинг, свои команды. В постоянном списке разделов
+   * им не место, а быть доступными только из подвала они не могут -- с
+   * телефона подвал это конец длинной прокрутки, и до него не доходят.
+   */
+  inTools?: boolean;
   /**
    * Раздел виден только вошедшему в админку.
    *
@@ -64,21 +74,13 @@ const startsWith = (pathname: string, ...prefixes: string[]) =>
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    id: 'home',
-    href: '/',
-    icon: 'home',
-    key: 'home',
-    accent: 'ftcBlue',
-    owns: (pathname) => pathname === '/',
-  },
-  {
-    id: 'today',
-    href: '/today',
-    icon: 'news',
-    key: 'today',
+    id: 'teams',
+    href: '/teams',
+    icon: 'users',
+    key: 'teamRating',
     accent: 'crimson',
-    adminOnly: true,
-    owns: (pathname) => startsWith(pathname, '/today'),
+    // Public team profiles live under both spellings; the private dashboard does not.
+    owns: (pathname) => !isHubPath(pathname) && startsWith(pathname, '/teams', '/team'),
   },
   {
     id: 'events',
@@ -89,13 +91,22 @@ export const NAV_SECTIONS: NavSection[] = [
     owns: (pathname) => startsWith(pathname, '/events', '/event'),
   },
   {
-    id: 'teams',
-    href: '/teams',
-    icon: 'users',
-    key: 'teamRating',
-    accent: 'crimson',
-    // Public team profiles live under both spellings; the private dashboard does not.
-    owns: (pathname) => !isHubPath(pathname) && startsWith(pathname, '/teams', '/team'),
+    id: 'records',
+    href: '/records',
+    icon: 'trophy',
+    key: 'records',
+    accent: 'scarlet',
+    owns: (pathname) => startsWith(pathname, '/records'),
+  },
+  {
+    // Сила страны целиком, а не её лучшая команда: рейтинг команд на этот
+    // вопрос не отвечает, сколько его ни фильтруй.
+    id: 'countries',
+    href: '/countries',
+    icon: 'compare',
+    key: 'countries',
+    accent: 'plasma',
+    owns: (pathname) => startsWith(pathname, '/countries'),
   },
   {
     id: 'predictions',
@@ -107,12 +118,24 @@ export const NAV_SECTIONS: NavSection[] = [
     owns: (pathname) => startsWith(pathname, '/predictions', '/compare'),
   },
   {
-    id: 'records',
-    href: '/records',
-    icon: 'trophy',
-    key: 'records',
-    accent: 'scarlet',
-    owns: (pathname) => startsWith(pathname, '/records'),
+    id: 'matchCalc',
+    href: '/match-calc',
+    icon: 'timer',
+    key: 'matchCalc',
+    accent: 'plasma',
+    // Таймер нужен за столом судьи, а не каждый заход: страница осталась и
+    // открывается по ссылке, в постоянном списке слева её нет.
+    inSidebar: false,
+    owns: (pathname) => startsWith(pathname, '/match-calc'),
+  },
+  {
+    id: 'today',
+    href: '/today',
+    icon: 'news',
+    key: 'today',
+    accent: 'crimson',
+    adminOnly: true,
+    owns: (pathname) => startsWith(pathname, '/today'),
   },
   {
     id: 'stories',
@@ -129,15 +152,10 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'book',
     key: 'guide',
     accent: 'blush',
+    // Страница снята с сайта и лежит в `parked/robogame-guide`. Раздел
+    // оставлен, чтобы вернуть его было одной строкой, а не поиском по коду.
+    inSidebar: false,
     owns: (pathname) => startsWith(pathname, '/robogame-guide'),
-  },
-  {
-    id: 'matchCalc',
-    href: '/match-calc',
-    icon: 'timer',
-    key: 'matchCalc',
-    accent: 'plasma',
-    owns: (pathname) => startsWith(pathname, '/match-calc'),
   },
   {
     id: 'scouting',
@@ -154,6 +172,9 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'info',
     key: 'about',
     accent: 'muted',
+    // Из бокового меню убраны: страницы остаются и открываются по ссылке из
+    // подвала, но в постоянном списке слева им не место -- туда ходят раз.
+    inSidebar: false,
     // What this site is, where its data comes from, and the legal page with it.
     owns: (pathname) => startsWith(pathname, '/about', '/legal'),
   },
@@ -163,7 +184,19 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'code',
     key: 'api',
     accent: 'muted',
+    inSidebar: false,
     owns: (pathname) => startsWith(pathname, '/api-docs'),
+  },
+  {
+    id: 'home',
+    href: '/',
+    icon: 'home',
+    key: 'home',
+    accent: 'ftcBlue',
+    // Логотип сверху ведёт на главную, а личный раздел открывается со своей
+    // страницы: в постоянном списке слева им не место.
+    inSidebar: false,
+    owns: (pathname) => pathname === '/',
   },
   {
     id: 'hub',
@@ -171,6 +204,9 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'star',
     key: 'hub',
     accent: 'crimson',
+    // Логотип сверху ведёт на главную, а личный раздел открывается со своей
+    // страницы: в постоянном списке слева им не место.
+    inSidebar: false,
     owns: isHubPath,
   },
 ];

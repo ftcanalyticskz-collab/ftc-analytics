@@ -4,11 +4,10 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { Dict, Lang } from '@/lib/i18n';
 import { LiveSearch } from './LiveSearch';
 import { SeasonSelect } from './SeasonSelect';
-import { LanguageSelect } from './LanguageSelect';
 import { ThemeToggle } from './ThemeToggle';
 import Link from 'next/link';
 import { cx } from '../ui';
-import { localeHref, langFromPath } from '@/lib/locale';
+import { localeHref } from '@/lib/locale';
 import { Mark } from './Mark';
 
 /**
@@ -78,9 +77,8 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
             </HistoryButton>
           </div>
 
-          {/* The name, which the phone has nowhere else: the sidebar that
-              carries it on a laptop is a drawer here. It is the one item
-              allowed to give way when the row is tight. */}
+          {/* Название сайта -- пока колонка слева спрятана. На широком экране
+              её голова несёт его сама, и здесь оно было бы вторым подряд. */}
           <Link
             href={localeHref(lang, season, '/')}
             className="flex min-w-0 shrink items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.02em] text-ink transition hover:text-crimson sm:gap-2 sm:text-[14px] sm:tracking-[0.06em] lg:hidden"
@@ -96,31 +94,39 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:order-3 sm:ml-0">
             {/* On the home page the season is chosen from the figures line;
                 on a phone it rides with the search, below. */}
+            {/* На телефоне сезон обычно едет со строкой поиска. Там, где у
+                страницы поиск свой и той строки нет, он остаётся здесь: иначе
+                висел один в пустой строке и название сезона обрезалось. */}
             {!onHome && (
-              <div className="hidden sm:block">
+              <div className={ownSearch ? 'block' : 'hidden sm:block'}>
                 <SeasonSelect season={season} label={t.nav.season} />
               </div>
             )}
 
-            <LanguageSelect lang={lang} label={t.nav.language} />
             <ThemeToggle labels={{ toLight: t.nav.lightMode, toDark: t.nav.darkMode }} />
           </div>
         </div>
 
         {/* Row two on a phone: the search, full width, which is the thing a
             thumb actually aims at. */}
-        <div className="flex w-full min-w-0 items-center gap-1.5 sm:order-2 sm:w-auto sm:flex-1 sm:gap-0">
+        <div
+          className={cx(
+            'w-full min-w-0 items-center gap-1.5 sm:order-2 sm:w-auto sm:flex-1 sm:gap-0',
+            ownSearch ? 'hidden sm:flex' : 'flex',
+          )}
+        >
           <div className="min-w-0 flex-1">
             {!ownSearch && <LiveSearch t={t} season={season} variant={onHome ? 'hero' : 'bar'} />}
           </div>
 
-          {!onHome && (
-            <div className="w-[7rem] shrink-0 sm:hidden">
+          {!onHome && !ownSearch && (
+            <div className="w-[8.5rem] shrink-0 sm:hidden">
               <SeasonSelect season={season} label={t.nav.season} />
             </div>
           )}
         </div>
       </div>
+
     </header>
   );
 }

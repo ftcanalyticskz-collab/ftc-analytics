@@ -1,5 +1,5 @@
 import type { EventTeamRow } from './event';
-import type { PriorOpr } from './providers/ftcScout';
+import type { PriorOpr } from './opr';
 import type { AllianceColor, MatchRecord } from './types';
 
 /**

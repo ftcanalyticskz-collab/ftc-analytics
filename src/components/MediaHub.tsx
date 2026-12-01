@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { LocaleLink } from './LocaleLink';
 import type { TeamVideo, VideoKind } from '@/lib/videos';
@@ -56,6 +56,7 @@ export function MediaHub({
   searchUrl,
   searches = [],
   links = [],
+  addInstagram,
   labels,
   closeHref,
 }: {
@@ -70,6 +71,12 @@ export function MediaHub({
   searches?: { label: string; url: string }[];
   /** Площадки команды: Instagram, Threads, YouTube, сайт. */
   links?: MediaLink[];
+  /**
+   * Плашка «добавить инстаграм»: её ставит профиль, когда аккаунта мы не
+   * знаем. Готовым узлом, а не флагом -- почта и подписи живут на странице, и
+   * тащить их сюда параметрами незачем.
+   */
+  addInstagram?: ReactNode;
   labels: MediaHubLabels;
   /** Адрес той же страницы без хаба: им и закрывают. */
   closeHref?: string;
@@ -134,7 +141,9 @@ export function MediaHub({
         </span>
       </header>
 
-      {links.length > 0 && (
+      {/* Блок показывается и ради одной плашки «добавить»: команда без
+          единой ссылки -- как раз та, у которой её стоит спросить. */}
+      {(links.length > 0 || addInstagram) && (
         <div className="border-b border-hairline px-4 py-2.5">
           <div className="label mb-1.5">{labels.links}</div>
           <div className="flex flex-wrap gap-1.5">
@@ -151,6 +160,7 @@ export function MediaHub({
                 {link.handle && <span className="min-w-0 truncate text-dim">{link.handle}</span>}
               </a>
             ))}
+            {addInstagram}
           </div>
         </div>
       )}

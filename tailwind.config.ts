@@ -60,17 +60,23 @@ const config: Config = {
         sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
+      /**
+       * Свечения держались на rgba(255,77,77) -- красном, которого в палитре
+       * уже нет, поэтому подсветка не совпадала по тону с самим акцентом.
+       * Теперь они берут акцент переменной и гаснут в тёмной теме вместе с
+       * ним, а альфа срезана: светящаяся рамка спорила с обычной.
+       */
       boxShadow: {
-        glow: '0 0 0 1px rgba(255,77,77,0.25), 0 0 32px -8px rgba(255,77,77,0.45)',
-        glowVolt: '0 0 0 1px rgba(255,128,128,0.25), 0 0 32px -8px rgba(255,128,128,0.45)',
-        glowMagma: '0 0 0 1px rgba(255,34,34,0.25), 0 0 32px -8px rgba(255,34,34,0.45)',
-        inset: 'inset 0 1px 0 0 rgba(255,255,255,0.04)',
+        glow: '0 0 0 1px rgb(var(--c-crimson) / 0.2), 0 0 32px -8px rgb(var(--c-crimson) / 0.3)',
+        glowVolt: '0 0 0 1px rgb(var(--c-scarlet) / 0.2), 0 0 32px -8px rgb(var(--c-scarlet) / 0.3)',
+        glowMagma: '0 0 0 1px rgb(var(--c-flare) / 0.2), 0 0 32px -8px rgb(var(--c-flare) / 0.3)',
+        inset: 'inset 0 1px 0 0 rgba(255,255,255,0.03)',
       },
       backgroundImage: {
         // Subtle hex field, used sparingly behind the shell.
-        hex: 'repeating-linear-gradient(60deg, rgba(255,77,77,0.05) 0 1px, transparent 1px 22px), repeating-linear-gradient(-60deg, rgba(255,77,77,0.05) 0 1px, transparent 1px 22px)',
-        grid: 'linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)',
-        scan: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px)',
+        hex: 'repeating-linear-gradient(60deg, rgb(var(--c-crimson) / 0.04) 0 1px, transparent 1px 22px), repeating-linear-gradient(-60deg, rgb(var(--c-crimson) / 0.04) 0 1px, transparent 1px 22px)',
+        grid: 'linear-gradient(to right, rgb(var(--c-hairline) / 0.5) 1px, transparent 1px), linear-gradient(to bottom, rgb(var(--c-hairline) / 0.5) 1px, transparent 1px)',
+        scan: 'repeating-linear-gradient(0deg, rgb(var(--c-hairline) / 0.3) 0px, rgb(var(--c-hairline) / 0.3) 1px, transparent 1px, transparent 3px)',
       },
       backgroundSize: {
         grid: '40px 40px',

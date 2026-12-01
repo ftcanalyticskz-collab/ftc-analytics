@@ -1,6 +1,5 @@
 import type { Dict, Lang } from '@/lib/i18n';
 import { Sidebar } from '@/components/shell/Sidebar';
-import { isAdminView } from '@/lib/adminView';
 import { TopBar } from '@/components/shell/TopBar';
 import { SiteFooter } from '@/components/shell/SiteFooter';
 import { SmallScreenNotice } from '@/components/shell/SmallScreenNotice';
@@ -21,7 +20,7 @@ import { HtmlLang } from '@/components/shell/HtmlLang';
  * Обоим макетам нужна одна и та же обвязка, поэтому она здесь, а не в одном
  * из них.
  */
-export async function Shell({
+export function Shell({
   lang,
   season,
   t,
@@ -32,19 +31,27 @@ export async function Shell({
   t: Dict;
   children: React.ReactNode;
 }) {
-  const admin = await isAdminView();
-
   return (
     <>
       <HtmlLang lang={lang} />
-      <SeasonBackdrop season={season} />
+      <SeasonBackdrop />
 
-      <Sidebar t={t} season={season} lang={lang} admin={admin} />
+      {/* Пункты админки меню спрашивает само, у /api/admin: чтение куки
+          здесь делало динамической каждую страницу сайта. */}
+      <Sidebar t={t} season={season} lang={lang} />
 
       {/* Что это за сайт, при первом заходе. Закрывается навсегда. */}
       <WelcomeTour t={t} />
 
-      <div className="lg:pl-60">
+      {/* Отступ под постоянную колонку меню: на узком экране она выдвижная и
+          лежит поверх страницы, на широком стоит всегда и место ей нужно.
+
+          Ширина -- та же переменная, которой живёт сама колонка, поэтому
+          страница следует за ней и когда её тянут за край, и когда её
+          схлопывают. Запасные 240px в `var()` -- для случая, когда скрипт в
+          `<head>` не отработал: тогда отступ просто совпадёт с шириной по
+          умолчанию, а не схлопнется в ноль под колонку. */}
+      <div className="transition-[padding-left] duration-200 ease-out lg:pl-[var(--ftc-sidebar,240px)]">
         <TopBar t={t} lang={lang} season={season} />
         <SmallScreenNotice text={t.nav.smallScreen} hide={t.nav.smallScreenHide} />
         <div className="shell min-h-[calc(100dvh-8rem)]">{children}</div>

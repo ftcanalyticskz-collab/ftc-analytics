@@ -89,7 +89,7 @@ export function TeamFinder({ t, season, initialQuery }: { t: Dict; season: numbe
                     className="row-link flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2.5"
                   >
                     <TeamAvatar teamNumber={team.number} season={season} />
-                    <span className="nums w-14 shrink-0 text-[15px] font-bold text-crimson">{team.number}</span>
+                    <span className="nums w-14 shrink-0 text-[15px] font-bold text-ink">{team.number}</span>
                     <span className="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-semibold text-ink">
                       {countryCode(team.country) && <Flag code={countryCode(team.country)!} title={team.country ?? ''} />}
                       <span className="truncate">{team.name}</span>

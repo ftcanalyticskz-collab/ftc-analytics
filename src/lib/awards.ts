@@ -47,6 +47,8 @@ const CATALOG: Record<string, AwardMeta> = {
   judges: { category: 'individual', label: "Judges' Choice Award", icon: '\u{2696}\u{FE0F}' },
   judgeschoice: { category: 'individual', label: "Judges' Choice Award", icon: '\u{2696}\u{FE0F}' },
   deansList: { category: 'individual', label: "Dean's List", icon: '\u{1F31F}' },
+  // Название из ответа FIRST за 2025-26; чем оно было в прежних сезонах -- не домысливаем.
+  firstleadership: { category: 'individual', label: 'FIRST Leadership Award', icon: '\u{1F9ED}' },
 };
 
 const CATEGORY_ORDER: AwardCategory[] = ['tournament', 'mci', 'attributes', 'documentation', 'individual', 'other'];
@@ -60,12 +62,44 @@ export const CATEGORY_LABEL: Record<AwardCategory, { en: string; ru: string }> =
   other: { en: 'Other', ru: 'Прочие' },
 };
 
+/**
+ * Приведение официального названия награды к ключу каталога.
+ *
+ * FIRST пишет название целиком и со всем, что к нему прицеплено: «Inspire
+ * Award 2nd Place», «Innovate Award sponsored by RTX», «Winning Alliance -
+ * Captain», и даже с тегами курсива вокруг слова FIRST. Место вручения и так
+ * приходит отдельным полем `series`, спонсор к виду награды не относится, а
+ * кресло в альянсе разбирает `allianceRole` -- всё это срезается, и остаётся
+ * сама награда.
+ */
 function normalize(type: string): string {
-  return type.toLowerCase().replace(/\s*award\s*$/, '').replace(/[^a-z]/g, '');
+  return type
+    .toLowerCase()
+    .replace(/<[^>]*>/g, '')
+    // «Winning Alliance - Captain»: кресло отрезается, альянс остаётся.
+    .replace(/\s+-\s+.*$/, '')
+    .replace(/\s+sponsored by\b.*$/, '')
+    .replace(/\s+(1st|2nd|3rd)\s+place\b.*$/, '')
+    .replace(/\s+(semi-?)?finalists?\b.*$/, '')
+    .replace(/\s*award\s*$/, '')
+    .replace(/[^a-z]/g, '');
+}
+
+/** Названия, под которыми FIRST пишет то же, что в каталоге зовётся иначе. */
+const ALIAS: Record<string, string> = {
+  winningalliance: 'winner',
+  finalistalliance: 'finalist',
+  deanslist: 'deansList',
+  firstdeanslist: 'deansList',
+};
+
+function resolve(type: string): string {
+  const key = normalize(type);
+  return ALIAS[key] ?? key;
 }
 
 export function awardMeta(type: string): AwardMeta {
-  const key = normalize(type);
+  const key = resolve(type);
   if (CATALOG[key]) return CATALOG[key];
 
   // Unknown types still render; they just land in "Other" with a neutral icon.
@@ -82,8 +116,8 @@ export function awardMeta(type: string): AwardMeta {
  */
 export function isMajor(type: string, placement: number): boolean {
   const meta = awardMeta(type);
-  if (meta.category === 'tournament') return normalize(type) === 'winner';
-  return normalize(type) === 'inspire' && placement === 1;
+  if (meta.category === 'tournament') return resolve(type) === 'winner';
+  return resolve(type) === 'inspire' && placement === 1;
 }
 
 /**
@@ -124,7 +158,7 @@ export interface AllianceRole {
  * None of them ever carries a 1st/2nd/3rd placement badge.
  */
 export function allianceRole(type: string, placement: number): AllianceRole | null {
-  const key = normalize(type);
+  const key = resolve(type);
   if (key !== 'winner' && key !== 'finalist') return null;
 
   const winning = key === 'winner';
@@ -150,6 +184,38 @@ export function allianceRole(type: string, placement: number): AllianceRole | nu
     },
     seat,
   };
+}
+
+/**
+ * Короткий код награды -- для плашки рядом с номером команды.
+ *
+ * Голое «Finalist» не говорит, капитан это или выбранная команда, а голое
+ * «Inspire» -- какое это место. В таблице рангов места мало, поэтому берём
+ * коды, которыми в FTC и так говорят: WAC/WAP, FAC/FAP, INSP 1.
+ */
+const SHORT: Record<string, string> = {
+  inspire: 'INSP',
+  design: 'DESIGN',
+  control: 'CTRL',
+  innovate: 'INNOV',
+  connect: 'CONNECT',
+  reach: 'REACH',
+  sustain: 'SUSTAIN',
+  motivate: 'MOTIV',
+  think: 'THINK',
+  compass: 'COMPASS',
+  judges: 'JUDGES',
+  judgeschoice: 'JUDGES',
+  deanslist: "DEAN'S",
+};
+
+export function awardCode(type: string, placement: number): string {
+  const role = allianceRole(type, placement);
+  if (role) return role.code;
+
+  const key = normalize(type);
+  const base = SHORT[key] ?? awardMeta(type).label.replace(/\s*Award$/, '').toUpperCase();
+  return placementLabel(type, placement) ? `${base} ${placement}` : base;
 }
 
 export function categoryRank(category: AwardCategory): number {

@@ -58,3 +58,18 @@ export function seasonFromPath(pathname: string): number {
   const second = Number.parseInt(pathname.split('/')[2] ?? '', 10);
   return isKnownSeason(second) ? second : CURRENT_SEASON;
 }
+
+/**
+ * Путь без языка и сезона: `/en/2026/teams` -> `/teams`.
+ *
+ * В таком виде разделы меню объявляют, какие адреса им принадлежат
+ * (`NAV_SECTIONS[].owns`), а `usePathname()` отдаёт полный путь. Без снятия
+ * приставки ни одно сравнение не совпадает, и подсветка текущего раздела
+ * молча не загорается никогда.
+ */
+export function sectionPath(pathname: string): string {
+  const parts = pathname.split('/').filter(Boolean);
+  if (isLang(parts[0])) parts.shift();
+  if (isKnownSeason(Number.parseInt(parts[0] ?? '', 10))) parts.shift();
+  return `/${parts.join('/')}`;
+}

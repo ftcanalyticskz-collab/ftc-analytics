@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { config } from '@/lib/config';
-import * as scout from '@/lib/providers/ftcScout';
+import * as events from '@/lib/providers/ftcEvents';
 import { getTeamRecords, getRegions } from '@/lib/leaderboard';
 import { getRegionCounts } from '@/lib/regionCounts';
 import { getRegionSummary } from '@/lib/regionSummary';
 import { getEliteHistory } from '@/lib/eliteTeams';
+import { databaseLive, hasPersistence } from '@/lib/db';
 
 /**
  * Why a page is showing degraded data.
@@ -24,30 +25,22 @@ export async function GET(request: Request): Promise<NextResponse> {
   const season = Number(new URL(request.url).searchParams.get('season') ?? '') || 2026;
 
   const started = Date.now();
-  let overview: Awaited<ReturnType<typeof scout.getSeasonOverview>> = null;
+  let overview: Awaited<ReturnType<typeof events.getSeasonEvents>> = [];
   let threw: string | null = null;
 
   try {
-    overview = await scout.getSeasonOverview(season);
+    overview = await events.getSeasonEvents(season);
   } catch (error) {
     threw = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   }
   const overviewMs = Date.now() - started;
 
-  // The same host, asked the simplest possible question, so a failure above
-  // can be told apart from the provider being unreachable at all.
+  // Тот же хост, самый простой вопрос: так видно разницу между «запрос выше
+  // не получился» и «официальный API вообще недоступен».
   const pingStart = Date.now();
-  const ping = await fetch(config.ftcScout.graphqlUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query: '{ activeTeamsCount(season: 2026) }' }),
-    cache: 'no-store',
-  } as RequestInit)
-    .then(async (response) => ({
-      status: response.status,
-      ms: Date.now() - pingStart,
-      body: (await response.text()).slice(0, 200),
-    }))
+  const ping = await events
+    .getEvent(season, 'PING')
+    .then(() => ({ status: 200, ms: Date.now() - pingStart, body: 'ok' }))
     .catch((error: unknown) => ({
       status: 0,
       ms: Date.now() - pingStart,
@@ -83,20 +76,35 @@ export async function GET(request: Request): Promise<NextResponse> {
     ).map(([name, ms, err]) => [name, err ? `${ms}ms ERROR ${err}` : `${ms}ms`]),
   );
 
+  /**
+   * Хранилище: настроено -- не то же самое, что отвечает.
+   *
+   * Когда Postgres лежал, страницы собирались минутами и молчали: клиент был,
+   * сокет мёртв, и каждый запрос ждал своего срока. Здесь эти два состояния
+   * разведены, чтобы «сайт тормозит» не приходилось проверять догадками.
+   */
+  const dbStart = Date.now();
+  const live = await databaseLive();
+
   return NextResponse.json({
     season,
+    database: {
+      configured: hasPersistence(),
+      live,
+      ms: Date.now() - dbStart,
+      note: live
+        ? 'хранилище отвечает'
+        : hasPersistence()
+          ? 'сервер базы не отвечает -- страницы собираются из провайдера, без сохранённого'
+          : 'хранилище не настроено (нет DATABASE_URL или не выполнен prisma generate)',
+    },
     teamsPage,
     overview: {
       ms: overviewMs,
-      ok: overview !== null,
+      ok: overview.length > 0,
       threw,
-      activeTeams: overview?.activeTeams ?? null,
-      matchesPlayed: overview?.matchesPlayed ?? null,
-      events: overview?.events.length ?? null,
-      hasWorldRecord: Boolean(overview?.worldRecord),
-      topAuto: Boolean(overview?.topAuto),
-      topTeleOp: Boolean(overview?.topTeleOp),
-      topEndgame: Boolean(overview?.topEndgame),
+      events: overview.length,
+      credentials: events.available(),
     },
     ping,
   });

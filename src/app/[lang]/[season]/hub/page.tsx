@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { config } from '@/lib/config';
 import { getWatchlist, setWatchlist, WATCHLIST_LIMIT } from '@/lib/persistence';
 import { getShellContext } from '@/lib/prefs.server';
-import { hasPersistence } from '@/lib/db';
+import { databaseLive } from '@/lib/db';
 import { WATCHLIST_COOKIE, parseWatchlist } from '@/lib/watchlist';
 import { EVENTS_COOKIE, parseEvents } from '@/lib/eventWatch';
 import { loadSeasonEvents } from '@/lib/eventList';
@@ -46,7 +46,8 @@ export default async function HubPage({ params, searchParams }: PageProps) {
   const query = await searchParams;
   const { t, season, lang } = await getShellContext(seasonParam, isLang(routeLang) ? routeLang : undefined);
 
-  const storage = hasPersistence();
+  // Живость, а не настроенность: настроенная, но лежащая база держит список только в cookie.
+  const storage = await databaseLive();
   const jar = await cookies();
   const session = jar.get('ftc_session')?.value;
 
@@ -227,7 +228,7 @@ function WatchedTeam({ page, t, season, lang }: { page: TeamPage; t: Dict; seaso
             className="flex flex-wrap items-center gap-2 transition hover:text-crimson"
           >
             <TeamAvatar teamNumber={profile.number} season={season} size={32} />
-            <span className="nums text-lg font-bold text-crimson">{profile.number}</span>
+            <span className="nums text-lg font-bold text-ink">{profile.number}</span>
             <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-ink">
               {countryCode(profile.country) && (
                 <Flag code={countryCode(profile.country)!} title={profile.country ?? ''} />

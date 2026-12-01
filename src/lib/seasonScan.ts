@@ -1,0 +1,295 @@
+import { cached } from './cache';
+import { config } from './config';
+import { oprFromMatches } from './eventAnalytics';
+import { loadSeasonEvents, type SeasonEvent } from './eventList';
+import * as events from './providers/ftcEvents';
+import { loadMatches, loadRankings, newSyncStats } from './sync';
+import type { MatchRecord } from './types';
+
+/**
+ * Свой проход по сезону: рейтинг команд и рекорды из одних только официальных
+ * данных FIRST.
+ *
+ * Готовой сезонной сводки FIRST не публикует -- ни места в мире, ни лучших
+ * матчей. Публикует он другое: список турниров сезона, а по каждому турниру
+ * рейтинг, расписание, результаты и разбивку счёта. Этого достаточно, чтобы
+ * посчитать сезон самим: турнир за турниром, OPR по квалификации, а дальше
+ * сложить.
+ *
+ * Проход идёт по региону, а не по всему миру. В сезоне больше шестисот уже
+ * начавшихся турниров, это несколько тысяч запросов -- столько один ответ
+ * страницы не ждёт. Поэтому `All` здесь честно пуст: мировую таблицу можно
+ * только посчитать заранее в фоне и сложить в базу, и выдумывать её вместо
+ * этого нельзя.
+ */
+
+/** Одна команда на одном турнире -- строка рейтинга. */
+export interface ScanTeamRow {
+  teamNumber: number;
+  name: string;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  eventCode: string;
+  eventName: string;
+  eventStart: string | null;
+  eventEnd: string | null;
+  npOpr: number | null;
+  autoOpr: number | null;
+  /** Всё ручное управление, финал матча включительно. */
+  dcOpr: number | null;
+  /** Со штрафами соперника: ими команда не управляет, но в счёт они идут. */
+  totalOpr: number | null;
+  /** Ручное управление без финала матча. */
+  teleOpr: number | null;
+  endgameOpr: number | null;
+  npAvg: number | null;
+  /** Лучший матч квалификации без штрафных. */
+  npMax: number | null;
+  /** Разброс счёта по матчам квалификации: чем меньше, тем ровнее команда. */
+  npDev: number | null;
+  rank: number | null;
+  wins: number;
+  losses: number;
+  ties: number;
+}
+
+/** Один альянс одного матча -- строка рекордов. */
+export interface ScanAllianceRow {
+  alliance: 'red' | 'blue';
+  teams: { number: number; name: string | null; country: string | null }[];
+  npPoints: number | null;
+  totalPoints: number | null;
+  autoPoints: number | null;
+  telePoints: number | null;
+  endgamePoints: number | null;
+  penaltyPoints: number | null;
+  /** Другая сторона того же матча -- чтобы рекорд читался как результат. */
+  opponents: { number: number; name: string | null; country: string | null }[];
+  opponentTotal: number | null;
+  eventCode: string;
+  eventName: string;
+  place: string | null;
+  date: string | null;
+  matchNumber: number;
+  series: number;
+  level: string;
+  /** Код региона турнира у FIRST -- нужен там, где матчи группируют по регионам. */
+  region?: string | null;
+}
+
+export interface SeasonScan {
+  teams: ScanTeamRow[];
+  alliances: ScanAllianceRow[];
+  /** Сколько турниров удалось пройти. */
+  events: number;
+}
+
+const EMPTY: SeasonScan = { teams: [], alliances: [], events: 0 };
+
+/**
+ * Предел на всякий случай: самый крупный регион сезона -- около восьмидесяти
+ * турниров, так что сюда упираться не должно. Если упёрлось -- берутся
+ * последние по дате, и об этом говорит `events`.
+ */
+const MAX_EVENTS = 160;
+
+/** Сколько турниров считать одновременно. Каждый -- семь запросов к FIRST. */
+const CONCURRENCY = 5;
+
+async function pool<T, R>(items: T[], size: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+
+  await Promise.all(
+    Array.from({ length: Math.min(size, items.length) }, async () => {
+      for (;;) {
+        const index = next;
+        next += 1;
+        if (index >= items.length) return;
+        out[index] = await run(items[index]);
+      }
+    }),
+  );
+
+  return out;
+}
+
+/** Что команда набирала без штрафных -- по её же матчам квалификации. */
+interface NpSummary {
+  avg: number;
+  /** Лучший матч: по нему строится сюжет про рекорды. */
+  max: number;
+  /** Среднеквадратичный разброс: по нему -- сюжет про стабильность. */
+  dev: number;
+}
+
+function npSummaries(matches: MatchRecord[]): Map<number, NpSummary> {
+  const scores = new Map<number, number[]>();
+
+  for (const match of matches) {
+    if (!match.played || match.level !== 'qualification') continue;
+
+    for (const team of match.participants) {
+      if (team.noShow || team.surrogate) continue;
+      const side = team.alliance === 'red' ? match.red : match.blue;
+      const score = side.totalNoPenalty ?? side.total;
+      if (score == null) continue;
+      const list = scores.get(team.teamNumber) ?? [];
+      list.push(score);
+      scores.set(team.teamNumber, list);
+    }
+  }
+
+  return new Map(
+    [...scores].map(([team, list]) => {
+      const avg = list.reduce((sum, value) => sum + value, 0) / list.length;
+      const variance = list.reduce((sum, value) => sum + (value - avg) ** 2, 0) / list.length;
+      return [team, { avg, max: Math.max(...list), dev: Math.sqrt(variance) }];
+    }),
+  );
+}
+
+/** Что один турнир даёт сезону: строки рейтинга и строки рекордов. */
+export interface EventScan {
+  teams: ScanTeamRow[];
+  alliances: ScanAllianceRow[];
+}
+
+/**
+ * Посчитать один турнир.
+ *
+ * Отдельно от прохода по сезону, потому что считают его двое: живой проход по
+ * региону (ниже) и фоновый проход по всему миру (`seasonStore`). Запросов на
+ * турнир семь, и они одни и те же.
+ */
+export async function scanEvent(season: number, event: SeasonEvent): Promise<EventScan> {
+  const stats = newSyncStats();
+  const [rankings, matches, roster] = await Promise.all([
+    loadRankings(stats, season, event.code).catch(() => []),
+    loadMatches(stats, season, event.code).catch(() => []),
+    events.getEventTeams(season, event.code).catch(() => []),
+  ]);
+
+  const opr = oprFromMatches(matches);
+  const avg = npSummaries(matches);
+  const identity = new Map(roster.map((team) => [team.teamNumber, team]));
+
+  const teams: ScanTeamRow[] = rankings.map((row) => {
+    const who = identity.get(row.teamNumber);
+    const o = opr.get(row.teamNumber);
+
+    return {
+      teamNumber: row.teamNumber,
+      name: who?.nameShort || row.teamName || `Team ${row.teamNumber}`,
+      city: who?.city ?? event.city,
+      state: who?.stateProv ?? event.state,
+      country: who?.country ?? event.country,
+      eventCode: event.code,
+      eventName: event.name,
+      eventStart: event.start,
+      eventEnd: event.end,
+      npOpr: o?.npOpr ?? null,
+      autoOpr: o?.autoOpr ?? null,
+      dcOpr: o ? o.teleOpr + o.endgameOpr : null,
+      totalOpr: o?.opr ?? null,
+      teleOpr: o?.teleOpr ?? null,
+      endgameOpr: o?.endgameOpr ?? null,
+      npAvg: avg.get(row.teamNumber)?.avg ?? null,
+      npMax: avg.get(row.teamNumber)?.max ?? null,
+      npDev: avg.get(row.teamNumber)?.dev ?? null,
+      rank: row.rank,
+      wins: row.record.wins,
+      losses: row.record.losses,
+      ties: row.record.ties,
+    };
+  });
+
+  const alliances: ScanAllianceRow[] = [];
+
+  for (const match of matches) {
+    if (!match.played) continue;
+
+    const lineup = (alliance: 'red' | 'blue') =>
+      match.participants
+        .filter((team) => team.alliance === alliance && !team.noShow)
+        .map((team) => {
+          const who = identity.get(team.teamNumber);
+          return {
+            number: team.teamNumber,
+            name: who?.nameShort ?? team.teamName,
+            country: who?.country ?? null,
+          };
+        });
+
+    for (const alliance of ['red', 'blue'] as const) {
+      const side = alliance === 'red' ? match.red : match.blue;
+      const other = alliance === 'red' ? match.blue : match.red;
+      if (side.total == null) continue;
+
+      alliances.push({
+        alliance,
+        teams: lineup(alliance),
+        npPoints: side.totalNoPenalty ?? null,
+        totalPoints: side.total,
+        autoPoints: side.auto ?? null,
+        // Ручное управление и финал матча вместе -- так же, как в dcOpr.
+        telePoints: side.teleop != null || side.endgame != null ? (side.teleop ?? 0) + (side.endgame ?? 0) : null,
+        endgamePoints: side.endgame ?? null,
+        penaltyPoints: side.penalty ?? null,
+        opponents: lineup(alliance === 'red' ? 'blue' : 'red'),
+        opponentTotal: other.total,
+        eventCode: event.code,
+        eventName: event.name,
+        region: event.region,
+        place: [event.city, event.country].filter(Boolean).join(', ') || null,
+        date: event.start,
+        matchNumber: match.matchNumber,
+        series: match.series ?? 0,
+        level: match.level,
+      });
+    }
+  }
+
+  return { teams, alliances };
+}
+
+export async function scanSeason(season: number, region: string): Promise<SeasonScan> {
+  // Мировая таблица проходом не считается -- см. комментарий у файла.
+  if (!region || region === 'All') return EMPTY;
+
+  return cached(`seasonScan:${season}:${region}`, config.ttl.static, async () => {
+    const all = await loadSeasonEvents(season);
+    const list = all
+      .filter((event) => event.region === region && event.activity !== 'upcoming')
+      .sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))
+      .slice(0, MAX_EVENTS);
+
+    if (list.length === 0) return EMPTY;
+
+    const perEvent = await pool(list, CONCURRENCY, (event) => scanEvent(season, event));
+
+    return {
+      teams: perEvent.flatMap((entry) => entry.teams),
+      alliances: perEvent.flatMap((entry) => entry.alliances),
+      events: list.length,
+    };
+  // Пустой проход не держим четверть часа: турнир мог просто ещё не
+  // опубликовать результаты, а через минуту уже опубликовал.
+  }, (value) => (value.teams.length > 0 ? config.ttl.static : 60));
+}
+
+/**
+ * Регионы сезона -- из официальных кодов турниров.
+ *
+ * `regionCode` у FIRST ровно тот же, что и в прежнем списке регионов
+ * (`KZ`, `USTX`, `CAON`), так что фильтр и его подписи остались как были.
+ */
+export async function scanRegions(season: number): Promise<string[]> {
+  return cached(`seasonRegions:${season}`, config.ttl.static, async () => {
+    const all = await loadSeasonEvents(season);
+    const codes = new Set<string>();
+    for (const event of all) if (event.region) codes.add(event.region);
+    return ['All', ...[...codes].sort()];
+  });
+}

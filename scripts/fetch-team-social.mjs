@@ -1,117 +1,166 @@
 #!/usr/bin/env node
 /**
- * Build the team social snapshot: `src/data/team-social.json`.
+ * Собрать снимок соцсетей команд из того, что публикует сам FIRST.
  *
- *   node scripts/fetch-team-social.mjs
+ *   node scripts/fetch-team-social.mjs [season]
  *
- * Why a snapshot and not a live lookup: the handle list lives behind FTSee's
- * `/api/` routes, which answer 403 to datacenter addresses, so the deployed app
- * cannot read them however it asks. The images are served fine; only the API is
- * closed. Fetching once from a developer machine and shipping the result keeps
- * the deployment honest -- it shows what the snapshot says, with no runtime
- * dependency on a site that will not answer it.
+ * Единственный источник -- поле `website` в официальном реестре команд
+ * (`/{season}/teams`). Команда заполняет его сама при регистрации, и примерно
+ * каждая десятая кладёт туда не сайт, а инстаграм. Это её собственная
+ * публикация в официальном реестре -- ровно то, что `src/lib/social.ts`
+ * разрешает в качестве источника.
  *
- * Re-run it to refresh. The file records when it was taken so the age is
- * visible rather than implied.
+ * Прошлая версия этого скрипта ходила на ftsee.app и выкачивала их хэндлы.
+ * Снимок, который она собрала, удалён 26 ноября 2026 по требованию автора
+ * того сайта. Поэтому здесь нет и не должно быть никакого источника, кроме
+ * официального API: см. шапку `src/lib/social.ts`.
  *
- * It is deliberately slow: a few requests at a time against a small community
- * site, not a stampede.
+ * Прогон дополняет снимок, а не заменяет его, и не трогает чужие записи:
+ * запись с источником, отличным от официального FIRST, остаётся как есть.
+ * Один неудачный запуск не должен стирать то, что собрано руками.
+ *
+ * `photos` скрипт не трогает вовсе: фотографий FIRST не публикует.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-const BASE = 'https://ftsee.app';
-const CLIENT = 'FTCCommandCenter/1.0 (+https://ftcanalytics.vercel.app)';
-const CONCURRENCY = 3;
-/** Пауза между запросами одного потока: сайт отвечает отказом на темп, а не на объём. */
-const PAUSE_MS = 120;
+function loadEnv() {
+  try {
+    const text = readFileSync(path.join(process.cwd(), '.env'), 'utf8');
+    for (const line of text.split(/\r?\n/)) {
+      const match = /^\s*([A-Z0-9_]+)\s*=\s*(.*)$/.exec(line);
+      if (!match) continue;
+      const value = match[2].trim().replace(/^["']|["']$/g, '');
+      if (!(match[1] in process.env) || !process.env[match[1]]) process.env[match[1]] = value;
+    }
+  } catch {
+    // Нет .env -- значит переменные уже экспортированы.
+  }
+}
+loadEnv();
+
+const USERNAME = process.env.FTC_EVENTS_USERNAME ?? '';
+const TOKEN = process.env.FTC_EVENTS_TOKEN ?? '';
+const BASE = process.env.FTC_EVENTS_BASE_URL ?? 'https://ftc-api.firstinspires.org/v2.0';
 const OUT = path.join(process.cwd(), 'src', 'data', 'team-social.json');
 
-async function getJson(url) {
-  const response = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': CLIENT } });
+function seasonNow(now = new Date()) {
+  const year = now.getUTCFullYear();
+  return now.getUTCMonth() >= 7 ? year : year - 1;
+}
+
+const SEASON = Number.parseInt(process.argv[2] ?? '', 10) || seasonNow();
+
+if (!USERNAME || !TOKEN) {
+  console.error('Нет учётных данных FTC Events. Положите FTC_EVENTS_USERNAME и FTC_EVENTS_TOKEN в .env.');
+  process.exit(2);
+}
+
+const auth = `Basic ${Buffer.from(`${USERNAME}:${TOKEN}`).toString('base64')}`;
+
+async function page(number) {
+  const url = `${BASE}/${SEASON}/teams?page=${number}`;
+  const response = await fetch(url, { headers: { Accept: 'application/json', Authorization: auth } });
   if (!response.ok) throw new Error(`${response.status} ${url}`);
   return response.json();
 }
 
-/** Run `work` over `items`, a few at a time. */
-async function pooled(items, size, work) {
-  let index = 0;
-  const runners = Array.from({ length: size }, async () => {
-    while (index < items.length) {
-      const current = items[index++];
-      await work(current);
-      if (index % 200 === 0) process.stdout.write(`  ${index}/${items.length}\n`);
-    }
-  });
-  await Promise.all(runners);
-}
-
-const listing = await getJson(`${BASE}/api/instagram-handles`);
-const teams = listing.teamNumbers ?? [];
-const photos = listing.photos ?? {};
-
-console.log(`teams with a handle: ${teams.length}`);
-console.log(`teams with a photo:  ${Object.keys(photos).length}`);
-
 /**
- * То, что уже собрано. Прогон дополняет этот набор, а не заменяет его:
- * иначе один неудачный запуск стирает месяцы данных -- что сегодня и
- * произошло.
+ * Инстаграм-хэндл из того, что команда вписала в `website`.
+ *
+ * Туда кладут что угодно: сайт школы, ютуб, визитку, иногда мусор. Хэндл
+ * берётся только из ссылки, которая и правда ведёт на instagram.com, и только
+ * первый сегмент пути. `p`, `reel`, `explore` -- это не аккаунты, а разделы
+ * самого инстаграма: ссылка на конкретный пост не говорит, чей он.
  */
-let handles = {};
-try {
-  const existing = JSON.parse(readFileSync(OUT, 'utf8'));
-  handles = { ...(existing.handles ?? {}) };
-  console.log(`handles already known: ${Object.keys(handles).length}`);
-} catch {
-  console.log('no previous snapshot; starting empty');
-}
+const NOT_A_HANDLE = new Set(['p', 'reel', 'reels', 'explore', 'stories', 'tv', 'accounts']);
 
-const before = Object.keys(handles).length;
-let failed = 0;
+function handleFrom(raw) {
+  if (!raw) return null;
 
-await pooled(teams, CONCURRENCY, async (team) => {
+  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  let parsed;
   try {
-    const data = await getJson(`${BASE}/api/instagram-handle?teamNumber=${team}`);
-    const handle = String(data.handle ?? '').trim().replace(/^@/, '');
-    // A handle is one word: anything else came back as something other than a
-    // handle and is not turned into a profile link.
-    if (handle && !/[\s/]/.test(handle)) handles[team] = handle;
+    parsed = new URL(candidate);
   } catch {
-    failed += 1;
+    return null;
   }
 
-  if (PAUSE_MS) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
-});
+  const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+  if (host !== 'instagram.com' && !host.endsWith('.instagram.com')) return null;
 
-/**
- * The photo map is kept as given. Some entries are the official FIRST avatar,
- * which is the only published place those URLs appear -- the FTC API itself has
- * no avatar endpoint at all.
- */
-let absolute = {};
+  const segment = parsed.pathname.split('/').filter(Boolean)[0];
+  if (!segment) return null;
+
+  const handle = decodeURIComponent(segment).replace(/^@/, '').trim();
+  if (!handle || NOT_A_HANDLE.has(handle.toLowerCase())) return null;
+  // Хэндл инстаграма -- буквы, цифры, точка и подчёркивание, до 30 знаков.
+  // Всё остальное пришло не оттуда и ссылкой не станет.
+  return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? handle : null;
+}
+
+const first = await page(1);
+const pages = Math.max(1, first.pageTotal ?? 1);
+const teams = [...(first.teams ?? [])];
+
+console.log(`сезон ${SEASON}: страниц ${pages}, команд ${first.teamCountTotal ?? '?'}`);
+
+for (let number = 2; number <= pages; number += 1) {
+  const data = await page(number);
+  teams.push(...(data.teams ?? []));
+  if (number % 10 === 0) console.log(`  ${number}/${pages}`);
+}
+
+console.log(`команд прочитано: ${teams.length}`);
+
+let snapshot = { takenAt: '', note: '', handles: {}, photos: {} };
 try {
-  absolute = { ...(JSON.parse(readFileSync(OUT, 'utf8')).photos ?? {}) };
+  snapshot = { ...snapshot, ...JSON.parse(readFileSync(OUT, 'utf8')) };
 } catch {
-  // Первый запуск.
-}
-for (const [team, url] of Object.entries(photos)) {
-  if (typeof url !== 'string' || !url) continue;
-  absolute[team] = url.startsWith('http') ? url : `${BASE}${url}`;
+  console.log('снимка нет, начинаем с пустого');
 }
 
-mkdirSync(path.dirname(OUT), { recursive: true });
+const handles = { ...(snapshot.handles ?? {}) };
+const takenAt = new Date().toISOString().slice(0, 10);
+const SOURCE = 'official FIRST';
+
+let added = 0;
+let updated = 0;
+let kept = 0;
+
+for (const team of teams) {
+  const handle = handleFrom(team.website);
+  if (!handle) continue;
+
+  const key = String(team.teamNumber);
+  const existing = handles[key];
+
+  // Чужую запись не трогаем: её положили руками и с другим источником.
+  if (existing && existing.source !== SOURCE) {
+    kept += 1;
+    continue;
+  }
+  if (existing && existing.value === handle) continue;
+
+  handles[key] = {
+    value: handle,
+    source: SOURCE,
+    url: `${BASE}/${SEASON}/teams`,
+    takenAt,
+    verified: false,
+  };
+  if (existing) updated += 1;
+  else added += 1;
+}
+
 writeFileSync(
   OUT,
-  `${JSON.stringify(
-    { takenAt: new Date().toISOString().slice(0, 10), source: BASE, handles, photos: absolute },
-    null,
-    0,
-  )}\n`,
+  `${JSON.stringify({ ...snapshot, takenAt, handles, photos: snapshot.photos ?? {} }, null, 2)}\n`,
+  'utf8',
 );
 
-console.log(`handles written: ${Object.keys(handles).length} (+${Object.keys(handles).length - before} new, failed ${failed})`);
-console.log(`photos written:  ${Object.keys(absolute).length}`);
-console.log(OUT);
+console.log(`новых ${added}, обновлено ${updated}, чужих не тронуто ${kept}`);
+console.log(`всего хэндлов в снимке: ${Object.keys(handles).length}`);
+console.log(`записано: ${OUT}`);

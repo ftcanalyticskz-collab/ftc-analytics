@@ -157,10 +157,32 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge tone="scarlet">{seasonLabel(season)}</Badge>}
+        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
         title={t.nav.events}
         subtitle={`${counted.counts.all.toLocaleString(locale)} ${t.landing.eventsSub}`}
       />
+
+      {/* Счётчики сезона строкой. Состояния берутся по всему сезону, а не по
+          окну вкладок: «сыгранные» плюс «впереди» плюс «идут сейчас» должны
+          давать ровно столько, сколько стоит в «всего». */}
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          { key: 'all', value: counted.counts.all, label: t.events.allEvents },
+          { key: 'live', value: counted.counts.live, label: t.landing.liveEvents },
+          { key: 'completed', value: counted.seasonCounts.completed, label: t.events.scopeCompleted },
+          { key: 'future', value: counted.seasonCounts.future, label: t.events.scopeFuture },
+          { key: 'championship', value: counted.counts.championship, label: t.events.championship },
+        ].map((tile) => (
+          <div key={tile.key} className="min-w-0 rounded-xl border border-hairline bg-panel px-3 py-2.5">
+            <div className="nums text-[22px] font-black leading-none tracking-tight text-crimson">
+              {tile.value.toLocaleString(locale)}
+            </div>
+            {/* Подпись под числом, а не рядом: «Championship» и «Completed»
+                в строку не помещаются и обрезаются многоточием. */}
+            <div className="mt-1 truncate text-[11.5px] uppercase tracking-wide text-muted">{tile.label}</div>
+          </div>
+        ))}
+      </div>
 
       {/* Page-level filters sit above the tabs: they narrow the season, not
           whichever tab happens to be open. */}

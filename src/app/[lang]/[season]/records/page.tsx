@@ -76,7 +76,7 @@ export default async function RecordsPage({ params, searchParams }: PageProps) {
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge tone="scarlet">{seasonLabel(season)}</Badge>}
+        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
         title={t.nav.records}
         subtitle={t.landing.recordsIntro}
       />
@@ -87,7 +87,10 @@ export default async function RecordsPage({ params, searchParams }: PageProps) {
         </Panel>
       ) : (
         <div className="space-y-4">
-          <Panel bodyClassName="space-y-3">
+          {/* Три фильтра страницы -- одной полосой над рекордом.
+              Тип рекорда стоял отдельной панелью выше и забирал строку
+              высоты: выбирают его раз, а место он занимал всегда. */}
+          <Panel bodyClassName="flex flex-wrap items-center gap-x-3 gap-y-2">
             <RecordPicker
               options={overview.records.map((record) => ({
                 key: record.key,
@@ -95,14 +98,8 @@ export default async function RecordsPage({ params, searchParams }: PageProps) {
               }))}
               value={headlineKey}
               label={t.records.headline}
-              openLabel={t.records.pickRecord}
-              hideLabel={t.records.hidePicker}
             />
-          </Panel>
 
-          {headline && <RecordCard record={headline} season={season} locale={locale} t={t} />}
-
-          <Panel bodyClassName="space-y-3">
             <RegionCascade
               groups={groupRegions(regions)}
               region={region}
@@ -114,6 +111,8 @@ export default async function RecordsPage({ params, searchParams }: PageProps) {
               locale={locale}
             />
           </Panel>
+
+          {headline && <RecordCard record={headline} season={season} locale={locale} t={t} />}
 
           <TopMatches data={matches} season={season} sort={sort} dir={dir} region={region} locale={locale} t={t} />
         </div>

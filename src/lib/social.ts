@@ -5,16 +5,37 @@ import snapshot from '@/data/team-social.json';
  *
  * FIRST publishes a single `website` field, empty for most teams, and its API
  * has no avatar endpoint at all -- so a profile built only on official data
- * shows no way to find the team and no picture of it. The community list that
- * does carry both lives behind routes that answer 403 to datacenter addresses,
- * which is why this is a snapshot taken by `scripts/fetch-team-social.mjs`
- * rather than a live lookup: the deployed site cannot read that source however
- * it asks, and a link that silently never appears is worse than one that is
- * plainly as old as the file.
+ * shows no way to find the team and no picture of it.
  *
- * Only what the snapshot holds is shown. No handle is guessed from a team's
- * name, and a team with none gets no link rather than a dead one.
+ * Этот файл был снимком чужого сайта (ftsee.app) и 26 ноября 2026 очищен по
+ * требованию его автора. Собран заново 30 ноября 2026 и только из
+ * официального реестра FIRST: `scripts/fetch-team-social.mjs` читает поле
+ * `website`, которое команда заполняет сама при регистрации, и берёт хэндл
+ * там, где эта ссылка ведёт на instagram.com.
+ *
+ * Отсюда и объём: из пятнадцати тысяч команд сезона инстаграм в реестре
+ * указали около двух сотен. Это много меньше, чем было в чужом снимке, и это
+ * ровно то, что команды опубликовали сами. Фотографий FIRST не публикует
+ * вовсе, поэтому `photos` пуст, а плитка без фотографии -- знак FIRST:
+ * пустая ссылка честнее чужой.
+ *
+ * Каждая запись несёт свой источник, дату и отметку проверки, чтобы второй
+ * раз нельзя было залить сюда чужую выгрузку незаметно. Источником может быть
+ * только официальный FIRST, сайт самой команды или её подтверждённый аккаунт.
  */
+
+/** Один факт о команде вместе с тем, откуда он взят. */
+interface Sourced<T> {
+  value: T;
+  /** Кто это опубликовал, например `official FIRST` или `team website`. */
+  source: string;
+  /** Страница или адрес, с которого прочитано. */
+  url: string;
+  /** Дата сбора, ISO. */
+  takenAt: string;
+  /** `false`, пока человек не сверил запись с официальным источником. */
+  verified: boolean;
+}
 
 export interface TeamSocial {
   /** Instagram handle without the `@`, when one is published. */
@@ -25,9 +46,8 @@ export interface TeamSocial {
 
 interface Snapshot {
   takenAt: string;
-  source: string;
-  handles: Record<string, string>;
-  photos: Record<string, string>;
+  handles: Record<string, Sourced<string>>;
+  photos: Record<string, Sourced<string>>;
 }
 
 const data = snapshot as Snapshot;
@@ -38,14 +58,14 @@ export const socialTakenAt = data.takenAt;
 export function getTeamSocial(teamNumber: number): TeamSocial {
   const key = String(teamNumber);
   return {
-    instagram: data.handles[key] ?? null,
-    photo: data.photos[key] ?? null,
+    instagram: data.handles[key]?.value ?? null,
+    photo: data.photos[key]?.value ?? null,
   };
 }
 
 /** The team's photo URL, or nothing. Used by the avatar route. */
 export function teamPhotoUrl(teamNumber: number): string | null {
-  return data.photos[String(teamNumber)] ?? null;
+  return data.photos[String(teamNumber)]?.value ?? null;
 }
 
 export function instagramUrl(handle: string): string {

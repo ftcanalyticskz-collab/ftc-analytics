@@ -3,8 +3,10 @@
 import { LocaleLink } from '@/components/LocaleLink';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { PhaseScoreRow, ScoreValue } from '@/lib/scoreRows';
 import type { MatchForecast } from '@/lib/prediction';
+import { RpFlagStrip } from './RpFlagStrip';
+import { ScoreBreakdownTable } from './ScoreBreakdownTable';
+import type { PhaseScoreRow } from '@/lib/scoreRows';
 import { ForecastPanel, type ForecastLabels } from './ForecastPanel';
 import { countryCode } from '@/lib/flags';
 import { Flag } from './Flag';
@@ -32,9 +34,10 @@ interface MatchDetail {
   eventName: string;
   red: Side;
   blue: Side;
-  rows: PhaseScoreRow[];
   /** Задачи на бонусные RP и кто их выполнил. */
   rp: { key: string; label: string; red: boolean; blue: boolean }[];
+  /** Разбор по игровым задачам: строка на задачу, две фазы на альянс. */
+  rows: PhaseScoreRow[];
   played: boolean;
   forecast: MatchForecast | null;
   participants: { teamNumber: number; teamName: string | null; country: string | null; alliance: 'red' | 'blue' }[];
@@ -168,7 +171,7 @@ export function MatchScoreDialog({
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <div className="my-auto w-full max-w-2xl rounded-xl border border-hairline bg-panel shadow-2xl">
+          <div className="my-auto w-full max-w-2xl rounded-xl border border-hairline bg-panel shadow-2xl lg:max-w-3xl">
             <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
               <span className="min-w-0 truncate text-[15px] font-bold text-ink">
                 {detail ? `${detail.label} — ${labels.title}` : labels.title}
@@ -217,18 +220,18 @@ export function MatchScoreDialog({
                     <table className="w-full text-left text-[13.5px]">
                       <thead>
                         <tr>
-                          <th className="bg-panel2 px-2 py-1.5" />
                           <th
                             className={cx(
-                              'px-2 py-1.5 text-right text-[12px] font-extrabold uppercase tracking-[0.1em]',
+                              'px-2 py-1.5 text-center text-[12px] font-extrabold uppercase tracking-[0.1em]',
                               redWon ? 'bg-allianceRed text-white' : 'bg-panel2 text-allianceRed',
                             )}
                           >
                             {labels.red}
                           </th>
+                          <th className="bg-panel2 px-2 py-1.5" />
                           <th
                             className={cx(
-                              'px-2 py-1.5 text-right text-[12px] font-extrabold uppercase tracking-[0.1em]',
+                              'px-2 py-1.5 text-center text-[12px] font-extrabold uppercase tracking-[0.1em]',
                               blueWon ? 'bg-allianceBlue text-white' : 'bg-panel2 text-allianceBlue',
                             )}
                           >
@@ -304,13 +307,31 @@ export function MatchScoreDialog({
                     </table>
                   </div>
 
+                  {/* Разбор по задачам: сводка выше говорит, сколько очков в
+                      каждой фазе, эта таблица -- за что они начислены. У
+                      несыгранного матча разбирать нечего. */}
+                  {detail.played && detail.rows?.length > 0 && (
+                    <ScoreBreakdownTable
+                      rows={detail.rows}
+                      redWon={redWon}
+                      blueWon={blueWon}
+                      labels={{
+                        item: labels.item,
+                        auto: labels.auto,
+                        teleop: labels.teleop,
+                        red: labels.red,
+                        blue: labels.blue,
+                      }}
+                    />
+                  )}
+
                   {/* Задачи на бонусные RP -- строкой значков, а не тремя строками
                       с галочками посреди чисел: они не очки, и стоять в таблице
                       счёта им незачем. */}
                   {detail.rp.length > 0 && (
                     <div className="grid grid-cols-2 gap-2">
-                      <RpFlags flags={detail.rp} alliance="red" />
-                      <RpFlags flags={detail.rp} alliance="blue" />
+                      <RpFlagStrip flags={detail.rp} alliance="red" />
+                      <RpFlagStrip flags={detail.rp} alliance="blue" />
                     </div>
                   )}
 
@@ -327,42 +348,16 @@ export function MatchScoreDialog({
                     />
                   )}
 
-                  {detail.rows.length > 0 && (
-                    <div className="scroll-thin overflow-auto rounded-lg border border-hairline">
-                      <table className="w-full text-left text-[13px]">
-                        <thead className="bg-panel2 text-dim">
-                          <tr>
-                            <th className="px-2 py-1.5 font-semibold">{labels.item}</th>
-                            <th className="px-2 py-1.5 text-right font-semibold text-allianceRed">{labels.auto}</th>
-                            <th className="px-2 py-1.5 text-right font-semibold text-allianceRed">{labels.teleop}</th>
-                            <th className="px-2 py-1.5 text-right font-semibold text-allianceBlue">{labels.auto}</th>
-                            <th className="px-2 py-1.5 text-right font-semibold text-allianceBlue">{labels.teleop}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="nums divide-y divide-hairline">
-                          {detail.rows.map((row) => (
-                            <tr key={row.key} className="transition-colors hover:bg-panel2/60">
-                              <td className="px-2 py-1.5 text-muted">{row.label}</td>
-                              {row.phased ? (
-                                <>
-                                  <Cell value={row.redAuto} other={row.blueAuto} alliance="red" won={redWon} />
-                                  <Cell value={row.redTele} other={row.blueTele} alliance="red" won={redWon} />
-                                  <Cell value={row.blueAuto} other={row.redAuto} alliance="blue" won={blueWon} />
-                                  <Cell value={row.blueTele} other={row.redTele} alliance="blue" won={blueWon} />
-                                </>
-                              ) : (
-                                <>
-                                  {/* A whole-match figure has no phase to split
-                                      it into, so it spans both columns. */}
-                                  <Cell value={row.redAuto} other={row.blueAuto} alliance="red" won={redWon} span />
-                                  <Cell value={row.blueAuto} other={row.redAuto} alliance="blue" won={blueWon} span />
-                                </>
-                              )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                  {/* У сыгранного матча -- две строки вместо панели: с какой силой
+                      альянсы выходили на поле и кого числа считали фаворитом.
+                      Счёт говорит, что вышло; это -- чего ждали. */}
+                  {detail.forecast && detail.played && (
+                    <PlayedForecast
+                      forecast={detail.forecast}
+                      redLabel={labels.red}
+                      blueLabel={labels.blue}
+                      labels={labels.forecast}
+                    />
                   )}
 
                   <LocaleLink
@@ -438,51 +433,6 @@ function AllianceHead({
   );
 }
 
-/**
- * Задачи на бонусные RP одного альянса.
- *
- * Выполненная горит цветом альянса, невыполненная приглушена, -- сразу
- * видно, сколько бонусных очков и за что.
- */
-function RpFlags({
-  flags,
-  alliance,
-}: {
-  flags: { key: string; label: string; red: boolean; blue: boolean }[];
-  alliance: 'red' | 'blue';
-}) {
-  return (
-    <div
-      className={cx(
-        'flex flex-wrap gap-1 rounded-lg border p-1.5',
-        alliance === 'red'
-          ? 'border-allianceRed/40 bg-allianceRed/[0.07]'
-          : 'border-allianceBlue/40 bg-allianceBlue/[0.07]',
-      )}
-    >
-      {flags.map((flag) => {
-        const earned = alliance === 'red' ? flag.red : flag.blue;
-        return (
-          <span
-            key={flag.key}
-            title={flag.label}
-            className={cx(
-              'rounded border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.06em]',
-              earned
-                ? alliance === 'red'
-                  ? 'border-allianceRed/70 bg-allianceRed/25 text-allianceRed'
-                  : 'border-allianceBlue/70 bg-allianceBlue/25 text-allianceBlue'
-                : 'border-hairline text-dim/60 line-through',
-            )}
-          >
-            {flag.label}
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
 function Summary({
   label,
   red,
@@ -514,23 +464,23 @@ function Summary({
    */
   const cell = (won: boolean | undefined, alliance: 'red' | 'blue') =>
     cx(
-      'px-2 py-1.5 text-right',
+      'px-2 py-1.5 text-center',
       won
         ? cx('font-bold text-white', alliance === 'red' ? 'bg-allianceRed/85' : 'bg-allianceBlue/85')
-        : strong
-          ? 'font-bold text-ink'
-          : tone === 'scarlet'
-            ? 'text-scarlet'
-            : 'text-muted',
+        : cx(
+            alliance === 'red' ? 'bg-allianceRed/[0.06]' : 'bg-allianceBlue/[0.06]',
+            strong ? 'font-bold text-ink' : tone === 'scarlet' ? 'text-scarlet' : 'text-muted',
+          ),
     );
 
   return (
     <tr>
-      <td className="px-2 py-1.5 text-muted">{label}</td>
       <td className={cell(redWon, 'red')}>
         {red ?? '--'}
         {typeof redNote === 'number' && <span className="font-normal opacity-70">/{redNote}</span>}
       </td>
+      {/* Подпись между альянсами, как на табло: счёт расходится от неё. */}
+      <td className="whitespace-nowrap px-3 py-1.5 text-center text-muted">{label}</td>
       <td className={cell(blueWon, 'blue')}>
         {blue ?? '--'}
         {typeof blueNote === 'number' && <span className="font-normal opacity-70">/{blueNote}</span>}
@@ -539,37 +489,67 @@ function Summary({
   );
 }
 
-function Cell({
-  value,
-  other,
-  alliance,
-  span,
-  won,
+/**
+ * Что числа говорили об уже сыгранном матче.
+ *
+ * Полная панель расчёта у сыгранного матча лишняя -- ответ уже на табло.
+ * Но две вещи стоят строки: с какой силой альянсы выходили на поле (OPR и
+ * разрыв) и кого модель считала фаворитом. Так видно не только кто выиграл,
+ * но и был ли это сюрприз.
+ */
+function PlayedForecast({
+  forecast,
+  redLabel,
+  blueLabel,
+  labels,
 }: {
-  value: ScoreValue;
-  other: ScoreValue;
-  alliance: 'red' | 'blue';
-  span?: boolean;
-  /** Этот альянс выиграл матч -- его столбцы залиты, как и в сводке. */
-  won?: boolean;
+  forecast: MatchForecast;
+  redLabel: string;
+  blueLabel: string;
+  labels: ForecastLabels;
 }) {
-  const ahead = typeof value === 'number' && typeof other === 'number' && value > other;
+  const opr = forecast.factors.find((factor) => factor.key === 'allianceOpr');
+  if (!opr || opr.red === null || opr.blue === null) return null;
+
+  const gap = opr.red - opr.blue;
+  const redFavoured = forecast.redWin >= forecast.blueWin;
+  const percent = (redFavoured ? forecast.redWin : forecast.blueWin) * 100;
+  // Округлённые 99.7% превращаются в «100%», и расчёт начинает звучать
+  // обещанием: у самого края показываем десятую долю.
+  const chance = percent >= 99.5 ? percent.toFixed(1) : Math.round(percent);
 
   return (
-    <td
-      colSpan={span ? 2 : undefined}
-      className={cx(
-        'px-2 py-1.5 text-right',
-        won
-          ? cx('text-white', alliance === 'red' ? 'bg-allianceRed/75' : 'bg-allianceBlue/75', ahead && 'font-bold')
-          : ahead
-            ? alliance === 'red'
-              ? 'font-bold text-allianceRed'
-              : 'font-bold text-allianceBlue'
-            : 'text-ink',
-      )}
-    >
-      {value === null ? '--' : typeof value === 'boolean' ? (value ? '✓' : '✗') : value}
-    </td>
+    <div className="overflow-hidden rounded-lg border border-hairline">
+      {/* Заголовок обязателен: без него две строки цифр под счётом выглядят
+          его продолжением, а это расчёт, сделанный до матча. */}
+      <div className="bg-panel2 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-dim">
+        {labels.title}
+      </div>
+      <table className="w-full text-left text-[13px]">
+        <tbody className="nums divide-y divide-hairline">
+          <tr className="border-t border-hairline">
+            <td className="px-2 py-1.5 text-muted">{labels.factors.allianceOpr}</td>
+            <td className="px-2 py-1.5 text-right">
+              <span className="font-bold text-allianceRed">{opr.red.toFixed(1)}</span>
+              <span className="px-1.5 text-dim">vs</span>
+              <span className="font-bold text-allianceBlue">{opr.blue.toFixed(1)}</span>
+              <span className={cx('pl-2 font-semibold', gap >= 0 ? 'text-allianceRed' : 'text-allianceBlue')}>
+                {gap >= 0 ? '+' : '−'}
+                {Math.abs(gap).toFixed(1)}
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <td className="px-2 py-1.5 text-muted">{labels.winChance}</td>
+            <td className="px-2 py-1.5 text-right">
+              <span className={cx('font-bold', redFavoured ? 'text-allianceRed' : 'text-allianceBlue')}>
+                {redFavoured ? redLabel : blueLabel}
+              </span>
+              <span className="pl-2 font-semibold text-ink">{chance}%</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }

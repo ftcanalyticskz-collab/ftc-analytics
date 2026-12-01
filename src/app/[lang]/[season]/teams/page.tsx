@@ -69,7 +69,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
    * listed with every figure blank.
    */
   const registered =
-    records.rows.length === 0 && region !== 'All' ? await getRegisteredTeams(region) : [];
+    records.rows.length === 0 && region !== 'All' ? await getRegisteredTeams(region, season) : [];
 
   const data =
     registered.length > 0
@@ -84,7 +84,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge tone="scarlet">{seasonLabel(season)}</Badge>}
+        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
         title={t.nav.teamRating}
         subtitle={t.teams.subtitle}
       />
@@ -137,7 +137,6 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
               value={(registered.length > 0 ? registered.length : summary.ranked).toLocaleString(
                 lang === 'ru' ? 'ru-RU' : 'en-US',
               )}
-              tone="crimson"
             />
             <Stat
               label={t.predict.sumShare}
@@ -147,17 +146,21 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 В три ряда они читаются с одного взгляда; четвёртая, «сколько
                 команд в мировом рейтинге», на телефоне уводила строку во
                 второй ряд и повторяла первую плитку при общем фильтре. */}
-            <div className="hidden sm:block">
+            <div className="hidden sm:block [&>div]:h-full">
               <Stat
                 label={t.predict.sumWorldRanked}
                 value={summary.rankedWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
               />
             </div>
 
-            <Stat
-              label={t.predict.sumActiveWorld}
-              value={summary.activeWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
-            />
+            {/* Числа «активных команд в мире» у FIRST нет -- плитки просто
+                не будет, вместо прочерка или выдуманного числа. */}
+            {summary.activeWorld !== null && (
+              <Stat
+                label={t.predict.sumActiveWorld}
+                value={summary.activeWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
+              />
+            )}
           </div>
         )}
         </Panel>
@@ -187,15 +190,18 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
  * Kept short on purpose: these are context for the table, and every row of
  * height they take is a team you cannot see without scrolling.
  */
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'crimson' }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
     // На телефоне плитки занимали четверть экрана каждая: подпись в две
     // строки и число размером с заголовок. Здесь они тише, на широком
     // экране остаются прежними.
-    <div className="panel px-2 py-1.5 sm:px-3 sm:py-2">
+    // `h-full` и столбец с распором: подпись «share of the ranked field»
+    // переносится на вторую строку, и без этого её плитка была выше соседних,
+    // а числа стояли на разной высоте.
+    <div className="panel flex h-full flex-col justify-between px-2 py-1.5 sm:px-3 sm:py-2">
       <div className="label leading-tight">{label}</div>
       <div
-        className={`nums mt-0.5 text-[15px] font-bold tracking-tight sm:text-xl ${tone === 'crimson' ? 'text-crimson' : 'text-ink'}`}
+        className="nums mt-0.5 text-[15px] font-bold tracking-tight text-ink sm:text-xl"
       >
         {value}
       </div>

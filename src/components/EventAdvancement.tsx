@@ -28,6 +28,7 @@ export function EventAdvancement({
   matches,
   names,
   slots,
+  alreadyAdvanced,
   season,
   t,
 }: {
@@ -38,6 +39,11 @@ export function EventAdvancement({
   matches: MatchRecord[];
   names: Map<number, string | null>;
   slots: number;
+  /**
+   * Кто в этом сезоне уже взял место на прошлых турнирах. Квота даётся
+   * команде, а не турниру, поэтому такие строки место здесь не занимают.
+   */
+  alreadyAdvanced?: Set<number>;
   season: number;
   t: Dict;
 }) {
@@ -60,7 +66,18 @@ export function EventAdvancement({
     total: Math.max(1, ...points.map((row) => row.total)),
   };
 
-  const advancing = Math.min(slots, points.length);
+  /**
+   * Места раздаются сверху вниз, но команда, прошедшая раньше, слот не
+   * занимает -- он достаётся следующей за ней.
+   */
+  const taking = new Set<number>();
+  for (const row of points) {
+    if (taking.size >= slots) break;
+    if (alreadyAdvanced?.has(row.teamNumber)) continue;
+    taking.add(row.teamNumber);
+  }
+
+  const advancing = taking.size;
 
   return (
     <Panel title={t.advance.title} bodyClassName="p-0">
@@ -105,10 +122,12 @@ export function EventAdvancement({
                 key={row.teamNumber}
                 row={row}
                 place={index + 1}
-                advancing={index < advancing}
+                advancing={taking.has(row.teamNumber)}
+                already={alreadyAdvanced?.has(row.teamNumber) ?? false}
                 name={names.get(row.teamNumber) ?? null}
                 max={max}
                 season={season}
+                t={t}
               />
             ))}
           </tbody>
@@ -136,19 +155,29 @@ function Row({
   row,
   place,
   advancing,
+  already,
   name,
   max,
   season,
+  t,
 }: {
   row: AdvancePointsRow;
   place: number;
   advancing: boolean;
+  /** Команда уже прошла раньше: строка приглушена и помечена. */
+  already: boolean;
+  t: Dict;
   name: string | null;
   max: { qual: number; alliance: number; playoff: number; award: number; total: number };
   season: number;
 }) {
   return (
-    <tr className={cx('transition-colors', advancing ? 'bg-emerald/[0.09]' : 'hover:bg-panel2/50')}>
+    <tr
+      className={cx(
+        'transition-colors',
+        advancing ? 'bg-emerald/[0.09]' : already ? 'opacity-55' : 'hover:bg-panel2/50',
+      )}
+    >
       <td className={cx('nums px-1.5 py-1.5 font-bold sm:px-3', advancing ? 'text-emerald' : 'text-dim')}>
         {place}
       </td>
@@ -166,9 +195,14 @@ function Row({
           <span className="text-[10px] font-extrabold tracking-wide text-dim sm:hidden">
             {teamTag(name, row.teamNumber)}
           </span>
-          <span className="nums hidden font-bold text-crimson sm:inline">{row.teamNumber}</span>
+          <span className="nums hidden font-bold text-ink sm:inline">{row.teamNumber}</span>
           <span className="hidden max-w-[11rem] truncate text-muted sm:inline">{name ?? ''}</span>
         </LocaleLink>
+        {already && (
+          <span className="mt-0.5 block text-center text-[10px] font-extrabold uppercase tracking-[0.08em] text-dim sm:text-left">
+            {t.advance.alreadyAdvanced}
+          </span>
+        )}
       </td>
 
       <td className="nums hidden px-2 py-1.5 text-center text-dim sm:table-cell">

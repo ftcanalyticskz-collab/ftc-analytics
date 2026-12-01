@@ -1,53 +1,70 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
  * Follow this team, from its own page.
  *
  * The Hub could only be filled by typing a number into a form on the Hub
  * itself, which is the wrong place: you decide to follow a team while looking
- * at it. The state is held locally as well as refreshed, so the star reacts at
- * once instead of after the page round trip.
+ * at it.
+ *
+ * Состояние звезды кнопка узнаёт сама, после отрисовки. Его передавали
+ * пропом, и это стоило дорого с двух сторон: профиль читал куку и ходил в
+ * базу за списком на каждый показ, а каждое нажатие вызывало
+ * `router.refresh()` -- полную пересборку страницы на сервере ради одного
+ * символа. Теперь нажатие ждёт только сам запрос.
  */
 export function FollowButton({
   team,
-  following,
   followLabel,
   followingLabel,
   failedLabel,
 }: {
   team: number;
-  following: boolean;
   followLabel: string;
   followingLabel: string;
   failedLabel: string;
 }) {
-  const router = useRouter();
-  const [on, setOn] = useState(following);
+  const [on, setOn] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/watchlist')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { teams?: number[] } | null) => {
+        if (live && data?.teams) setOn(data.teams.includes(team));
+      })
+      .catch(() => {
+        // Не смогли узнать -- звезда остаётся пустой: нажатие всё равно
+        // работает, а врать про подписку хуже, чем её не показать.
+      });
+    return () => {
+      live = false;
+    };
+  }, [team]);
 
   async function toggle() {
     const next = !on;
     setOn(next);
     setFailed(false);
+    setPending(true);
 
     const response = await fetch('/api/watchlist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ team, action: next ? 'add' : 'remove' }),
-    });
+    }).catch(() => null);
 
-    if (!response.ok) {
+    setPending(false);
+
+    if (!response?.ok) {
       // Put the button back rather than claim a follow that was not stored.
       setOn(!next);
       setFailed(true);
-      return;
     }
-
-    startTransition(() => router.refresh());
   }
 
   return (

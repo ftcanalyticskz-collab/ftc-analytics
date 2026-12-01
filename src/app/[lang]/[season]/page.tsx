@@ -3,18 +3,13 @@ import { getLandingOverview } from '@/lib/landing';
 import { siteOrigin } from '@/lib/site';
 import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
-import { isAdminView } from '@/lib/adminView';
 import { HomeTitle } from '@/components/landing/HomeTitle';
 import { CompactStats } from '@/components/landing/CompactStats';
 import { LocaleLink } from '@/components/LocaleLink';
 import { RecordCard } from '@/components/RecordCard';
 import { EventsBoard } from '@/components/landing/SeasonBoard';
 import { TopTeams } from '@/components/landing/TopTeams';
-import { TodayStrip } from '@/components/landing/TodayStrip';
-import { StoryStrip } from '@/components/landing/StoryStrip';
 import { getTeamRecords } from '@/lib/leaderboard';
-import { getFeed } from '@/lib/feed';
-import { getStory } from '@/lib/stories';
 
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
@@ -27,7 +22,6 @@ export const revalidate = 15;
 
 interface PageProps {
   params: Promise<{ lang: string; season: string }>;
-  searchParams: Promise<{ season?: string }>;
 }
 
 /**
@@ -81,9 +75,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * cards, top-scoring matches and anything resembling a marketing section are
  * gone -- the matches moved to Season Records, where they belong.
  */
-export default async function HomePage({ params, searchParams }: PageProps) {
+export default async function HomePage({ params }: PageProps) {
   const { lang: routeLang, season: seasonParam } = await params;
-  const query = await searchParams;
   const { t, season, lang } = await getShellContext(seasonParam, isLang(routeLang) ? routeLang : undefined);
   const overview = await getLandingOverview(season);
   /**
@@ -93,27 +86,13 @@ export default async function HomePage({ params, searchParams }: PageProps) {
    */
   const ranking = await getTeamRecords({ season, page: 1 }).catch(() => null);
   /**
-   * Лента и один разбор -- вместе, а не по очереди.
+   * Лента FTC Today и разборы с главной убраны намеренно.
    *
-   * Оба уже кэшированы и друг от друга не зависят; последовательные `await`
-   * здесь просто складывали бы их время на холодном заходе. Отказ любого из
-   * них не должен стоить главной страницы, поэтому оба в `catch`.
+   * Их видел только вошедший в админку, а чтобы это узнать, надо прочитать
+   * куку -- и главная становилась динамической, собираясь заново на каждый
+   * заход ради полосы для одного человека. Обе живут на своих страницах,
+   * /today и /stories, и там же закрыты.
    */
-  /**
-   * Лента и разборы -- только для вошедшего в админку.
-   *
-   * Пункты меню для них спрятаны, и полосы на главной прячутся по тому же
-   * признаку: иначе правило дырявое -- раздел «закрыт», а его содержимое
-   * лежит на первой странице сайта. Лишних запросов это заодно не делает:
-   * гостю они просто не собираются.
-   */
-  const admin = await isAdminView();
-  const [feed, story] = admin
-    ? await Promise.all([
-        getFeed(season).catch(() => null),
-        getStory('country-strength', season).catch(() => null),
-      ])
-    : [null, null];
   const locale = lang === 'ru' ? 'ru-RU' : 'en-US';
   const headline = overview.records.find((record) => record.key === 'np') ?? overview.records[0] ?? null;
   const others = overview.records.filter((record) => record.key !== headline?.key);
@@ -135,13 +114,6 @@ export default async function HomePage({ params, searchParams }: PageProps) {
           {t.home.staleNotice}
         </p>
       )}
-
-      {/* FTC Today -- первым после сводки.
-          Рекорд сезона меняется раз в месяц, список турниров -- раз в неделю,
-          а это -- каждый день соревнований. Вопрос, с которым заходят на
-          сайт, звучит «что сейчас происходит», и ответ на него не должен
-          лежать ниже справки. */}
-      {feed && <TodayStrip page={feed} season={season} t={t} locale={locale} />}
 
       {/* Рекорды мира -- выше турниров.
           Турниры идут каждую неделю и меняются сами, а рекорд сезона --
@@ -182,9 +154,6 @@ export default async function HomePage({ params, searchParams }: PageProps) {
       {ranking && (
         <TopTeams rows={ranking.rows.filter((row) => row.place !== null).slice(0, 5)} season={season} t={t} />
       )}
-
-      {/* 7 -- разбор: не «что случилось», а «что из этого следует» */}
-      {story && <StoryStrip story={story} season={season} t={t} locale={locale} />}
 
     </main>
   );

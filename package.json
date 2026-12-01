@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "next dev",
     "postinstall": "prisma generate",
-    "build": "prisma db push --skip-generate || echo \"schema push skipped\" && next build",
+    "prebuild": "prisma db push --skip-generate || echo \"schema push skipped\"",
+    "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

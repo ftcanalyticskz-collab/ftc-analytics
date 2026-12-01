@@ -4,14 +4,17 @@ import { fetchJson } from '../http';
 /**
  * Provider A -- FTC Events, the official FIRST competition API.
  *
- * This provider is authoritative for rankings, schedules, results, awards and
- * alliance selection. It needs credentials (request them at
- * https://ftc-events.firstinspires.org/services/API), so every function here
- * resolves to null/[] when `config.ftcEvents.enabled` is false and the sync
- * layer falls back to FTC Scout's mirror of the same official records.
+ * Единственный источник данных сайта. Рейтинги, расписания, результаты,
+ * награды, альянсы, профили команд и список турниров -- всё отсюда.
  *
- * Analytics are never read from here, and official records read from here are
- * never overwritten by analytics.
+ * Нужны ключи (запрашиваются на
+ * https://ftc-events.firstinspires.org/services/API). Без них каждая функция
+ * отвечает null или пустым списком, и страница говорит, что данных нет.
+ * Запасного источника нет: сторонние площадки использовать нельзя, и чужую
+ * копию официальных записей сайт не показывает.
+ *
+ * Аналитика (OPR и его части) не читается ниоткуда -- она считается из этих же
+ * результатов в `src/lib/opr.ts`.
  */
 
 export interface EventsEvent {
@@ -19,6 +22,8 @@ export interface EventsEvent {
   divisionCode: string | null;
   name: string;
   type: string;
+  /** Читаемое название типа: «Qualifier», «League Meet», «FIRST Championship». */
+  typeName: string | null;
   regionCode: string | null;
   districtCode: string | null;
   venue: string | null;
@@ -87,6 +92,48 @@ export interface EventsMatchResult {
   teams: EventsScheduleTeam[];
 }
 
+export interface EventsTeam {
+  teamNumber: number;
+  nameFull: string | null;
+  nameShort: string | null;
+  schoolName: string | null;
+  city: string | null;
+  stateProv: string | null;
+  country: string | null;
+  website: string | null;
+  rookieYear: number | null;
+  /** Официальный код региона команды: `KZ`, `USTX`, `CAON`. */
+  homeRegion?: string | null;
+}
+
+/**
+ * Полная разбивка счёта одного альянса.
+ *
+ * Поля игры меняются каждый сезон (у BioBuzz это улей, пыльца и парковка), и
+ * перечислять их здесь значило бы переписывать тип каждый сентябрь. Поэтому
+ * названы только те, что есть всегда, а остальное лежит рядом как есть --
+ * именно так, как опубликовал FIRST.
+ */
+export interface EventsAllianceScore {
+  alliance: 'Red' | 'Blue';
+  autoPoints: number | null;
+  teleopPoints: number | null;
+  /** Счёт до штрафных: то, что альянс наиграл сам. */
+  preFoulTotal: number | null;
+  totalPoints: number | null;
+  foulPointsCommitted: number | null;
+  majorFouls: number | null;
+  minorFouls: number | null;
+  [field: string]: unknown;
+}
+
+export interface EventsMatchScore {
+  matchLevel: string;
+  matchSeries: number;
+  matchNumber: number;
+  alliances: EventsAllianceScore[];
+}
+
 export interface EventsAward {
   awardId: number;
   teamNumber: number | null;
@@ -95,6 +142,8 @@ export interface EventsAward {
   person: string | null;
   fullTeamName: string | null;
   schoolName: string | null;
+  /** Есть в ответе на запрос наград команды, но не на запрос наград турнира. */
+  eventCode?: string | null;
 }
 
 export interface EventsAlliance {
@@ -139,6 +188,78 @@ async function get<T>(path: string, revalidate: number): Promise<T | null> {
 }
 
 export const available = (): boolean => config.ftcEvents.enabled;
+
+/**
+ * Официальная карточка команды.
+ *
+ * `/teams` отвечает страницей, а не одной записью, поэтому берётся первая --
+ * по номеру команды она всегда одна.
+ */
+export async function getTeam(season: number, teamNumber: number): Promise<EventsTeam | null> {
+  const data = await get<{ teams: EventsTeam[] }>(`/${season}/teams?teamNumber=${teamNumber}`, config.ttl.static);
+  return data?.teams?.[0] ?? null;
+}
+
+/** Команды, заявленные на турнир. */
+export async function getEventTeams(season: number, code: string): Promise<EventsTeam[]> {
+  const data = await get<{ teams: EventsTeam[] }>(`/${season}/teams?eventCode=${code}`, config.ttl.static);
+  return data?.teams ?? [];
+}
+
+/**
+ * Весь список команд сезона.
+ *
+ * Тридцать одна страница по пятьсот записей -- около пятнадцати тысяч команд
+ * с номером, названием, местом и кодом региона. Это и есть реестр, по которому
+ * работают поиск, списки по странам и счётчики: искать по нему у себя дешевле
+ * и точнее, чем спрашивать FIRST на каждую набранную букву.
+ *
+ * Страницы берутся по десять за раз: тридцать одновременных запросов к FIRST
+ * -- это уже заявка на отказ по частоте, а последовательно это полминуты.
+ */
+export async function getSeasonTeams(season: number): Promise<EventsTeam[]> {
+  const first = await get<SeasonTeamPage>(`/${season}/teams?page=1`, config.ttl.static);
+  if (!first) return [];
+
+  const pages = Math.max(1, first.pageTotal ?? 1);
+  const rest: EventsTeam[] = [];
+
+  for (let from = 2; from <= pages; from += 10) {
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(10, pages - from + 1) }, (_, index) =>
+        get<SeasonTeamPage>(`/${season}/teams?page=${from + index}`, config.ttl.static),
+      ),
+    );
+    for (const page of batch) if (page?.teams) rest.push(...page.teams);
+  }
+
+  return [...first.teams, ...rest];
+}
+
+interface SeasonTeamPage {
+  teams: EventsTeam[];
+  teamCountTotal: number;
+  pageTotal: number;
+}
+
+/**
+ * Сколько команд числится за сезоном у FIRST.
+ *
+ * Берётся из шапки постраничного списка команд: одна страница из тридцати
+ * одной, числа `teamCountTotal` хватает, качать остальные тридцать незачем.
+ * Это именно «сколько команд в сезоне по учёту FIRST», а не «сколько уже
+ * вышло на поле» -- второе считается у нас по результатам.
+ */
+export async function getSeasonTeamCount(season: number): Promise<number | null> {
+  const data = await get<{ teamCountTotal: number }>(`/${season}/teams?page=1`, config.ttl.static);
+  return typeof data?.teamCountTotal === 'number' ? data.teamCountTotal : null;
+}
+
+/** Все турниры сезона. */
+export async function getSeasonEvents(season: number): Promise<EventsEvent[]> {
+  const data = await get<{ events: EventsEvent[] }>(`/${season}/events`, config.ttl.static);
+  return data?.events ?? [];
+}
 
 export async function getTeamEvents(season: number, teamNumber: number): Promise<EventsEvent[]> {
   const data = await get<{ events: EventsEvent[] }>(`/${season}/events?teamNumber=${teamNumber}`, config.ttl.static);
@@ -196,6 +317,25 @@ export async function getMatchResults(season: number, code: string, level: Tourn
     (data) => (data as { matches?: EventsMatchResult[] } | null)?.matches,
     level,
   );
+}
+
+/**
+ * Разбивка счёта по матчам турнира.
+ *
+ * Это то, чего нет в `/matches`: автоном, ручное управление, парковка,
+ * штрафные и все очки конкретной игры. Из неё считается OPR по фазам и
+ * заполняется подробный разбор матча.
+ */
+export async function getMatchScores(
+  season: number,
+  code: string,
+  level: TournamentLevel,
+): Promise<EventsMatchScore[]> {
+  const data = await get<{ matchScores: EventsMatchScore[] }>(
+    `/${season}/scores/${code}/${level === 'qualification' ? 'qual' : 'playoff'}`,
+    config.ttl.live,
+  );
+  return data?.matchScores ?? [];
 }
 
 export async function getAwards(season: number, code: string): Promise<EventsAward[]> {

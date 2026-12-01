@@ -70,7 +70,7 @@ export default async function ComparePage({ params, searchParams }: PageProps) {
       />
 
       <PageHeader
-        eyebrow={<Badge tone="scarlet">{seasonLabel(season)}</Badge>}
+        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
         title={t.compare.title}
         subtitle={t.compare.intro}
       />

@@ -1,5 +1,5 @@
 import type { EventTeamRow } from './event';
-import type { PriorOpr } from './providers/ftcScout';
+import type { PriorOpr } from './opr';
 import type { AllianceSelectionRow, MatchRecord } from './types';
 
 /**
@@ -40,11 +40,21 @@ export interface ScoutTeamRow {
   /** Фактическое место в квалификации. */
   actualRank: number | null;
   /**
-   * Расхождение.
+   * Везение с расписанием: место по силе минус место по расписанию.
    *
-   * До турнира -- место по силе минус место по расписанию: плюс значит, что
-   * жребий помогает. После -- предсказанное место минус настоящее: плюс
-   * значит, что команда сыграла выше своей силы и жребия.
+   * Плюс значит, что жребий легче силы команды -- соперники слабее, напарники
+   * сильнее; минус значит обратное; ноль -- честное расписание. Это не оценка
+   * игры: как команда отыграла доставшийся ей жребий, говорит `delta`.
+   *
+   * Считается одинаково до турнира и после: до -- по силе прошлых турниров,
+   * после -- по силе, показанной здесь.
+   */
+  luck: number | null;
+  /**
+   * Сыграно против прогноза: предсказанное место минус настоящее.
+   *
+   * Только после квалификации, и только здесь: плюс значит, что команда
+   * закончила выше, чем обещали её сила и её расписание.
    */
   delta: number | null;
   /** Турнир, с которого взят OPR «до» -- только в предсезонной таблице. */
@@ -76,9 +86,38 @@ export interface ScoutTopMatchRow {
   telePoints: number | null;
 }
 
+/**
+ * Почему команда в списке на пик -- один повод, самый сильный.
+ *
+ * Повод, а не оценка: капитан выбирает под свою слабость, и список, который
+ * говорит только «эта сильнее», не помогает выбрать между равными. Поводов
+ * ровно три, потому что из цифр турнира честно следуют только они.
+ */
+export type PickReason = 'scorer' | 'auto' | 'underseeded';
+
+export interface ScoutPickRow {
+  /** Место в списке, 1..10. */
+  place: number;
+  teamNumber: number;
+  name: string | null;
+  npOpr: number | null;
+  autoOpr: number | null;
+  teleOpr: number | null;
+  /** Место в квалификации: по нему команду ищут в зале. */
+  rank: number | null;
+  /** Насколько посев ниже силы: место в квалификации минус место по OPR. */
+  underseeded: number | null;
+  matches: number;
+  reason: PickReason;
+}
+
 export interface EventScoutingData {
   pre: ScoutTeamRow[];
   qual: ScoutTeamRow[];
+  /** Кого стоит звать в альянс: сильнейшие из ещё не разобранных. */
+  picks: ScoutPickRow[];
+  /** Сколько команд уже разобрано по альянсам -- иначе список врёт молча. */
+  pickTaken: number;
   alliances: ScoutAllianceRow[];
   topMatches: ScoutTopMatchRow[];
   /** Сколько команд приехали без прошлых турниров в сезоне. */
@@ -227,7 +266,9 @@ export function buildScouting({
         teleOpr: entry?.teleOpr ?? null,
         predictedRank,
         actualRank: null,
-        delta: oprRank !== null && predictedRank !== null ? oprRank - predictedRank : null,
+        luck: oprRank !== null && predictedRank !== null ? oprRank - predictedRank : null,
+        // Сыграно против прогноза здесь неизвестно: турнир ещё не прошёл.
+        delta: null,
         from: entry?.eventCode ?? null,
         matches: entry?.matches ?? 0,
       };
@@ -258,6 +299,7 @@ export function buildScouting({
         teleOpr: row.opr !== null && auto !== null ? row.opr - auto : row.teleOpr,
         predictedRank,
         actualRank: row.rank,
+        luck: oprRank !== null && predictedRank !== null ? oprRank - predictedRank : null,
         delta: predictedRank !== null && row.rank !== null ? predictedRank - row.rank : null,
         from: null,
         matches: row.matchesPlayed,
@@ -371,9 +413,68 @@ export function buildScouting({
       };
     });
 
+  // ------------------------------------------------------------ кого звать
+  /**
+   * Список на пик: сильнейшие из тех, кого ещё не разобрали.
+   *
+   * Отличие от таблицы квалификации ровно одно, и оно же единственное, ради
+   * чего список существует: команды, уже стоящие в альянсах, из него убраны.
+   * Капитану на выборе нужен не рейтинг турнира, а то, что осталось.
+   */
+  const taken = new Set<number>();
+  for (const alliance of alliances) {
+    if (alliance.captain !== null) taken.add(alliance.captain);
+    for (const pick of alliance.picks) taken.add(pick);
+    if (alliance.backup !== null) taken.add(alliance.backup);
+  }
+
+  const free = qual.filter((row) => row.npOpr !== null && !taken.has(row.teamNumber));
+
+  /**
+   * Лучший автоном -- отдельным поводом.
+   *
+   * Автоном нарабатывается месяцами и почти не зависит от напарника, поэтому
+   * команда с сильным авто и средним общим счётом бывает нужнее той, что
+   * выше по npOPR: в плей-офф авто складывается, а место на поле -- нет.
+   */
+  const bestAuto = free.reduce<ScoutTeamRow | null>(
+    (best, row) => (row.autoOpr !== null && (best === null || row.autoOpr > (best.autoOpr ?? 0)) ? row : best),
+    null,
+  );
+
+  /** Насколько посев должен отстать от силы, чтобы это был повод. */
+  const UNDERSEEDED = 5;
+
+  const picks: ScoutPickRow[] = free.slice(0, 10).map((row, index) => {
+    const underseeded =
+      row.actualRank !== null && row.oprRank !== null ? row.actualRank - row.oprRank : null;
+
+    const reason: PickReason =
+      bestAuto !== null && row.teamNumber === bestAuto.teamNumber
+        ? 'auto'
+        : underseeded !== null && underseeded >= UNDERSEEDED
+          ? 'underseeded'
+          : 'scorer';
+
+    return {
+      place: index + 1,
+      teamNumber: row.teamNumber,
+      name: row.name,
+      npOpr: row.npOpr,
+      autoOpr: row.autoOpr,
+      teleOpr: row.teleOpr,
+      rank: row.actualRank,
+      underseeded,
+      matches: row.matches,
+      reason,
+    };
+  });
+
   return {
     pre,
     qual,
+    picks,
+    pickTaken: taken.size,
     alliances: allianceRows,
     topMatches,
     withoutPrior: teams.filter((row) => !prior.has(row.teamNumber)).length,

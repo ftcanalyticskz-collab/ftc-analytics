@@ -1,20 +1,23 @@
-import { cached } from './cache';
-import { config } from './config';
+import { currentSeason } from './config';
+import { scanRegions, scanSeason, type ScanTeamRow } from './seasonScan';
+import { storedTeamRows, worldRanking } from './seasonStore';
 
 /**
- * Season performance records: every team's best event of the season, ranked.
+ * Рейтинг сезона: лучший турнир каждой команды, по порядку.
  *
- * This is the provider's own ranking table rather than anything computed here,
- * so a row says exactly what the official analytics say. The list is paged on
- * the server -- a season carries well over a thousand rows and sending them
- * all would be a megabyte of HTML nobody reads.
+ * Считается нашим проходом по официальным данным FIRST (`seasonScan`): турниры
+ * сезона, по каждому рейтинг и матчи, OPR по квалификации. Готового рейтинга
+ * сезона FIRST не публикует, поэтому строка здесь -- наш расчёт по его
+ * числам, а не чужая таблица.
+ *
+ * Страница режется здесь же: в регионе бывает больше тысячи строк, и отдавать
+ * их все значит мегабайт разметки, который никто не читает.
  */
 
 export interface TeamRecordRow {
   /**
-   * Position in the whole ranking (region-relative when a region is chosen),
-   * or null for a team's second and further events: the ranking counts each
-   * team once, by its best result, but still lists the rest.
+   * Место в рейтинге, или null у второго и дальше турниров команды: место
+   * считается один раз, по лучшему результату, но остальные турниры видны.
    */
   place: number | null;
   teamNumber: number;
@@ -26,20 +29,19 @@ export interface TeamRecordRow {
   eventName: string;
   eventStart: string | null;
   eventEnd: string | null;
-  /** OPR with penalty points excluded -- what the providers rank on. */
+  /** OPR без штрафных -- по нему и строится рейтинг. */
   npOpr: number | null;
   autoOpr: number | null;
   dcOpr: number | null;
-  /** Average match score, penalties excluded. */
+  /** Средний счёт матча без штрафных. */
   npAvg: number | null;
   rank: number | null;
-  /** Season rank worldwide, and how many teams are ranked at all. */
+  /**
+   * Место в мире и сколько команд в рейтинге -- из фонового прохода по всем
+   * турнирам сезона. Пока он не прошёл, оба пусты: придумывать нельзя.
+   */
   worldRank: number | null;
   rankedTeams: number | null;
-  /**
-   * Null for a remote event, where a team played alone and no win-loss record
-   * exists -- distinct from an honest 0-0-0.
-   */
   wins: number | null;
   losses: number | null;
   ties: number | null;
@@ -47,7 +49,7 @@ export interface TeamRecordRow {
 
 export interface TeamRecordsPage {
   rows: TeamRecordRow[];
-  /** Rows in the whole ranking, after the region filter. */
+  /** Сколько строк во всём рейтинге после фильтра по региону. */
   total: number;
   page: number;
   pageSize: number;
@@ -57,23 +59,6 @@ export interface TeamRecordsPage {
 export const RECORD_SORTS = ['npOpr', 'autoOpr', 'dcOpr', 'npAvg', 'rank', 'record'] as const;
 export type RecordSort = (typeof RECORD_SORTS)[number];
 
-/**
- * UI column -> the provider's sort key.
- *
- * These are the exact strings its own records table sends. An unrecognised key
- * is not an error there: the response comes back silently sorted by the
- * default column, so a plausible-looking guess like "opr.autoPoints" produces
- * a table that simply ignores the header you clicked.
- */
-const SORT_KEY: Record<RecordSort, string> = {
-  npOpr: 'totalPointsNpOpr',
-  autoOpr: 'autoPointsOpr',
-  dcOpr: 'dcPointsOpr',
-  npAvg: 'totalPointsNpAvg',
-  rank: 'eventRank',
-  record: 'eventRecord',
-};
-
 export const PAGE_SIZE = 50;
 
 export function isRecordSort(value: string | undefined): value is RecordSort {
@@ -81,85 +66,30 @@ export function isRecordSort(value: string | undefined): value is RecordSort {
 }
 
 /**
- * Match stats are a union with one member per season, because the scoring
- * changes every year. Only the season on screen can appear in the response, so
- * the query asks for that member alone.
+ * Чем сортировать.
+ *
+ * Пусто (команда не играла квалификацию, OPR не определён) всегда уходит в
+ * конец, в обе стороны сортировки: иначе при сортировке по возрастанию первыми
+ * шли бы команды без результата.
  */
-function statsTypes(season: number): string[] {
-  if (season === 2020 || season === 2021) {
-    return [`TeamEventStats${season}Trad`, `TeamEventStats${season}Remote`];
-  }
-  return [`TeamEventStats${season}`];
-}
-
-function buildQuery(season: number): string {
-  // Every season's group exposes these four totals under the same names; the
-  // game-specific fields below them are what differ. Remote events of the 2020
-  // and 2021 seasons have no win-loss record at all -- a team played alone --
-  // and asking for one is a query error, not an empty column.
-  const fragments = statsTypes(season)
-    .map(
-      (type) => `
-        ... on ${type} {
-          rank
-          ${type.endsWith('Remote') ? '' : 'wins losses ties'}
-          opr { autoPoints dcPoints totalPointsNp }
-          avg { totalPointsNp }
-        }`,
-    )
-    .join('\n');
-
-  return `
-    query TeamRecords($season: Int!, $sortBy: String!, $sortDir: SortDir!, $region: RegionOption!, $skip: Int!, $take: Int!) {
-      tepRecords(
-        season: $season
-        sortBy: $sortBy
-        sortDir: $sortDir
-        region: $region
-        skip: $skip
-        take: $take
-      ) {
-        count
-        data {
-          filterSkipRank
-          data {
-            teamNumber
-            eventCode
-            team {
-              name
-              location { city state country }
-              quickStats(season: $season) { count tot { rank } }
-            }
-            event { name start end }
-            stats { ${fragments} }
-          }
-        }
-      }
+function sortValue(row: ScanTeamRow, sort: RecordSort): number | null {
+  switch (sort) {
+    case 'npOpr':
+      return row.npOpr;
+    case 'autoOpr':
+      return row.autoOpr;
+    case 'dcOpr':
+      return row.dcOpr;
+    case 'npAvg':
+      return row.npAvg;
+    // Место на турнире тем лучше, чем меньше, поэтому знак перевёрнут.
+    case 'rank':
+      return row.rank == null ? null : -row.rank;
+    case 'record': {
+      const played = row.wins + row.losses + row.ties;
+      return played === 0 ? null : (row.wins + row.ties / 2) / played;
     }
-  `;
-}
-
-interface RawRow {
-  /** 0 marks a row that the ranking skipped -- not this team's best event. */
-  filterSkipRank: number;
-  data: {
-    teamNumber: number;
-    eventCode: string;
-    team?: {
-      name?: string;
-      location?: { city: string | null; state: string | null; country: string | null } | null;
-      quickStats?: { count?: number; tot?: { rank: number } | null } | null;
-    } | null;
-    event?: { name?: string; start?: string | null; end?: string | null } | null;
-    stats?: {
-      rank?: number;
-      wins?: number;
-      losses?: number;
-      ties?: number;
-      opr?: { autoPoints: number; dcPoints: number; totalPointsNp: number } | null;
-      avg?: { totalPointsNp: number } | null;
-    } | null;
-  };
+  }
 }
 
 export interface TeamRecordsQuery {
@@ -179,101 +109,67 @@ export async function getTeamRecords({
 }: TeamRecordsQuery): Promise<TeamRecordsPage> {
   const current = Math.max(1, Math.floor(page));
   const skip = (current - 1) * PAGE_SIZE;
-  const key = `records:${season}:${sort}:${desc ? 'd' : 'a'}:${region}:${current}`;
 
-  return cached(key, config.ttl.static, async () => {
-    const empty: TeamRecordsPage = { rows: [], total: 0, page: current, pageSize: PAGE_SIZE, pages: 0 };
+  /**
+   * Сначала то, что посчитал фоновый проход: только там есть весь мир.
+   * Если региона в базе ещё нет -- считаем его на месте, как и раньше.
+   */
+  const source = (await storedTeamRows(season, region)) ?? (await scanSeason(season, region)).teams;
 
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          query: buildQuery(season),
-          variables: {
-            season,
-            sortBy: SORT_KEY[sort],
-            sortDir: desc ? 'Desc' : 'Asc',
-            region,
-            skip,
-            take: PAGE_SIZE,
-          },
-        }),
-        cache: 'no-store',
-      } as RequestInit);
+  // Мировое место -- из той же базы. Регион её ещё не заполнил -- значит
+  // прочерк: место в мире по одному региону не считается.
+  const world = await worldRanking(season);
 
-      if (!response.ok) return empty;
-
-      const json = (await response.json()) as {
-        data?: { tepRecords?: { count: number; data: RawRow[] } | null };
-      };
-      const payload = json.data?.tepRecords;
-      if (!payload) return empty;
-
-      const rows: TeamRecordRow[] = payload.data.map((entry) => {
-        const row = entry.data;
-        const stats = row.stats ?? null;
-
-        return {
-          place: entry.filterSkipRank > 0 ? entry.filterSkipRank : null,
-          teamNumber: row.teamNumber,
-          name: row.team?.name ?? `Team ${row.teamNumber}`,
-          city: row.team?.location?.city ?? null,
-          state: row.team?.location?.state ?? null,
-          country: row.team?.location?.country ?? null,
-          eventCode: row.eventCode,
-          eventName: row.event?.name ?? row.eventCode,
-          eventStart: row.event?.start ?? null,
-          eventEnd: row.event?.end ?? null,
-          npOpr: stats?.opr?.totalPointsNp ?? null,
-          autoOpr: stats?.opr?.autoPoints ?? null,
-          dcOpr: stats?.opr?.dcPoints ?? null,
-          npAvg: stats?.avg?.totalPointsNp ?? null,
-          rank: stats?.rank ?? null,
-          worldRank: row.team?.quickStats?.tot?.rank ?? null,
-          rankedTeams: row.team?.quickStats?.count ?? null,
-          wins: stats?.wins ?? null,
-          losses: stats?.losses ?? null,
-          ties: stats?.ties ?? null,
-        };
-      });
-
-      return {
-        rows,
-        total: payload.count,
-        page: current,
-        pageSize: PAGE_SIZE,
-        pages: Math.max(1, Math.ceil(payload.count / PAGE_SIZE)),
-      };
-    } catch {
-      return empty;
-    }
+  const ordered = [...source].sort((a, b) => {
+    const left = sortValue(a, sort);
+    const right = sortValue(b, sort);
+    if (left == null && right == null) return a.teamNumber - b.teamNumber;
+    if (left == null) return 1;
+    if (right == null) return -1;
+    if (left !== right) return desc ? right - left : left - right;
+    return a.teamNumber - b.teamNumber;
   });
+
+  const seen = new Set<number>();
+  const rows: TeamRecordRow[] = ordered.map((row) => {
+    const first = !seen.has(row.teamNumber);
+    if (first) seen.add(row.teamNumber);
+
+    return {
+      place: first ? seen.size : null,
+      teamNumber: row.teamNumber,
+      name: row.name,
+      city: row.city,
+      state: row.state,
+      country: row.country,
+      eventCode: row.eventCode,
+      eventName: row.eventName,
+      eventStart: row.eventStart,
+      eventEnd: row.eventEnd,
+      npOpr: row.npOpr,
+      autoOpr: row.autoOpr,
+      dcOpr: row.dcOpr,
+      npAvg: row.npAvg,
+      rank: row.rank,
+      worldRank: world.get(row.teamNumber)?.rank ?? null,
+      rankedTeams: world.get(row.teamNumber)?.outOf ?? null,
+      wins: row.wins,
+      losses: row.losses,
+      ties: row.ties,
+    };
+  });
+
+  return {
+    rows: rows.slice(skip, skip + PAGE_SIZE),
+    total: rows.length,
+    page: current,
+    pageSize: PAGE_SIZE,
+    pages: Math.max(1, Math.ceil(rows.length / PAGE_SIZE)),
+  };
 }
 
-/**
- * The provider's region codes, read from the schema rather than hardcoded so
- * the filter cannot drift out of date as regions are added.
- */
+/** Регионы сезона -- официальные коды с турниров FIRST. */
 export async function getRegions(): Promise<string[]> {
-  return cached('regions', config.ttl.static, async () => {
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query: '{ __type(name: "RegionOption") { enumValues { name } } }' }),
-        cache: 'no-store',
-      } as RequestInit);
-
-      if (!response.ok) return ['All'];
-
-      const json = (await response.json()) as {
-        data?: { __type?: { enumValues?: { name: string }[] } | null };
-      };
-      const values = json.data?.__type?.enumValues?.map((entry) => entry.name) ?? [];
-      return values.length > 0 ? values : ['All'];
-    } catch {
-      return ['All'];
-    }
-  });
+  const regions = await scanRegions(currentSeason());
+  return regions.length > 1 ? regions : ['All'];
 }

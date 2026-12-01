@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { tepTop } from '@/lib/stories';
+import { seasonTeams } from '@/lib/teamRegistry';
 import { countryCode, stateCode, flagSrc } from '@/lib/flags';
 import { weekNow } from '@/lib/seasonWeeks';
 import { recapFonts, teamAvatars } from '@/lib/recapAssets';
@@ -89,7 +90,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ seas
 
   const [fonts, top] = await Promise.all([
     recapFonts(),
-    tepTop(season, 'totalPointsNpOpr', DEPTH, 'All', ' rookieYear').catch(() => null),
+    tepTop(season, 'npOpr', DEPTH, 'All').catch(() => null),
   ]);
 
   // Рейтинг считает команду один раз, по лучшему турниру; остальные её строки
@@ -114,9 +115,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ seas
     countryPlace.set(entry.data.teamNumber, next);
   }
 
-  const rookies = ranked
-    .filter((entry) => (entry.data.team as { rookieYear?: number } | null | undefined)?.rookieYear === season)
-    .slice(0, ROWS);
+  // Год дебюта лежит в реестре сезона у FIRST, а не в строке рейтинга.
+  const registry = await seasonTeams(season).catch(() => []);
+  const rookieYear = new Map(registry.map((team) => [team.number, team.rookieYear]));
+
+  const rookies = ranked.filter((entry) => rookieYear.get(entry.data.teamNumber) === season).slice(0, ROWS);
 
   if (rookies.length === 0) return new Response('No rookie results yet', { status: 404 });
 

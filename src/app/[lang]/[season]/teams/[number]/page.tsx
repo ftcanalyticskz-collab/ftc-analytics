@@ -2,7 +2,9 @@ import { LocaleLink } from '@/components/LocaleLink';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTeamPage, type PlayoffResult, type RecordWhere } from '@/lib/team';
-import { getRegionStanding } from '@/lib/regionRank';
+import type { MetricStanding } from '@/lib/seasonStore';
+import { metricStandings } from '@/lib/seasonStore';
+import { getRegionStanding, type RankMetric } from '@/lib/regionRank';
 import { countryCode as isoFor } from '@/lib/flags';
 import { TeamRankBlock } from '@/components/TeamRankBlock';
 import { TeamEventCard } from '@/components/TeamEventCard';
@@ -16,15 +18,12 @@ import { getTeamEvolution } from '@/lib/evolution';
 import { TeamEvolution } from '@/components/TeamEvolution';
 import { ProfileControls } from '@/components/ProfileControls';
 import { evolutionLabels, recapLabels } from '@/lib/matchDialog';
-import { cookies } from 'next/headers';
-import { getWatchlist } from '@/lib/persistence';
-import { hasPersistence } from '@/lib/db';
-import { WATCHLIST_COOKIE, parseWatchlist } from '@/lib/watchlist';
 import { FollowButton } from '@/components/FollowButton';
 import { ReportProblem } from '@/components/ReportProblem';
 import { config } from '@/lib/config';
 import { getTeamVideos, videosConfigured, youtubeSearchUrl, youtubeSearches } from '@/lib/videos';
 import { MediaHub } from '@/components/MediaHub';
+import { AddInstagram } from '@/components/AddInstagram';
 import { getShellContext } from '@/lib/prefs.server';
 import { seasonLabel } from '@/lib/seasons';
 import { resolveTab, type TabSpec } from '@/lib/tabs';
@@ -124,6 +123,19 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
   const { rankedTeams, worldRank, percentile } = analytics;
 
   /**
+   * Турниры по сезонам, новые сверху.
+   *
+   * `careerEvents` уже отсортирован от свежего к старому, так что порядок
+   * внутри сезона сохраняется сам -- группировка его не трогает.
+   */
+  const careerSeasons = careerEvents.reduce<{ season: number; events: typeof careerEvents }[]>((groups, entry) => {
+    const last = groups[groups.length - 1];
+    if (last && last.season === entry.summary.season) last.events.push(entry);
+    else groups.push({ season: entry.summary.season, events: [entry] });
+    return groups;
+  }, []);
+
+  /**
    * Country and region standings, read off each regional ranking. The provider
    * publishes only a worldwide rank per team, so these are looked up and may be
    * absent for a team outside the top of a very large region.
@@ -137,15 +149,40 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
    * очереди складывались в лишнюю секунду с лишним на холодной странице:
    * каждая ждала, пока закончится предыдущая, хотя могли идти разом.
    */
-  const [countryStanding, regionStanding, elite, evolution, videos] = await Promise.all([
+  /**
+   * Места по стране и по штату не только для npOPR.
+   *
+   * Таблица «Лучшее за сезон» построена ради сравнения трёх охватов, и пока
+   * ранг стоял у одного npOPR, две трети её пустовали: auOPR, teOPR и лучший
+   * матч лежали голыми числами. Это тот же расчёт по другой колонке -- один
+   * проход по сезонному хранилищу на каждую, и он кэширован.
+   */
+  const rankIn = (metric: RankMetric, withinState?: string | null) =>
+    countryRegion && (withinState === undefined || withinState)
+      ? getRegionStanding(season, countryRegion, teamNumber, withinState ?? null, metric)
+      : Promise.resolve({ rank: null, total: null });
+
+  const [
+    countryStanding,
+    regionStanding,
+    elite,
+    evolution,
+    videos,
+    worldMetrics,
+    autoCountry,
+    autoState,
+    teleCountry,
+    teleState,
+    matchCountry,
+    matchState,
+  ] = await Promise.all([
     countryRegion ? getRegionStanding(season, countryRegion, teamNumber) : { rank: null, total: null },
-    // A US state has its own region code; anywhere else the state is counted
-    // out of the country's ranking.
-    iso === 'US' && profile.state
-      ? getRegionStanding(season, `US${profile.state.toUpperCase()}`, teamNumber)
-      : countryRegion && profile.state
-        ? getRegionStanding(season, countryRegion, teamNumber, profile.state)
-        : { rank: null, total: null },
+    // Штат считается внутри страны -- в США так же, как везде. Код вида
+    // «USTX» тут стоял зря: регионы FTC в Техасе зовутся USTXCE, USTXHO и
+    // дальше, а «USTX» не существует, и место по штату всегда было пустым.
+    countryRegion && profile.state
+      ? getRegionStanding(season, countryRegion, teamNumber, profile.state)
+      : { rank: null, total: null },
     // Cached per season and already loaded for the Team Rating list, so this
     // costs nothing on a page that follows one.
     getEliteHistory(season),
@@ -158,6 +195,15 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // Videos are a YouTube search, cached; without a key this comes back empty
     // and the header offers the search itself instead.
     getTeamVideos(teamNumber, profile.name),
+    // Мировые места по тем же величинам: считаются один раз на сезон на всю
+    // таблицу, страница читает из кэша свою строку.
+    metricStandings(season, teamNumber),
+    rankIn('autoOpr'),
+    rankIn('autoOpr', profile.state),
+    rankIn('teleOpr'),
+    rankIn('teleOpr', profile.state),
+    rankIn('npMax'),
+    rankIn('npMax', profile.state),
   ]);
 
   /**
@@ -216,12 +262,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
       : null,
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  /** Whether this team is already on the watchlist, for the follow button. */
-  const jar = await cookies();
-  const session = jar.get('ftc_session')?.value;
-  const storedFollows = hasPersistence() ? await getWatchlist(session) : [];
-  const follows = storedFollows.length > 0 ? storedFollows : parseWatchlist(jar.get(WATCHLIST_COOKIE)?.value);
-
   // The tab badge counts the whole season, matching what the tab now lists.
   const matchCount = page.seasonMatches.reduce(
     (sum, group) => sum + group.played.length + group.upcoming.length,
@@ -246,6 +286,21 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     world: { rank: worldRank, total: rankedTeams },
     country: { name: profile.country, rank: countryStanding.rank, total: countryStanding.total },
     region: { name: profile.state, rank: regionStanding.rank, total: regionStanding.total },
+    autoRanks: {
+      world: worldMetrics.autoOpr.rank,
+      country: autoCountry.rank,
+      region: autoState.rank,
+    },
+    teleRanks: {
+      world: worldMetrics.teleOpr.rank,
+      country: teleCountry.rank,
+      region: teleState.rank,
+    },
+    matchRanks: {
+      world: worldMetrics.npMax.rank,
+      country: matchCountry.rank,
+      region: matchState.rank,
+    },
   };
 
   const tabs: TabSpec[] = [
@@ -357,7 +412,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
           <div className="order-4 w-full min-w-0 sm:order-3 sm:w-auto sm:flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               <h1 className="text-[19px] font-bold tracking-tight text-ink sm:text-[31px]">
-                <span className="nums text-crimson">{profile.number}</span> {profile.name}
+                <span className="nums text-ink">{profile.number}</span> {profile.name}
               </h1>
 
               {standing?.live && <StatusBadge status="live" labels={statusLabels} />}
@@ -431,9 +486,12 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             instagram={config.links.instagram}
             email={config.links.email}
           />
+          {/* Звезда спрашивает своё состояние сама, у /api/watchlist.
+              Раньше его читали здесь, и каждый показ профиля стоил лишнего
+              обращения к базе -- ради одной иконки, одинаковой для всех
+              остальных блоков страницы. */}
           <FollowButton
             team={profile.number}
-            following={follows.includes(profile.number)}
             followLabel={t.hub.follow}
             followingLabel={t.hub.followingState}
             failedLabel={t.hub.saveFailed}
@@ -467,6 +525,18 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             searchUrl={youtubeSearchUrl(teamNumber, profile.name)}
             searches={youtubeSearches(teamNumber, profile.name)}
             links={mediaLinks}
+            {...(!instagramHandle && config.links.email
+              ? {
+                  addInstagram: (
+                    <AddInstagram
+                      email={config.links.email}
+                      teamNumber={teamNumber}
+                      teamName={profile.name}
+                      labels={{ ...t.media.addIg, close: t.media.close }}
+                    />
+                  ),
+                }
+              : {})}
             labels={{ ...t.media, close: t.media.close }}
             closeHref={mediaHref}
           />
@@ -589,65 +659,148 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
       {tab === 'stats' && (
         <TabPanel id="stats">
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <Panel title={t.tabs.worldStanding} bodyClassName="grid grid-cols-2 gap-3">
-              <Figure label={t.header.worldRank} value={worldRank ? `#${worldRank}` : '--'} tone="crimson" />
-              <Figure
-                label={t.tabs.percentile}
-                value={percentile !== null ? pct(percentile, 1) : '--'}
-                note={rankedTeams ? `${t.header.ofTeams} ${rankedTeams.toLocaleString(locale)}` : null}
-              />
+            {/* Место в мире -- крупной цифрой, с полосой, на которой видно,
+                где команда стоит среди отранжированных. Пустых прочерков
+                здесь больше нет: нет данных -- так и написано. */}
+            <Panel title={t.tabs.worldStanding}>
+              {worldRank && rankedTeams ? (
+                <div>
+                  <div className="flex items-end gap-3">
+                    <div className="nums text-[40px] font-black leading-none tracking-tight text-crimson">
+                      #{worldRank.toLocaleString(locale)}
+                    </div>
+                    <div className="pb-1 text-[13px] text-muted">
+                      {t.header.ofTeams} {rankedTeams.toLocaleString(locale)}
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="flex items-baseline justify-between">
+                      <span className="label">{t.tabs.percentile}</span>
+                      <span className="nums text-[15px] font-bold text-ink">
+                        {percentile !== null ? pct(percentile, 1) : '--'}
+                      </span>
+                    </div>
+                    <PositionBar rank={worldRank} outOf={rankedTeams} />
+                    {percentile !== null && (
+                      <div className="mt-1.5 text-[12.5px] text-dim">
+                        {fill(t.tabs.topShare, { percent: pct(1 - percentile + 1 / rankedTeams, 1) })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <Empty>{t.tabs.noWorldRank}</Empty>
+              )}
             </Panel>
 
-            <Panel title={t.tabs.oprBreakdown} className="xl:col-span-2" bodyClassName="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Figure label="OPR" value={fmt(analytics.opr, 1)} tone="crimson" />
-              <Figure
+            {/* Разбор OPR: крупное общее значение и рядом фазы, у каждой свои
+                место и перцентиль -- сразу видно, чем команда сильна. */}
+            <Panel
+              title={t.tabs.oprBreakdown}
+              className="xl:col-span-2"
+              bodyClassName="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5"
+            >
+              {/* Сначала NP -- по нему строится весь рейтинг сайта, и он
+                  ровно складывается из трёх фаз справа. Total OPR стоит
+                  последним и подписан: это тот же счёт плюс штрафы
+                  соперника, которыми команда не управляет. Без подписи два
+                  почти одинаковых числа рядом читались как опечатка. */}
+              <MetricCard
+                label={t.tabs.totalNp}
+                value={analytics.opr}
+                standing={analytics.standings?.npOpr ?? null}
+                locale={locale}
+                t={t}
+                lead
+              />
+              <MetricCard
                 label={t.event.auto}
-                value={fmt(analytics.autoOpr, 1)}
-                note={analytics.autoRank ? `#${analytics.autoRank}` : null}
+                value={analytics.autoOpr}
+                standing={analytics.standings?.autoOpr ?? null}
+                locale={locale}
+                t={t}
               />
-              <Figure
+              <MetricCard
                 label={t.event.teleop}
-                value={fmt(analytics.teleOpr, 1)}
-                note={analytics.teleRank ? `#${analytics.teleRank}` : null}
+                value={analytics.teleOpr}
+                standing={analytics.standings?.teleOpr ?? null}
+                locale={locale}
+                t={t}
               />
-              <Figure
+              <MetricCard
                 label={t.event.endgame}
-                value={fmt(analytics.endgameOpr, 1)}
-                note={analytics.endgameRank ? `#${analytics.endgameRank}` : null}
+                value={analytics.endgameOpr}
+                standing={analytics.standings?.endgameOpr ?? null}
+                locale={locale}
+                t={t}
               />
+              <MetricCard
+                label={t.tabs.totalOpr}
+                value={analytics.standings?.totalOpr.value ?? null}
+                standing={analytics.standings?.totalOpr ?? null}
+                note={t.tabs.withPenalties}
+                locale={locale}
+                t={t}
+              />
+
+              <p className="col-span-full text-[12px] leading-relaxed text-dim">{t.tabs.npNote}</p>
             </Panel>
 
-            <Panel title={`${t.competitions.title} (${careerEvents.length})`} className="xl:col-span-3" bodyClassName="p-0">
-              <ul className="divide-y divide-hairline">
-                {careerEvents.map((entry) => (
-                  <li key={`${entry.summary.season}-${entry.summary.code}`}>
+            {/* Турниры -- по сезонам, а не одним списком: сезон это и свой
+                набор правил, и своя шкала очков, и сравнивать турниры разных
+                сезонов подряд нечестно. */}
+            <Panel
+              title={`${t.competitions.title} (${careerEvents.length})`}
+              className="xl:col-span-3"
+              bodyClassName="p-0"
+            >
+              {careerSeasons.map((group) => (
+                <section key={group.season}>
+                  <header className="flex items-center justify-between gap-3 border-y border-hairline bg-panel2 px-3 py-2 first:border-t-0">
                     <LocaleLink
-                      href={`/${entry.summary.season}/events/${entry.summary.code}`}
-                      className="row-link flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5"
+                      href={`/${group.season}/teams/${teamNumber}`}
+                      className="truncate text-[13px] font-bold uppercase tracking-wide text-ink transition hover:text-crimson"
                     >
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
-                        {entry.summary.name}
-                      </span>
-                      {/* A parent championship event carries no stats of its own;
-                          printing 0-0-0 there would read as a real record. */}
-                      <span className="nums shrink-0 text-[13px] text-muted">
-                        {entry.pending ? (
-                          <span className="text-dim">{t.competitions.noStats}</span>
-                        ) : (
-                          <>
-                            {ordinalLabel(entry.performance.rank, lang)}
-                            {' · '}
-                            {recordText(entry.performance.record)}
-                          </>
-                        )}
-                      </span>
-                      <span className="nums w-16 shrink-0 text-right text-[13px] text-crimson">
-                        {fmt(entry.performance.opr, 1)}
-                      </span>
+                      {seasonLabel(group.season)}
                     </LocaleLink>
-                  </li>
-                ))}
-              </ul>
+                    <span className="nums shrink-0 rounded-full border border-hairline px-2 py-0.5 text-[12px] font-bold text-muted">
+                      {group.events.length} {t.common.events.toLowerCase()}
+                    </span>
+                  </header>
+
+                  <ul className="divide-y divide-hairline">
+                    {group.events.map((entry) => (
+                      <li key={`${entry.summary.season}-${entry.summary.code}`}>
+                        <LocaleLink
+                          href={`/${entry.summary.season}/events/${entry.summary.code}`}
+                          className="row-link flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
+                            {entry.summary.name}
+                          </span>
+                          {/* A parent championship event carries no stats of its own;
+                              printing 0-0-0 there would read as a real record. */}
+                          <span className="nums shrink-0 text-[13px] text-muted">
+                            {entry.pending ? (
+                              <span className="text-dim">{t.competitions.noStats}</span>
+                            ) : (
+                              <>
+                                {ordinalLabel(entry.performance.rank, lang)}
+                                {' · '}
+                                {recordText(entry.performance.record)}
+                              </>
+                            )}
+                          </span>
+                          <span className="nums w-16 shrink-0 text-right text-[13px] font-bold text-crimson">
+                            {fmt(entry.performance.opr, 1)}
+                          </span>
+                        </LocaleLink>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </Panel>
           </div>
         </TabPanel>
@@ -789,6 +942,86 @@ const FIELD_ICONS = {
  * Турнир стоит подписью, матч -- кнопкой: по ней открывается тот самый
  * матч со счётом и составом альянсов, то есть вся история рекорда.
  */
+/**
+ * Полоса положения в мире.
+ *
+ * Левый край -- первое место. Засечка стоит там, где команда, а заполненная
+ * часть -- доля поля, которую она опережает: число и картинка говорят одно и
+ * то же, просто картинка читается быстрее.
+ */
+function PositionBar({ rank, outOf }: { rank: number; outOf: number }) {
+  const share = outOf > 1 ? (outOf - rank) / (outOf - 1) : 1;
+
+  return (
+    <div className="mt-2 h-2 overflow-hidden rounded-full bg-void ring-1 ring-inset ring-hairline">
+      <div
+        className="h-full rounded-full bg-gradient-to-r from-crimson/40 to-crimson"
+        style={{ width: `${Math.max(2, Math.round(share * 100))}%` }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Одна величина OPR: значение, место в мире и перцентиль.
+ *
+ * Место и перцентиль -- об одном, но отвечают на разные вопросы: «#412»
+ * говорит, сколько команд сильнее, «87.3%» -- насколько это много. Без
+ * второго первое ничего не значит, пока не знаешь размер поля.
+ */
+function MetricCard({
+  label,
+  value,
+  standing,
+  note,
+  locale,
+  t,
+  lead,
+}: {
+  label: string;
+  value: number | null;
+  standing: MetricStanding | null;
+  note?: string;
+  locale: string;
+  t: Dict;
+  lead?: boolean;
+}) {
+  return (
+    <div
+      className={cx(
+        'min-w-0 rounded-xl border bg-panel2 p-3',
+        lead ? 'border-crimson/40' : 'border-hairline',
+      )}
+    >
+      <div className="label truncate">{label}</div>
+      <div
+        className={cx(
+          'nums font-black leading-none tracking-tight',
+          lead ? 'text-[30px] text-crimson' : 'text-[24px] text-ink',
+        )}
+      >
+        {fmt(value, 1)}
+      </div>
+      {note && <div className="mt-1 text-[11px] leading-tight text-dim">{note}</div>}
+
+      <dl className="mt-2.5 space-y-1 border-t border-hairline pt-2 text-[12.5px]">
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-dim">{t.common.rank}</dt>
+          <dd className="nums font-bold text-muted">
+            {standing?.rank ? `#${standing.rank.toLocaleString(locale)}` : t.common.noData}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-dim">{t.tabs.percentile}</dt>
+          <dd className="nums font-bold text-muted">
+            {standing?.percentile != null ? pct(standing.percentile, 1) : t.common.noData}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
 function Figure({
   label,
   value,

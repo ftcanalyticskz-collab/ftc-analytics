@@ -1,6 +1,7 @@
 import { cached } from './cache';
 import { config } from './config';
 import { loadSeasonEvents } from './eventList';
+import { seasonTeams } from './teamRegistry';
 import { matchScore, normalize } from './fuzzy';
 
 /**
@@ -48,16 +49,6 @@ export interface SearchResults {
   events: EventHit[];
   query: string;
 }
-
-const QUERY = `
-  query Search($text: String!, $limit: Int!) {
-    teamsSearch(searchText: $text, limit: $limit) {
-      number
-      name
-      location { city state country }
-    }
-  }
-`;
 
 export async function search(text: string, season: number, limit = 8): Promise<SearchResults> {
   const trimmed = text.trim();
@@ -120,80 +111,53 @@ async function run(trimmed: string, season: number, limit: number): Promise<Sear
       start: event.start,
     }));
 
-  try {
-    const response = await fetch(config.ftcScout.graphqlUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query: QUERY, variables: { text: trimmed, limit } }),
-      cache: 'no-store',
-    } as RequestInit);
+  /**
+   * Команды ищутся по официальному реестру сезона, который уже лежит в памяти.
+   *
+   * Раньше на каждую набранную букву уходил запрос наружу -- секунда с лишним
+   * на холодную. Реестр берётся один раз на сезон, и дальше поиск считается
+   * у себя: и быстрее, и находит ровно то, что есть у FIRST, без чужого
+   * нечёткого совпадения, которое на «iqanat» отвечало «Apprentice Aquanauts».
+   */
+  const registry = await seasonTeams(season).catch(() => []);
+  const exact = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : null;
 
-    // The events found locally still stand when the team lookup fails.
-    if (!response.ok) return { teams: [], events, query: trimmed };
+  /**
+   * Оценка -- по тем же правилам, что и у турниров: по словам и с допуском
+   * на опечатку. Имя весит больше места: «Celestial» из Щучинска ищут по
+   * имени, а Щучинск в запросе бывает редко.
+   */
+  const score = (team: TeamHit): number | null => {
+    if (exact !== null && team.number === exact) return -10;
+    if (String(team.number).startsWith(needle)) return -5;
 
-    const json = (await response.json()) as {
-      data?: {
-        teamsSearch?: { number: number; name: string; location?: { city: string | null; state: string | null; country: string | null } | null }[];
-      };
-    };
+    const byName = matchScore(trimmed, team.name);
+    if (byName !== null) return byName;
 
-    const teams: TeamHit[] = (json.data?.teamsSearch ?? []).map((team) => ({
-      kind: 'team',
+    const where = [team.city, team.state, team.country].filter(Boolean).join(' ');
+    const byPlace = matchScore(trimmed, where);
+    if (byPlace !== null) return byPlace + 6;
+
+    return null;
+  };
+
+  const teams: TeamHit[] = registry
+    .map((team) => ({
+      kind: 'team' as const,
       number: team.number,
       name: team.name,
-      city: team.location?.city ?? null,
-      state: team.location?.state ?? null,
-      country: team.location?.country ?? null,
-    }));
+      city: team.city,
+      state: team.state,
+      country: team.country,
+    }))
+    .filter((team) => score(team) !== null);
 
-    /**
-     * Порядок у провайдера слишком снисходительный.
-     *
-     * `teamsSearch` отвечает нечётким совпадением: на «iqanat» он возвращает
-     * четыре с лишним сотни команд, и первыми идут «Apprentice Aquanauts» и
-     * «LYBOTICS Quanta Team» -- ни в одной из них этого слова нет. В выпадашке
-     * видно восемь строк, и все восемь оказывались мусором.
-     *
-     * Поэтому его выдача пересортировывается по тому, насколько совпадение
-     * настоящее: точный номер, начало названия, вхождение в название, затем
-     * город или страна. Команды, где искомого нет нигде, уходят вниз -- но не
-     * выбрасываются: нечёткое совпадение иногда и есть то, что человек искал,
-     * когда он ошибся в букве.
-     */
-    const exact = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : null;
+  teams.sort((a, b) => (score(a) ?? 0) - (score(b) ?? 0) || a.number - b.number);
 
-    /**
-     * Оценка -- по тем же правилам, что и у турниров: по словам и с допуском
-     * на опечатку. Имя весит больше места: «Celestial» из Шучинска ищут по
-     * имени, а Шучинск в запросе бывает редко.
-     */
-    const score = (team: TeamHit): number => {
-      if (exact !== null && team.number === exact) return -10;
-      if (String(team.number).startsWith(needle)) return -5;
-
-      const byName = matchScore(trimmed, team.name);
-      if (byName !== null) return byName;
-
-      const where = [team.city, team.state, team.country].filter(Boolean).join(' ');
-      const byPlace = matchScore(trimmed, where);
-      if (byPlace !== null) return byPlace + 6;
-
-      // Провайдер отдал её по своему нечёткому совпадению -- вниз, но не прочь.
-      return 50;
-    };
-
-    teams.sort((a, b) => score(a) - score(b) || a.number - b.number);
-
-    /**
-     * Cut to the asked-for length here, because the provider does not.
-     *
-     * `limit` is accepted and ignored: "32" came back with 925 teams for a
-     * dropdown that shows eight, and all 925 were serialised, sent and parsed
-     * on every keystroke. The sort above runs first, so the exact match is
-     * still found before the rest are dropped.
-     */
-    return { teams: teams.slice(0, limit), events, query: trimmed };
-  } catch {
-    return { teams: [], events, query: trimmed };
-  }
+  /**
+   * Режем до запрошенной длины здесь: в выпадашке видно восемь строк, а
+   * совпадений по «32» в реестре под тысячу. Сортировка выше уже прошла, так
+   * что точное совпадение найдено до того, как остальное отброшено.
+   */
+  return { teams: teams.slice(0, limit), events, query: trimmed };
 }

@@ -99,7 +99,13 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
                 are dim. It only appears while last season's roster is the one
                 with anybody on it. */}
             <Key>
-              <WorldsMark tone="past" title={t.nav.atWorldLast} size={11} />
+              {/* Год подставляется и в подсказку: иначе она читается вслух
+                  как «Была на Worlds в {season}». */}
+              <WorldsMark
+                tone="past"
+                title={t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
+                size={11}
+              />
               {t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
             </Key>
             <Key>
@@ -203,8 +209,10 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
                         className={cx(
                           'font-bold',
                           // The top of the world is lit: gold for first, white
-                          // for the rest of the top twenty, crimson for everyone.
-                          eliteGlow(row.worldRank) || 'text-crimson',
+                          // for the rest of the top twenty. Everyone else is
+                          // plain ink -- when the whole column was crimson, the
+                          // colour stopped meaning "high" and meant "a team".
+                          eliteGlow(row.worldRank) || 'text-ink',
                         )}
                       >
                       {row.teamNumber}
@@ -237,7 +245,10 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
                     <span>
                       <span className="text-dim">{t.teams.colRank}</span> {row.rank ?? '--'}
                     </span>
-                    <span className={cx(row.losses === 0 ? 'text-blush' : 'text-muted')}>
+                    {/* Без поражений -- зелёным. Было розовым, то есть из
+                        красного семейства: лучший результат в таблице красился
+                        цветом, которым на сайте помечают проигрыш. */}
+                    <span className={cx(row.losses === 0 ? 'text-emerald' : 'text-muted')}>
                       {row.wins === null ? '--' : `${row.wins}-${row.losses}-${row.ties}`}
                     </span>
                   </div>
@@ -276,7 +287,7 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
                   )}
                 </td>
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 lg:table-cell">
-                  <span className={cx('font-semibold', row.rank === 1 ? 'text-crimson' : 'text-muted')}>
+                  <span className={cx('font-semibold', row.rank === 1 ? 'text-ink' : 'text-muted')}>
                     {row.rank ?? '--'}
                   </span>
                 </td>
@@ -290,7 +301,7 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
                   <span className="text-[13px] text-dim">{dateRange(row.eventStart, row.eventEnd, locale)}</span>
                 </td>
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
-                  <span className={cx('font-semibold', row.losses === 0 ? 'text-blush' : 'text-ink')}>
+                  <span className={cx('font-semibold', row.losses === 0 ? 'text-emerald' : 'text-ink')}>
                     {row.wins === null ? '--' : `${row.wins}-${row.losses}-${row.ties}`}
                   </span>
                 </td>
@@ -360,7 +371,9 @@ function SortHeader({
         hide === 'sm' && 'hidden sm:table-cell',
         hide === 'md' && 'hidden md:table-cell',
         hide === 'lg' && 'hidden lg:table-cell',
-        active && 'text-crimson',
+        // Колонка, по которой сортируют, выделена насыщенностью и стрелкой.
+        // Красным она спорила с акцентом, который на странице значит действие.
+        active && 'text-ink',
       )}
     >
       {/* Clicking the column already sorted on flips the direction, which is

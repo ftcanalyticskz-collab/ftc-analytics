@@ -1,66 +1,42 @@
-import { cached } from './cache';
-import { config } from './config';
+import * as events from './providers/ftcEvents';
+import { rankedCounts } from './seasonStore';
 
 /**
- * The headline figures for whichever region is being looked at.
+ * Цифры в шапке над рейтингом: «лучший из скольких».
  *
- * A ranking table answers "who is best"; this answers "best out of how many",
- * which is the question the table cannot. Both numbers come from the provider's
- * own counts rather than from the rows on screen, so paging through the table
- * never changes them.
+ * Таблица отвечает «кто лучше», а это -- «из скольких», чего таблица сказать
+ * не может. Числа берутся из фонового прохода по сезону, а не со строк на
+ * экране, поэтому листание страниц их не меняет.
  */
 
 export interface RegionSummary {
-  /** Teams in this region with a published result this season. */
+  /** Команд этого региона с опубликованным результатом за сезон. */
   ranked: number;
-  /** Teams with a result worldwide, the denominator for the share. */
+  /** Команд с результатом по миру -- знаменатель доли. */
   rankedWorld: number;
-  /** Every team registered for the season, worldwide. */
-  activeWorld: number;
-  /** This region's share of the ranked field, 0-1. */
+  /**
+   * Сколько команд числится за сезоном у FIRST.
+   *
+   * Его собственный счёт из списка команд сезона, а не наша оценка: он
+   * считает всех, кто зарегистрирован, включая тех, чей первый турнир ещё
+   * впереди. Поэтому он заметно больше, чем «команд с результатами».
+   */
+  activeWorld: number | null;
+  /** Доля региона в мировом поле, 0-1. */
   share: number | null;
 }
 
 export async function getRegionSummary(season: number, region: string): Promise<RegionSummary | null> {
-  const scope = region && region !== 'All' ? region : 'All';
+  const [counts, activeWorld] = await Promise.all([
+    rankedCounts(season, region && region !== 'All' ? region : 'All').catch(() => null),
+    events.getSeasonTeamCount(season).catch(() => null),
+  ]);
+  if (!counts) return null;
 
-  return cached(`regionSummary:${season}:${scope}`, config.ttl.static, async () => {
-    const query = `query RegionSummary($season: Int!) {
-      world: tepRecords(season: $season, region: All, sortBy: "totalPointsNpOpr", sortDir: Desc, skip: 0, take: 1) {
-        count
-      }
-      here: tepRecords(season: $season, region: ${scope}, sortBy: "totalPointsNpOpr", sortDir: Desc, skip: 0, take: 1) {
-        count
-      }
-      active: activeTeamsCount(season: $season)
-    }`;
-
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query, variables: { season } }),
-        cache: 'no-store',
-      } as RequestInit);
-
-      if (!response.ok) return null;
-
-      const json = (await response.json()) as {
-        data?: { world?: { count: number } | null; here?: { count: number } | null; active?: number | null };
-      };
-      if (!json.data) return null;
-
-      const ranked = json.data.here?.count ?? 0;
-      const rankedWorld = json.data.world?.count ?? 0;
-
-      return {
-        ranked,
-        rankedWorld,
-        activeWorld: json.data.active ?? 0,
-        share: rankedWorld > 0 ? ranked / rankedWorld : null,
-      };
-    } catch {
-      return null;
-    }
-  });
+  return {
+    ranked: counts.ranked,
+    rankedWorld: counts.rankedWorld,
+    activeWorld,
+    share: counts.rankedWorld > 0 ? counts.ranked / counts.rankedWorld : null,
+  };
 }

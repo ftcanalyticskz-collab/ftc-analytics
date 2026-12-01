@@ -61,6 +61,18 @@ export async function GET(): Promise<NextResponse> {
   return NextResponse.json({ admin, configured: adminPassword() !== null });
 }
 
+/**
+ * Сколько мест турниру выделено.
+ *
+ * Пусто -- значит «как обычно», и страница берёт значение по умолчанию. Ноль
+ * здесь настоящий: бывает турнир, с которого дальше не выходит никто.
+ */
+function cleanSlots(value: unknown): number | null {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 64) return null;
+  return n;
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = typeof body.action === 'string' ? body.action : '';
@@ -105,6 +117,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const cards = cleanCards(body.cards);
     const saved = await saveEventOverride(String(body.code), {
       stream: cleanStream(body.stream),
+      slots: cleanSlots(body.slots),
       ...(cards ? { cards } : {}),
     });
 

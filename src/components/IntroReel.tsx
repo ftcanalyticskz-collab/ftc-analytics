@@ -432,8 +432,8 @@ function Scene({ scene, active, frame }: { scene: IntroScene; active: boolean; f
  */
 function Compare({ active, note }: { active: boolean; note?: string }) {
   const rows = [
-    { name: 'FTCScout', tint: '#1f4e4a', ink: '#e8f3f1', mine: false },
-    { name: 'FTSee', tint: '#121212', ink: '#f2f2f2', mine: false },
+    { name: 'FTC Events', tint: '#1f4e4a', ink: '#e8f3f1', mine: false },
+    { name: 'FIRST Inspires', tint: '#121212', ink: '#f2f2f2', mine: false },
     { name: 'FTC Analytics', tint: '#1a0d10', ink: '#ffffff', mine: true },
   ];
 

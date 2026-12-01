@@ -1,6 +1,7 @@
 import { cached } from './cache';
+import { seasonHighlights, type StoredMatchSort } from './seasonStore';
 import { config, currentSeason } from './config';
-import * as scout from './providers/ftcScout';
+import * as events from './providers/ftcEvents';
 import type { AllianceColor } from './types';
 
 /**
@@ -87,126 +88,6 @@ export interface LandingOverview {
   stale: boolean;
 }
 
-function allianceOf(value: string | undefined | null): AllianceColor {
-  return value?.toLowerCase() === 'blue' ? 'blue' : 'red';
-}
-
-function toRecord(
-  key: string,
-  label: string,
-  entry: { alliance: 'Red' | 'Blue'; match: scout.ScoutRecordMatch } | null,
-  pick: (side: Record<string, number>) => number | null,
-  scope: LandingRecord['scope'] = 'earned',
-): LandingRecord | null {
-  if (!entry?.match) return null;
-  const alliance = allianceOf(entry.alliance);
-  const side = (alliance === 'red' ? entry.match.scores?.red : entry.match.scores?.blue) as
-    | Record<string, number>
-    | null
-    | undefined;
-  if (!side) return null;
-
-  const value = pick(side);
-  if (value === null || value === undefined) return null;
-
-  const other = (alliance === 'red' ? entry.match.scores?.blue : entry.match.scores?.red) as
-    | Record<string, number>
-    | null
-    | undefined;
-
-  const total = typeof side.totalPoints === 'number' ? side.totalPoints : null;
-  const noPen = typeof side.totalPointsNp === 'number' ? side.totalPointsNp : null;
-  const auto = typeof side.autoPoints === 'number' ? side.autoPoints : null;
-  const teleop = typeof side.dcPoints === 'number' ? side.dcPoints : null;
-
-  return {
-    key,
-    label,
-    scope,
-    value,
-    matchTotal: total,
-    auto,
-    teleop,
-    pointsNoPenalty: noPen,
-    penaltyPoints: total !== null && noPen !== null ? total - noPen : null,
-    alliance,
-    teams: entry.match.teams
-      .filter((team) => allianceOf(team.alliance) === alliance)
-      .map((team) => ({
-        number: team.teamNumber,
-        name: team.team?.name ?? null,
-        country: team.team?.location?.country ?? null,
-      })),
-    opponents: entry.match.teams
-      .filter((team) => allianceOf(team.alliance) !== alliance)
-      .map((team) => ({
-        number: team.teamNumber,
-        name: team.team?.name ?? null,
-        country: team.team?.location?.country ?? null,
-      })),
-    opponentTotal: typeof other?.totalPoints === 'number' ? other.totalPoints : null,
-    eventName: entry.match.event?.name ?? null,
-    eventCode: entry.match.eventCode,
-    eventPlace: [entry.match.event?.location?.city, entry.match.event?.location?.country].filter(Boolean).join(', ') || null,
-    date: entry.match.event?.start ?? null,
-    matchNumber: entry.match.matchNum,
-    series: entry.match.series ?? 0,
-    level: entry.match.tournamentLevel,
-  };
-}
-
-/** A world record query returns a match, not an alliance -- the winner is the higher side. */
-function fromWorldRecord(
-  key: string,
-  label: string,
-  match: scout.ScoutRecordMatch | null,
-  byScoreboard: boolean,
-): LandingRecord | null {
-  if (!match) return null;
-  const red = byScoreboard ? match.scores?.red?.totalPoints : match.scores?.red?.totalPointsNp;
-  const blue = byScoreboard ? match.scores?.blue?.totalPoints : match.scores?.blue?.totalPointsNp;
-  const alliance: 'Red' | 'Blue' = (red ?? 0) >= (blue ?? 0) ? 'Red' : 'Blue';
-  return toRecord(
-    key,
-    label,
-    { alliance, match },
-    (side) => (byScoreboard ? side.totalPoints ?? null : side.totalPointsNp ?? null),
-    byScoreboard ? 'scoreboard' : 'earned',
-  );
-}
-
-function classify(event: scout.ScoutOverviewEvent, now: Date): LandingEvent['state'] {
-  if (event.ongoing) return 'live';
-  if (event.finished) return 'completed';
-
-  /**
-   * The season-wide list carries no `ongoing` flag, so the dates have to
-   * answer it: an event is running when today falls inside its window. Without
-   * this a one-day event happening right now was filed as "upcoming", which is
-   * how the live panel stayed empty on competition days.
-   */
-  const day = now.toISOString().slice(0, 10);
-  if (event.start && event.start <= day && (event.end ?? event.start) >= day) return 'live';
-
-  if (event.start && event.start > day) return 'upcoming';
-  if (event.started) return 'live';
-  return event.start && event.start < day ? 'completed' : 'upcoming';
-}
-
-function toEvent(event: scout.ScoutOverviewEvent, now: Date): LandingEvent {
-  return {
-    season: event.season,
-    code: event.code,
-    name: event.name,
-    place: [event.location?.city, event.location?.country].filter(Boolean).join(', ') || null,
-    start: event.start,
-    end: event.end,
-    state: classify(event, now),
-    stream: event.liveStreamURL ?? event.webcasts?.[0] ?? null,
-    country: event.location?.country ?? null,
-  };
-}
-
 /**
  * Две недели вокруг сегодняшнего дня -- и не меньше десяти строк.
  *
@@ -243,62 +124,128 @@ function nearInTime(
   return (inside.length >= MIN_ROWS ? inside : events.slice(0, MIN_ROWS)).slice(0, 50);
 }
 
+function classify(start: string | null, end: string | null, now: Date): LandingEvent['state'] {
+  /**
+   * Официальный список турниров не несёт признаков «идёт» и «закончился»,
+   * поэтому отвечают даты: турнир идёт, когда сегодня попадает в его окно.
+   * Без этого однодневный турнир, который идёт прямо сейчас, попадал в
+   * «ближайшие», и панель живых турниров в день этапа оставалась пустой.
+   */
+  const day = now.toISOString().slice(0, 10);
+  if (start && start <= day && (end ?? start) >= day) return 'live';
+  if (start && start > day) return 'upcoming';
+  return start && start < day ? 'completed' : 'upcoming';
+}
+
+function toEvent(season: number, event: events.EventsEvent, now: Date): LandingEvent {
+  const start = event.dateStart ? event.dateStart.slice(0, 10) : null;
+  const end = event.dateEnd ? event.dateEnd.slice(0, 10) : start;
+
+  return {
+    season,
+    code: event.code,
+    name: event.name,
+    place: [event.city, event.country].filter(Boolean).join(', ') || null,
+    start,
+    end,
+    state: classify(start, end, now),
+    stream: event.liveStreamUrl ?? null,
+    country: event.country ?? null,
+  };
+}
+
+/**
+ * Регион, по которому считаются рекорды главной. Тот же, что по умолчанию
+ * стоит в рейтинге и на странице рекордов.
+ */
+const RECORDS_REGION = 'KZ';
+
 export async function getLandingOverview(season = currentSeason()): Promise<LandingOverview> {
   return cached(
     `landing:${season}`,
     config.ttl.live,
     async () => {
     const now = new Date();
-    const [overview, allEvents] = await Promise.all([
-      scout.getSeasonOverview(season, now),
-      scout.getSeasonEvents(season),
-    ]);
+    const allEvents = await events.getSeasonEvents(season);
 
-    const events = allEvents.map((event) => toEvent(event, now));
-    // The API orders events by code; chronology is what the page needs.
-    const byDateDesc = [...events].sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''));
-    const byDateAsc = [...events].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
+    const list = allEvents.map((event) => toEvent(season, event, now));
+    // Официальный список отсортирован по коду; странице нужна хронология.
+    const byDateDesc = [...list].sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''));
+    const byDateAsc = [...list].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
 
-    // Events reported for today, which is the only true "live" signal available.
-    const today = (overview?.events ?? []).map((event) => toEvent(event, now));
     /**
      * Все, что идет сейчас, -- а не первые шесть.
      *
-     * Колонка держала потолок в шесть строк, оставшийся с тех пор, когда она
-     * росла вниз и ломала страницу. В день этапа турниров по миру идет
-     * заметно больше -- 21 ноября их было 73, -- и свой турнир мог не попасть
-     * в список просто потому, что провайдер отдал его седьмым. Потолка больше нет:
-     * число в заголовке должно совпадать со списком, а колонка прокручивается.
+     * В день этапа турниров по миру заметно больше шести, и свой турнир мог
+     * не попасть в список просто потому, что он оказался седьмым. Потолка
+     * больше нет: число в заголовке должно совпадать со списком.
      */
-    const liveEvents = [...today.filter((event) => event.state === 'live'), ...events.filter((event) => event.state === 'live')]
-      .filter((event, index, list) => list.findIndex((other) => other.code === event.code) === index)
+    const liveEvents = list
+      .filter((event) => event.state === 'live')
       .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? '') || a.code.localeCompare(b.code));
 
     const completed = byDateDesc.filter((event) => event.state === 'completed');
-    const endKey = overview?.endgameKey ?? 'dcPoints';
+
+    /**
+     * Рекорды сезона -- наш расчёт по официальным результатам, не чужая сводка.
+     *
+     * Сводки сезона у FIRST нет, поэтому она считается проходом по турнирам:
+     * в фоне по всему миру и в базу (`seasonStore`), а пока база не заполнена
+     * -- на месте по одному региону. Какой это случай, видно по `worldwide`.
+     */
+    const highlights = await seasonHighlights(season, RECORDS_REGION);
+
+    const recordOf = (
+      key: string,
+      label: string,
+      scope: 'scoreboard' | 'earned',
+      field: StoredMatchSort,
+    ): LandingRecord | null => {
+      const row = highlights.best[field];
+      if (!row) return null;
+      const value = row[field];
+      if (value == null) return null;
+
+      return {
+        key,
+        label,
+        scope,
+        value,
+        matchTotal: row.totalPoints,
+        auto: row.autoPoints,
+        teleop: row.telePoints,
+        pointsNoPenalty: row.npPoints,
+        penaltyPoints: row.penaltyPoints,
+        alliance: row.alliance,
+        teams: row.teams,
+        opponents: row.opponents,
+        opponentTotal: row.opponentTotal,
+        eventName: row.eventName,
+        eventCode: row.eventCode,
+        eventPlace: row.place,
+        date: row.date,
+        matchNumber: row.matchNumber,
+        series: row.series,
+        level: row.level,
+      };
+    };
 
     const records = [
-      fromWorldRecord('scoreboard', 'Highest match score (with penalties)', overview?.worldRecordWithPenalties ?? null, true),
-      fromWorldRecord('np', 'Highest match score (no penalties)', overview?.worldRecord ?? null, false),
-      toRecord('auto', 'Highest autonomous score', overview?.topAuto ?? null, (side) => side.autoPoints ?? null),
-      toRecord('tele', 'Highest TeleOp score', overview?.topTeleOp ?? null, (side) => side.dcPoints ?? null),
-      toRecord('endgame', 'Highest endgame score', overview?.topEndgame ?? null, (side) => side[endKey] ?? null),
-    ].filter((entry): entry is LandingRecord => entry !== null);
+      recordOf('np', 'Лучший счёт матча (без штрафов)', 'earned', 'npPoints'),
+      recordOf('scoreboard', 'Лучший счёт матча (со штрафами)', 'scoreboard', 'totalPoints'),
+      recordOf('auto', 'Лучшая автономка', 'earned', 'autoPoints'),
+      recordOf('tele', 'Лучший телеоп', 'earned', 'telePoints'),
+      recordOf('endgame', 'Лучший эндгейм', 'earned', 'endgamePoints'),
+    ].filter((record): record is LandingRecord => record !== null);
 
-    const featured = (overview?.topScores ?? [])
-      .map((entry) =>
-        toRecord('featured', 'Top score', entry, (side: Record<string, number>) =>
-          side.totalPointsNp ?? side.totalPoints ?? null,
-        ),
-      )
-      .filter((entry): entry is LandingRecord => entry !== null)
-      .slice(0, 30);
+    const featured: LandingRecord[] = records.slice(0, 1);
+    const topOpr = highlights.topOpr;
 
     return {
       season,
-      activeTeams: overview?.activeTeams ?? null,
-      matchesPlayed: overview?.matchesPlayed ?? null,
-      eventsTotal: events.length || null,
+      activeTeams: null,
+      matchesPlayed: null,
+      eventsTotal: list.length || null,
       eventsCompleted: completed.length || null,
       liveEvents,
       upcomingEvents: nearInTime(
@@ -310,15 +257,9 @@ export async function getLandingOverview(season = currentSeason()): Promise<Land
       latestCompleted: completed[0] ?? null,
       records,
       featured,
-      topOpr: overview?.topOpr
-        ? {
-            teamNumber: overview.topOpr.teamNumber,
-            teamName: overview.topOpr.teamName,
-            eventCode: overview.topOpr.eventCode,
-          }
-        : null,
-      endgameKey: endKey,
-      stale: !overview,
+      topOpr,
+      endgameKey: 'dcPoints',
+      stale: list.length === 0,
     };
     },
     /**

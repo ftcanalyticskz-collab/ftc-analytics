@@ -26,27 +26,31 @@ export const POST_H = 1350;
 /** Палитра постов. */
 export const C = {
   /** Небо: тёмный верх и чуть более тёплый низ, как на сайте. */
-  paper: '#0b0c10',
+  paper: '#08090c',
   paperBottom: '#150f12',
   /** Текст поверх неба -- всё, что лежит не в карточке. */
-  onDark: '#f3f4f6',
-  onDarkMuted: '#9fa3ac',
-  /** Карточка строки. */
-  card: '#ffffff',
-  /** Приглушённая карточка -- для блоков второго плана. */
-  tint: '#f6f2e2',
-  line: '#e8e2cb',
-  lineStrong: '#cfc8ad',
-  ink: '#121212',
-  muted: '#5e5e5e',
-  faint: '#9a9a9a',
-  red: '#d8232a',
-  /** Полоса под счётом -- тот же красный, разбавленный до фона. */
-  redBar: '#f2a8a8',
-  redSoft: '#fdeceb',
-  gold: '#b4860a',
-  goldSoft: '#fdf1c9',
-  green: '#1aa64b',
+  onDark: '#f4f5f7',
+  onDarkMuted: '#8c93a1',
+  /** Плашка строки. Тёмная, а не белая: см. шапку файла. */
+  card: '#14161b',
+  /** Выделенная плашка -- лидер, своя команда. */
+  cardHi: '#1b1f27',
+  /** Приглушённая плашка -- блоки второго плана, заглушка аватара. */
+  tint: '#1a1d25',
+  line: '#212530',
+  lineStrong: '#2b3040',
+  /** Обводка геройской плашки: красный, уведённый в фон. */
+  heroEdge: '#4a1d22',
+  ink: '#f4f5f7',
+  muted: '#8c93a1',
+  faint: '#5d636f',
+  red: '#e02430',
+  /** Заливка дорожки-шкалы под числом. */
+  redBar: '#7a151c',
+  redSoft: '#2a1114',
+  gold: '#f0b429',
+  goldSoft: '#2a2112',
+  green: '#22c55e',
   /** Текст на залитой тёмной плашке. */
   onFill: '#ffffff',
 } as const;
@@ -169,13 +173,16 @@ export function PostHeader({
   accent,
   week,
   date,
+  flag,
 }: {
-  /** Первое слово рубрики, чёрным. */
+  /** Рубрика выпуска: «Weekly leaderboard», «Season map». Ставится капителью. */
   title: string;
-  /** Второе слово, красным. Так набрана рубрика на бланке. */
+  /** Оставлено для старых вызовов: приклеивается к рубрике через пробел. */
   accent?: string;
   week?: string;
   date?: string;
+  /** Флаг страны выпуска, `/flags/kz-80.png`. По нему превью узнают в ленте. */
+  flag?: string;
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
@@ -187,25 +194,36 @@ export function PostHeader({
             <span style={{ color: C.red }}>Analytics</span>
           </span>
         </div>
-        <span style={{ display: 'flex', fontSize: 34, fontFamily: 'Archivo' }}>
-          <span style={{ color: C.onDark }}>{title}</span>
-          {accent && <span style={{ color: C.red }}>&nbsp;{accent}</span>}
+        <span
+          style={{
+            display: 'flex',
+            fontSize: 25,
+            fontFamily: 'Archivo',
+            letterSpacing: 3.4,
+            textTransform: 'uppercase',
+            color: C.onDarkMuted,
+            marginTop: 5,
+          }}
+        >
+          {accent ? `${title} ${accent}` : title}
         </span>
       </div>
 
-      {week && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <CalendarGlyph size={62} />
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: 40, fontFamily: 'Archivo', color: C.onDark, lineHeight: 1.1 }}>
-              {week}
-            </span>
-            {date && (
-              <span style={{ fontSize: 28, fontFamily: 'Archivo', color: C.onDarkMuted, lineHeight: 1.1 }}>
-                {date}
+      {(week || flag) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+          {week && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+              <span style={{ fontSize: 32, fontFamily: 'Archivo', color: C.onDark, lineHeight: 1.1 }}>
+                {week}
               </span>
-            )}
-          </div>
+              {date && (
+                <span style={{ fontSize: 21, fontFamily: 'Archivo', color: C.onDarkMuted, lineHeight: 1.2 }}>
+                  {date}
+                </span>
+              )}
+            </div>
+          )}
+          {flag && <img src={flag} width={66} height={44} style={{ borderRadius: 5 }} />}
         </div>
       )}
     </div>
@@ -219,7 +237,7 @@ export function PostHeader({
  * Пост расходится скриншотами, и адрес обязан пережить пересъём с чужого
  * экрана.
  */
-export function PostFooter({ label }: { label?: string }) {
+export function PostFooter({ label, note }: { label?: string; note?: string }) {
   return (
     <div
       style={{
@@ -227,14 +245,40 @@ export function PostFooter({ label }: { label?: string }) {
         flexDirection: 'column',
         alignItems: 'center',
         marginTop: 'auto',
-        paddingTop: 14,
+        paddingTop: 18,
+        width: '100%',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, fontFamily: 'Archivo' }}>
-        <span style={{ fontSize: 31, color: C.onDark }}>{label ?? 'see every FTC team and event at'}</span>
-        <span style={{ fontSize: 31, color: C.red }}>{siteHost()}</span>
+      {/* Дата среза снимает половину вопросов в комментариях и стоит строку. */}
+      {note && (
+        <span
+          style={{
+            display: 'flex',
+            alignSelf: 'flex-start',
+            fontSize: 18,
+            fontFamily: 'Archivo',
+            color: C.faint,
+            marginBottom: 15,
+          }}
+        >
+          {note}
+        </span>
+      )}
+      <div style={{ display: 'flex', width: '100%', height: 3, background: C.line }} />
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, fontFamily: 'Archivo', marginTop: 17 }}>
+        <span style={{ fontSize: 38, color: C.onDark }}>{label ?? 'every FTC team and event at'}</span>
+        <span
+          style={{
+            display: 'flex',
+            fontSize: 38,
+            color: C.onDark,
+            borderBottom: `4px solid ${C.red}`,
+            paddingBottom: 3,
+          }}
+        >
+          {siteHost()}
+        </span>
       </div>
-      <div style={{ display: 'flex', width: '100%', height: 4, background: C.onDark, marginTop: 7 }} />
     </div>
   );
 }
@@ -250,19 +294,21 @@ export function Pill({
   tone = 'plain',
 }: {
   children: React.ReactNode;
-  tone?: 'plain' | 'gold';
+  tone?: 'plain' | 'gold' | 'hero';
 }) {
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
+        width: '100%',
         gap: 14,
         padding: '8px 14px 8px 8px',
-        borderRadius: 16,
-        background: tone === 'gold' ? C.goldSoft : C.card,
-        border: `1px solid ${tone === 'gold' ? '#eccf7a' : '#ece6d0'}`,
-        boxShadow: '0 2px 5px rgba(0,0,0,0.10)',
+        borderRadius: 14,
+        background: tone === 'gold' ? C.goldSoft : tone === 'hero' ? C.cardHi : C.card,
+        border: `2px solid ${
+          tone === 'gold' ? '#5a4512' : tone === 'hero' ? C.heroEdge : C.line
+        }`,
       }}
     >
       {children}
@@ -275,6 +321,7 @@ export function Eyebrow({ children, color = C.red }: { children: string; color?:
   return (
     <span
       style={{
+        display: 'flex',
         fontSize: 21,
         fontFamily: 'Archivo',
         letterSpacing: 1.5,
@@ -316,8 +363,9 @@ export function Place({ n, size = 48 }: { n: number; size?: number }) {
         width: size,
         height: size,
         borderRadius: Math.round(size * 0.27),
-        background: C.ink,
-        color: C.onFill,
+        background: '#0e1014',
+        border: `2px solid ${C.line}`,
+        color: C.ink,
         fontSize: Math.round(size * 0.52),
         fontFamily: 'Archivo',
       }}
@@ -330,21 +378,20 @@ export function Place({ n, size = 48 }: { n: number; size?: number }) {
 /**
  * Аватарка команды, а где её нет -- плитка с кодом.
  *
- * Заглушка нужна обязательно и не может быть пустым местом. Строки выровнены
- * по левому краю аватарки, и дыра там, где у соседей картинка, читается не как
- * «логотип неизвестен», а как сломанная вёрстка.
+ * Логотипа нет -- в кадре пусто. Плитка с тремя буквами, вынутыми из номера,
+ * была выдуманной картинкой: команда такого знака не делала, а пост выдавал
+ * его за её знак. Место за аватаркой остаётся, чтобы строки не разъезжались.
  *
  * Круг, а не квадрат: так набран бланк, и круг отличает логотип команды от
- * чёрной плашки с местом рядом -- два квадрата подряд сливаются в один блок.
+ * плашки с местом рядом -- два квадрата подряд сливаются в один блок.
  */
 export function Avatar({
   src,
-  tag,
   size = 44,
 }: {
   src: string | null | undefined;
-  /** Чем подписать плитку, когда картинки нет. */
-  tag: string;
+  /** Остаётся для совместимости с вызовами; в кадр не попадает. */
+  tag?: string;
   size?: number;
 }) {
   if (src) {
@@ -358,31 +405,16 @@ export function Avatar({
           height: size,
           borderRadius: size,
           objectFit: 'cover',
-          border: `1px solid ${C.line}`,
+          border: `2px solid ${C.line}`,
         }}
       />
     );
   }
 
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: size,
-        height: size,
-        borderRadius: size,
-        background: C.tint,
-        border: `1px solid ${C.lineStrong}`,
-        color: C.muted,
-        fontSize: Math.round(size * 0.3),
-        fontFamily: 'Archivo',
-      }}
-    >
-      {tag}
-    </div>
-  );
+  // Логотипа нет -- значит в кадре ничего. Плитка с тремя буквами из номера
+  // команды -- выдуманная картинка, а пост не имеет права показывать то, чего
+  // у команды нет. Место остаётся за ней, чтобы строки не разъезжались.
+  return <div style={{ display: 'flex', width: size, height: size }} />;
 }
 
 /**
@@ -490,7 +522,7 @@ export function PostFrame({ children }: { children: React.ReactNode }) {
         flexDirection: 'column',
         position: 'relative',
         background: `linear-gradient(180deg, ${C.paper} 0%, ${C.paperBottom} 100%)`,
-        padding: '38px 34px 26px',
+        padding: '44px 48px 40px',
         fontFamily: 'PT Sans',
         color: C.onDark,
       }}

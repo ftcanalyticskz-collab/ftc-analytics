@@ -29,6 +29,7 @@ export function AdminPanel({
   season,
   matches,
   initialStream,
+  initialSlots,
   initialCards,
   t,
 }: {
@@ -36,11 +37,14 @@ export function AdminPanel({
   season: number;
   matches: AdminMatch[];
   initialStream: string;
+  /** Сколько мест на следующий этап у этого турнира; пусто -- как обычно. */
+  initialSlots: string;
   initialCards: Record<string, MatchCard[]>;
   t: Dict;
 }) {
   const router = useRouter();
   const [stream, setStream] = useState(initialStream);
+  const [slots, setSlots] = useState(initialSlots);
   const [cards, setCards] = useState<Record<string, MatchCard[]>>(initialCards);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
 
@@ -66,7 +70,7 @@ export function AdminPanel({
     const response = await fetch('/api/admin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'save', code, stream, cards }),
+      body: JSON.stringify({ action: 'save', code, stream, slots: slots === '' ? null : Number(slots), cards }),
     }).catch(() => null);
 
     if (response?.ok) {
@@ -126,6 +130,26 @@ export function AdminPanel({
             className="w-full rounded-lg border border-hairline bg-panel2 px-3 py-2 text-[14px] text-ink outline-none transition focus:border-crimson/60"
           />
           <span className="mt-1 block text-[12px] leading-snug text-dim">{t.admin.streamHint}</span>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.12em] text-dim">
+            {t.admin.slotsLabel}
+          </span>
+          <input
+            type="number"
+            min={0}
+            max={64}
+            value={slots}
+            onChange={(event) => {
+              setSlots(event.target.value);
+              setState('idle');
+            }}
+            placeholder="4"
+            inputMode="numeric"
+            className="w-32 rounded-lg border border-hairline bg-panel2 px-3 py-2 text-[14px] text-ink outline-none transition focus:border-crimson/60"
+          />
+          <span className="mt-1 block text-[12px] leading-snug text-dim">{t.admin.slotsHint}</span>
         </label>
       </Panel>
 

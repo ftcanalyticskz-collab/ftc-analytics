@@ -1,5 +1,9 @@
 import { cached } from './cache';
 import { config } from './config';
+import * as events from './providers/ftcEvents';
+import { discoverCareerEvents, loadMatches, newSyncStats, toTeamMatchViews } from './sync';
+import { metricStandings, storedMatchPage, storedTeamRows } from './seasonStore';
+import { scanSeason } from './seasonScan';
 
 /**
  * Alliance simulator: four teams chosen by hand, and what the season's own
@@ -140,79 +144,56 @@ const SAMPLE_SKIPS = [0, 900, 1800, 2700];
 const SAMPLE_TAKE = 40;
 const FALLBACK_SPREAD = 35;
 
-function scoreType(season: number): string {
-  return `MatchScores${season}`;
-}
-
 /**
- * How wrong "sum of OPR" has been across the season.
+ * Насколько «сумма OPR» промахивается по сезону.
  *
- * Sampled at four depths of the ranking so the set is not all blowouts; the
- * mean residual comes out near zero, which is the check that it is not.
+ * Берётся выборка настоящих матчей на четырёх глубинах рейтинга -- чтобы в
+ * ней были не только разгромы, -- и для каждого считается, на сколько счёт
+ * альянса разошёлся с суммой OPR его команд. Стандартное отклонение этих
+ * промахов и есть разброс, которым подписан прогноз.
+ *
+ * Считается по одной стороне матча, а не по разнице сторон: в хранилище
+ * каждый альянс лежит своей строкой, и это та же величина с точностью до
+ * корня из двух, на который и домножается результат.
  */
 export async function getSeasonSpread(season: number): Promise<{ spread: number; sample: number }> {
   return cached(`seasonSpread:${season}`, config.ttl.static, async () => {
-    const blocks = SAMPLE_SKIPS.map(
-      (skip, index) => `s${index}: matchRecords(season: $season, sortBy: "totalPointsNp", sortDir: Desc, region: All, skip: ${skip}, take: ${SAMPLE_TAKE}) {
-        data { data { match {
-          scores { ... on ${scoreType(season)} { red { totalPointsNp } blue { totalPointsNp } } }
-          teams { teamNumber alliance team { quickStats(season: $season) { tot { value } } } }
-        } } }
-      }`,
-    ).join('\n');
+    const rows = await storedTeamRows(season, 'All');
+    if (!rows) return { spread: FALLBACK_SPREAD, sample: 0 };
 
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query: `query SeasonSpread($season: Int!) { ${blocks} }`, variables: { season } }),
-        cache: 'no-store',
-      } as RequestInit);
-
-      if (!response.ok) return { spread: FALLBACK_SPREAD, sample: 0 };
-
-      const json = (await response.json()) as {
-        data?: Record<string, { data: { data: RawSampleMatch }[] } | null>;
-      };
-      if (!json.data) return { spread: FALLBACK_SPREAD, sample: 0 };
-
-      const errors: number[] = [];
-      for (const block of Object.values(json.data)) {
-        for (const row of block?.data ?? []) {
-          const match = row.data.match;
-          const red = match.scores?.red?.totalPointsNp;
-          const blue = match.scores?.blue?.totalPointsNp;
-          if (typeof red !== 'number' || typeof blue !== 'number') continue;
-
-          const side = (colour: 'Red' | 'Blue') =>
-            match.teams
-              .filter((team) => team.alliance === colour)
-              .reduce((sum, team) => sum + (team.team?.quickStats?.tot?.value ?? 0), 0);
-
-          errors.push(red - blue - (side('Red') - side('Blue')));
-        }
-      }
-
-      if (errors.length < 20) return { spread: FALLBACK_SPREAD, sample: errors.length };
-
-      const mean = errors.reduce((sum, value) => sum + value, 0) / errors.length;
-      const variance = errors.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (errors.length - 1);
-
-      return { spread: Math.max(6, Math.sqrt(variance)), sample: errors.length };
-    } catch {
-      return { spread: FALLBACK_SPREAD, sample: 0 };
+    // Сезонный OPR команды -- лучший её турнир, как и везде на сайте.
+    const opr = new Map<number, number>();
+    for (const row of rows) {
+      if (row.npOpr == null) continue;
+      const current = opr.get(row.teamNumber);
+      if (current == null || row.npOpr > current) opr.set(row.teamNumber, row.npOpr);
     }
+
+    const pages = await Promise.all(
+      SAMPLE_SKIPS.map((skip) => storedMatchPage(season, 'All', 'npPoints', true, skip, SAMPLE_TAKE)),
+    );
+
+    const errors: number[] = [];
+    for (const page of pages) {
+      for (const row of page?.rows ?? []) {
+        if (typeof row.npPoints !== 'number') continue;
+        const predicted = row.teams.reduce((total, team) => total + (opr.get(team.number) ?? 0), 0);
+        if (predicted <= 0) continue;
+        errors.push(row.npPoints - predicted);
+      }
+    }
+
+    if (errors.length < 20) return { spread: FALLBACK_SPREAD, sample: errors.length };
+
+    const mean = errors.reduce((sum, value) => sum + value, 0) / errors.length;
+    const variance = errors.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (errors.length - 1);
+
+    // Разброс разницы двух независимых сторон -- в корень из двух больше.
+    return { spread: Math.max(6, Math.sqrt(variance) * Math.SQRT2), sample: errors.length };
   });
 }
 
-interface RawSampleMatch {
-  match: {
-    scores?: { red?: { totalPointsNp: number } | null; blue?: { totalPointsNp: number } | null } | null;
-    teams: { teamNumber: number; alliance: 'Red' | 'Blue'; team?: { quickStats?: { tot?: { value: number } } | null } | null }[];
-  };
-}
-
-/** One of a team's matches, reduced to what the analysis needs. */
+/** Что один матч команды даёт симулятору. */
 export interface TeamMatchFact {
   partners: number[];
   np: number | null;
@@ -221,179 +202,143 @@ export interface TeamMatchFact {
   won: boolean | null;
 }
 
-interface RawTeam {
-  number: number;
-  name: string | null;
-  location?: { country: string | null } | null;
-  quickStats?: {
-    count: number;
-    tot?: { value: number; rank: number } | null;
-    auto?: { value: number; rank: number } | null;
-    dc?: { value: number; rank: number } | null;
-    eg?: { value: number; rank: number } | null;
-  } | null;
-  events?: {
-    eventCode: string;
-    event?: { name: string | null } | null;
-    stats?: {
-      rank?: number;
-      wins?: number;
-      losses?: number;
-      ties?: number;
-      opr?: { totalPointsNp?: number | null } | null;
-    } | null;
-  }[];
-  matches?: RawMatch[];
-}
-
-interface RawMatch {
-  match: {
-    scores?: {
-      red?: { totalPointsNp: number; autoPoints?: number; dcPoints?: number } | null;
-      blue?: { totalPointsNp: number; autoPoints?: number; dcPoints?: number } | null;
-    } | null;
-    teams: { teamNumber: number; alliance: 'Red' | 'Blue'; team?: { quickStats?: { tot?: { value: number } } | null } | null }[];
-  };
-}
-
-/** The four teams' season numbers, in one request. */
+/**
+ * Сезонные числа четырёх команд.
+ *
+ * Значения и места берутся из нашего сезонного хранилища -- там же, где стоит
+ * мировой рейтинг. Турниры и матчи читаются у FIRST по карьере команды: в
+ * хранилище лежат альянсы, а симулятору нужна разбивка счёта по фазам именно
+ * у этой команды.
+ */
 async function loadTeams(
   season: number,
   numbers: number[],
 ): Promise<Map<number, { team: SimTeam; matches: TeamMatchFact[] }>> {
   const unique = [...new Set(numbers)].filter((team) => Number.isInteger(team) && team > 0);
-  if (unique.length === 0) return new Map();
-
-  const blocks = unique
-    .map(
-      (team, index) => `t${index}: teamByNumber(number: ${team}) {
-        number name location { country }
-        quickStats(season: $season) {
-          count
-          tot { value rank }
-          auto { value rank }
-          dc { value rank }
-          eg { value rank }
-        }
-        events(season: $season) {
-          eventCode
-          event { name }
-          stats { ... on TeamEventStats${season} { rank wins losses ties opr { totalPointsNp } } }
-        }
-        matches(season: $season) { match {
-          scores { ... on ${scoreType(season)} {
-            red { totalPointsNp autoPoints dcPoints }
-            blue { totalPointsNp autoPoints dcPoints }
-          } }
-          teams { teamNumber alliance team { quickStats(season: $season) { tot { value } } } }
-        } }
-      }`,
-    )
-    .join('\n');
-
   const out = new Map<number, { team: SimTeam; matches: TeamMatchFact[] }>();
+  if (unique.length === 0) return out;
 
-  try {
-    const response = await fetch(config.ftcScout.graphqlUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query: `query SimTeams($season: Int!) { ${blocks} }`, variables: { season } }),
-      cache: 'no-store',
-    } as RequestInit);
-
-    if (!response.ok) return out;
-
-    const json = (await response.json()) as { data?: Record<string, RawTeam | null> };
-    for (const raw of Object.values(json.data ?? {})) {
-      if (!raw) continue;
-      out.set(raw.number, toTeam(raw));
-    }
-  } catch {
-    // An unreadable team is reported as missing rather than guessed at.
+  // Сезонный OPR всех команд -- чтобы оценить, с кем команда уже играла.
+  const rows = (await storedTeamRows(season, 'All')) ?? (await scanSeason(season, 'All')).teams;
+  const seasonOpr = new Map<number, number>();
+  for (const row of rows) {
+    if (row.npOpr == null) continue;
+    const current = seasonOpr.get(row.teamNumber);
+    if (current == null || row.npOpr > current) seasonOpr.set(row.teamNumber, row.npOpr);
   }
+
+  await Promise.all(
+    unique.map(async (number) => {
+      const built = await loadTeam(season, number, seasonOpr).catch(() => null);
+      // Непрочитанная команда уходит в «missing», а не подставляется нулями.
+      if (built) out.set(number, built);
+    }),
+  );
 
   return out;
 }
 
-function toTeam(raw: RawTeam): { team: SimTeam; matches: TeamMatchFact[] } {
-  const stats = raw.quickStats;
-  const entries = raw.matches ?? [];
+async function loadTeam(
+  season: number,
+  number: number,
+  seasonOpr: Map<number, number>,
+): Promise<{ team: SimTeam; matches: TeamMatchFact[] } | null> {
+  const sync = newSyncStats();
+
+  const [identity, standings, discovery] = await Promise.all([
+    events.getTeam(season, number).catch(() => null),
+    metricStandings(season, number).catch(() => null),
+    discoverCareerEvents(sync, number, season, null).catch(() => null),
+  ]);
+  if (!identity) return null;
+
+  const inSeason = (discovery?.events ?? []).filter((entry) => entry.summary.season === season);
+
+  const views = (
+    await Promise.all(
+      inSeason.map(async (entry) => {
+        const matches = await loadMatches(sync, season, entry.summary.code).catch(() => []);
+        return toTeamMatchViews(matches, number);
+      }),
+    )
+  ).flat();
 
   const scores: number[] = [];
   const faced: number[] = [];
   const facts: TeamMatchFact[] = [];
 
-  for (const entry of entries) {
-    const seat = entry.match.teams.find((team) => team.teamNumber === raw.number);
-    if (!seat) continue;
+  for (const view of views) {
+    if (!view.match.played) continue;
 
-    const ours = seat.alliance === 'Red' ? entry.match.scores?.red : entry.match.scores?.blue;
-    const theirs = seat.alliance === 'Red' ? entry.match.scores?.blue : entry.match.scores?.red;
-    if (typeof ours?.totalPointsNp === 'number') scores.push(ours.totalPointsNp);
+    const ourSide = view.alliance === 'red' ? view.match.red : view.match.blue;
+    const theirSide = view.alliance === 'red' ? view.match.blue : view.match.red;
+    const np = ourSide.totalNoPenalty ?? ourSide.total;
+    const theirs = theirSide.totalNoPenalty ?? theirSide.total;
 
-    const opponents = entry.match.teams
-      .filter((team) => team.alliance !== seat.alliance)
-      .map((team) => team.team?.quickStats?.tot?.value)
+    if (typeof np === 'number') scores.push(np);
+
+    const against = view.opponents
+      .map((team) => seasonOpr.get(team))
       .filter((value): value is number => typeof value === 'number');
-    if (opponents.length > 0) {
-      faced.push(opponents.reduce((sum, value) => sum + value, 0) / opponents.length);
-    }
+    if (against.length > 0) faced.push(against.reduce((sum, value) => sum + value, 0) / against.length);
 
     facts.push({
-      partners: entry.match.teams
-        .filter((team) => team.alliance === seat.alliance && team.teamNumber !== raw.number)
-        .map((team) => team.teamNumber),
-      np: ours?.totalPointsNp ?? null,
-      auto: ours?.autoPoints ?? null,
-      teleop: ours?.dcPoints ?? null,
-      won:
-        typeof ours?.totalPointsNp === 'number' && typeof theirs?.totalPointsNp === 'number'
-          ? ours.totalPointsNp > theirs.totalPointsNp
+      partners: view.partners,
+      np: np ?? null,
+      auto: ourSide.auto ?? null,
+      // Ручное управление и финал матча вместе -- как в dcOpr по всему сайту.
+      teleop:
+        ourSide.teleop != null || ourSide.endgame != null
+          ? (ourSide.teleop ?? 0) + (ourSide.endgame ?? 0)
           : null,
+      won: typeof np === 'number' && typeof theirs === 'number' ? np > theirs : null,
     });
   }
 
-  const played = scores.length;
   const recent = scores.slice(-3);
 
-  // The season's record is the sum of every event entered, not just the last.
   let wins = 0;
   let losses = 0;
   let ties = 0;
-  for (const event of raw.events ?? []) {
-    wins += event.stats?.wins ?? 0;
-    losses += event.stats?.losses ?? 0;
-    ties += event.stats?.ties ?? 0;
+  for (const entry of inSeason) {
+    wins += entry.performance.record.wins;
+    losses += entry.performance.record.losses;
+    ties += entry.performance.record.ties;
   }
   const decided = wins + losses + ties;
 
-  const last = raw.events?.[raw.events.length - 1];
+  // Карьера отсортирована новыми сверху, поэтому последний турнир -- первый.
+  const last = inSeason[0] ?? null;
+  const stat = (pick: 'npOpr' | 'autoOpr' | 'teleOpr' | 'endgameOpr'): SimTeamStat => ({
+    value: standings?.[pick].value ?? null,
+    rank: standings?.[pick].rank ?? null,
+  });
 
   return {
     matches: facts,
     team: {
-      number: raw.number,
-      name: raw.name,
-      country: raw.location?.country ?? null,
-      opr: { value: stats?.tot?.value ?? null, rank: stats?.tot?.rank ?? null },
-      auto: { value: stats?.auto?.value ?? null, rank: stats?.auto?.rank ?? null },
-      teleop: { value: stats?.dc?.value ?? null, rank: stats?.dc?.rank ?? null },
-      endgame: { value: stats?.eg?.value ?? null, rank: stats?.eg?.rank ?? null },
-      ranked: stats?.count ?? null,
+      number,
+      name: identity.nameShort || identity.nameFull || null,
+      country: identity.country,
+      opr: stat('npOpr'),
+      auto: stat('autoOpr'),
+      teleop: stat('teleOpr'),
+      endgame: stat('endgameOpr'),
+      ranked: standings?.npOpr.outOf ?? null,
       form: recent.length > 0 ? recent.reduce((sum, value) => sum + value, 0) / recent.length : null,
       schedule: faced.length > 0 ? faced.reduce((sum, value) => sum + value, 0) / faced.length : null,
-      played,
+      played: scores.length,
       record: { wins, losses, ties },
       winRate: decided > 0 ? wins / decided : null,
       lastEvent: last
         ? {
-            code: last.eventCode,
-            name: last.event?.name ?? null,
-            rank: last.stats?.rank ?? null,
-            opr: last.stats?.opr?.totalPointsNp ?? null,
-            wins: last.stats?.wins ?? 0,
-            losses: last.stats?.losses ?? 0,
-            ties: last.stats?.ties ?? 0,
+            code: last.summary.code,
+            name: last.summary.name,
+            rank: last.performance.rank,
+            opr: last.performance.opr,
+            wins: last.performance.record.wins,
+            losses: last.performance.record.losses,
+            ties: last.performance.record.ties,
           }
         : null,
     },

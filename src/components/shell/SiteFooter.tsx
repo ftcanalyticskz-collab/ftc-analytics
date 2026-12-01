@@ -3,6 +3,7 @@ import type { Dict } from '@/lib/i18n';
 import { config } from '@/lib/config';
 import { TeamAvatar } from '../TeamAvatar';
 import { CURRENT_SEASON } from '@/lib/seasons';
+import { SocialLinks } from './SocialLinks';
 
 /** The team behind the site. */
 const TEAM = 32728;
@@ -45,7 +46,12 @@ export function SiteFooter({ t }: { t: Dict }) {
           </LocaleLink>
         </div>
 
-        <nav aria-label={t.nav.primary} className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
+        <div className="flex flex-col items-start gap-3">
+          {/* Соцсети переехали сюда из бокового меню: на широком экране меню
+              больше не стоит постоянно, а ссылки деться никуда не должны. */}
+          <SocialLinks t={t} />
+
+          <nav aria-label={t.nav.primary} className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
           <LocaleLink href="/about" className="text-muted transition hover:text-ink">
             {t.nav.about}
           </LocaleLink>
@@ -77,7 +83,8 @@ export function SiteFooter({ t }: { t: Dict }) {
               {t.nav.reportIssue}
             </LocaleLink>
           )}
-        </nav>
+          </nav>
+        </div>
       </div>
 
       {/* Откуда данные и чей это сайт.

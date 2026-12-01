@@ -33,11 +33,21 @@ export function TeamRankBlock({
   locale: string;
   t: Dict;
 }) {
-  const rows: { label: string; standing: RegionStanding }[] = [
+  /**
+   * Строка без места не показывается вовсе.
+   *
+   * «USA --» и «TX --» стояли у любой команды, чей регион ещё не посчитан, и
+   * читались как «мест нет», хотя значат «пока не знаем». Мировое место
+   * остаётся всегда: по нему блок и открывают.
+   */
+  const rows = [
     { label: t.header.worldRank, standing: world },
     { label: countryName ?? t.events.country, standing: country },
     { label: regionName ?? t.events.stateRegion, standing: region },
-  ];
+  ].filter(
+    (row, index): row is { label: string; standing: RegionStanding } =>
+      index === 0 || row.standing.rank !== null,
+  );
 
   return (
     <div className="flex items-stretch overflow-hidden rounded-xl bg-crimsonDeep text-white shadow-sm shadow-crimsonDeep/40">

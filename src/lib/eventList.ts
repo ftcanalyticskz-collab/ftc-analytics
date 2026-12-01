@@ -1,15 +1,16 @@
 import { parseTypes } from './eventTypes';
 import { cached } from './cache';
 import { config } from './config';
+import * as events from './providers/ftcEvents';
 
 /**
  * Every event of a season.
  *
- * The provider has no paged event query -- only a capped search -- so the
- * season is fetched once, cached, and filtered and paged here. That is also
- * what makes independent Country and State filters possible: the region enum
- * mixes countries and US states into one list, while each event carries its
- * own location, so the filter options are built from the data itself.
+ * Официальный `/{сезон}/events` отдаёт сезон целиком одним ответом, без
+ * страниц и без фильтров, поэтому он берётся один раз, кладётся в кэш, а
+ * фильтрация и страницы делаются здесь. Это же и позволяет иметь отдельные
+ * фильтры по стране и области: каждый турнир несёт своё место, и списки для
+ * выпадашек строятся из самих данных.
  */
 
 export interface SeasonEvent {
@@ -23,6 +24,8 @@ export interface SeasonEvent {
   city: string | null;
   state: string | null;
   country: string | null;
+  /** Официальный код региона FIRST: `KZ`, `USTX`, `CAON`. */
+  region: string | null;
   /** Derived from the dates, not from a provider flag the search omits. */
   activity: 'live' | 'upcoming' | 'completed';
   /** The organisers' broadcast, when they published one. Most never do. */
@@ -43,6 +46,15 @@ export interface SeasonEventPage {
   rows: SeasonEvent[];
   /** How many events each tab holds under the current filters. */
   counts: Record<EventTab, number>;
+  /**
+   * Сезон целиком, без окна в тридцать дней.
+   *
+   * Вкладки «недавние» и «ближайшие» показывают месяц вокруг сегодня, и их
+   * числа не складываются в сезон. Для счётчиков над страницей нужны именно
+   * сезонные: иначе рядом с «1 694 всего» стоят числа, которые в сумме дают
+   * вдвое меньше.
+   */
+  seasonCounts: { completed: number; future: number };
   total: number;
   page: number;
   pageSize: number;
@@ -63,34 +75,6 @@ export interface SeasonEventPage {
 
 export const EVENTS_PAGE_SIZE = 25;
 
-const QUERY = `
-  query SeasonEvents($season: Int!) {
-    eventsSearch(season: $season, limit: 4000) {
-      code
-      name
-      type
-      start
-      end
-      hasMatches
-      liveStreamURL
-      webcasts
-      location { venue city state country }
-    }
-  }
-`;
-
-interface RawEvent {
-  code: string;
-  name: string;
-  type: string | null;
-  start: string | null;
-  end: string | null;
-  hasMatches: boolean;
-  liveStreamURL: string | null;
-  webcasts: string[] | null;
-  location?: { venue: string | null; city: string | null; state: string | null; country: string | null } | null;
-}
-
 /**
  * Every event of a season, cached.
  *
@@ -101,22 +85,14 @@ interface RawEvent {
 export async function loadSeasonEvents(season: number): Promise<SeasonEvent[]> {
   return cached(`eventList:${season}`, config.ttl.static, async () => {
     try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query: QUERY, variables: { season } }),
-        cache: 'no-store',
-      } as RequestInit);
-
-      if (!response.ok) return [];
-
-      const json = (await response.json()) as { data?: { eventsSearch?: RawEvent[] | null } };
+      const all = await events.getSeasonEvents(season);
       const today = new Date().toISOString().slice(0, 10);
 
-      return (json.data?.eventsSearch ?? [])
-        .map((event) => {
-          const start = event.start;
-          const end = event.end ?? event.start;
+      return all
+        .map((event): SeasonEvent => {
+          const start = event.dateStart ? event.dateStart.slice(0, 10) : null;
+          const end = event.dateEnd ? event.dateEnd.slice(0, 10) : start;
+
           const activity: SeasonEvent['activity'] =
             start && end && start <= today && end >= today
               ? 'live'
@@ -127,16 +103,30 @@ export async function loadSeasonEvents(season: number): Promise<SeasonEvent[]> {
           return {
             code: event.code,
             name: event.name,
-            type: event.type,
+            /**
+             * Название типа, а не его номер.
+             *
+             * В официальном списке рядом лежат `type` ("0") и `typeName`
+             * ("Non-Advancement"). Раньше сюда попадал номер, и в таблице в
+             * графе «Тип турнира» стоял ноль.
+             */
+            type: event.typeName ?? event.type,
             start,
-            end: event.end,
-            hasMatches: event.hasMatches,
-            venue: event.location?.venue ?? null,
-            city: event.location?.city ?? null,
-            state: event.location?.state ?? null,
-            country: event.location?.country ?? null,
+            end,
+            /**
+             * Признака «есть матчи» официальный список не несёт. Считаем, что
+             * они есть у всего, что уже началось: до начала матчей не бывает,
+             * а после начала их отсутствие -- редкий случай отменённого
+             * турнира, и он виден по пустой таблице, а не по этому флагу.
+             */
+            hasMatches: activity !== 'upcoming',
+            venue: event.venue,
+            city: event.city,
+            state: event.stateprov,
+            country: event.country,
+            region: event.regionCode,
             activity,
-            stream: event.liveStreamURL ?? event.webcasts?.[0] ?? null,
+            stream: event.liveStreamUrl,
           };
         })
         .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
@@ -234,10 +224,15 @@ export async function getSeasonEventPage(
     championship: 0,
     all: filtered.length,
   } as Record<EventTab, number>;
+  const seasonCounts = { completed: 0, future: 0 };
+
   for (const event of filtered) {
     for (const key of ['live', 'upcoming', 'recent', 'championship'] as const) {
       if (inTab(event, key, today, horizon, floor)) counts[key] += 1;
     }
+
+    if (event.activity === 'completed') seasonCounts.completed += 1;
+    else if (event.activity === 'upcoming') seasonCounts.future += 1;
   }
 
   /**
@@ -265,6 +260,7 @@ export async function getSeasonEventPage(
   return {
     rows: rows.slice(from, from + EVENTS_PAGE_SIZE),
     counts,
+    seasonCounts,
     total: rows.length,
     page: Math.min(current, pages),
     pageSize: EVENTS_PAGE_SIZE,

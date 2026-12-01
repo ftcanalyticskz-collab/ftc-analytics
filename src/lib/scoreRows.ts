@@ -31,8 +31,14 @@ export interface PhaseScoreRow {
  * so showing both says the same thing three times.
  */
 const SKIP =
-  /^(season|matchId|totalPoints|totalPointsNp|autoPoints|dcPoints|majorsCommitted|minorsCommitted|majorsByOpp|minorsByOpp|penaltyPointsCommitted|penaltyPointsByOpp)$/;
+  /^(season|matchId|team|totalPoints|totalPointsNp|preFoulTotal|autoPoints|dcPoints|teleopPoints|majorsCommitted|minorsCommitted|majorsByOpp|minorsByOpp|penaltyPointsCommitted|penaltyPointsByOpp|foulPointsCommitted|foulPointsByOpp)$/;
 const PER_ROBOT = /(Individual|[A-Za-z]\d)$/;
+/**
+ * `robot1Leave`, `autoRobot2Park` -- половинки общей графы, которая стоит
+ * строкой ниже. Цифра здесь в середине имени, и прошлое правило её не ловило:
+ * в таблице выходило по три строки об одном и том же.
+ */
+const ROBOT_HALF = /^(auto|dc|teleop)?[Rr]obot\d/;
 
 /** `autoHivePoints` -> `Auto hive`, `dcGardenPoints` -> `Driver garden`. */
 export function humanise(key: string): string {
@@ -51,6 +57,7 @@ export function humanise(key: string): string {
 function phaseOf(key: string): { phase: 'auto' | 'tele' | 'none'; base: string } {
   if (/^auto[A-Z]/.test(key)) return { phase: 'auto', base: lower(key.slice(4)) };
   if (/^dc[A-Z]/.test(key)) return { phase: 'tele', base: lower(key.slice(2)) };
+  if (/^teleop[A-Z]/.test(key)) return { phase: 'tele', base: lower(key.slice(6)) };
   return { phase: 'none', base: key };
 }
 
@@ -65,17 +72,36 @@ function lower(key: string): string {
  * или нет. В таблице счёта они стояли тремя строками с галочками среди чисел;
  * отдельной строкой значков они читаются с одного взгляда.
  */
-const RP_FLAG = /Rp$/;
+const RP_FLAG = /R[Pp]$/;
 
 function usable(key: string): boolean {
-  return !SKIP.test(key) && !PER_ROBOT.test(key) && !RP_FLAG.test(key);
+  return !SKIP.test(key) && !PER_ROBOT.test(key) && !ROBOT_HALF.test(key) && !RP_FLAG.test(key);
 }
 
-/** Задачи на бонусные RP и то, выполнил ли их каждый альянс. */
+/** Одно очко рейтинга: за что оно и кто его взял. */
+export interface RpFlag {
+  key: string;
+  label: string;
+  /** Сколько RP даёт эта задача: победа -- три, бонусная -- одно. */
+  points: number;
+  red: boolean;
+  blue: boolean;
+}
+
+/**
+ * Все очки рейтинга матча, а не только бонусные.
+ *
+ * Победа -- это три RP из шести возможных, и без неё полоска говорила
+ * «0/3 RP» тому, кто выиграл: альянс в примере взял 45 против 36 и три очка
+ * рейтинга, а сайт показывал ноль. Победа приходит не из разбора счёта --
+ * провайдер её там не публикует, -- поэтому итоги передаются отдельно.
+ */
 export function rpFlags(
   red: Record<string, ScoreValue> | null,
   blue: Record<string, ScoreValue> | null,
-): { key: string; label: string; red: boolean; blue: boolean }[] {
+  redTotal?: number | null,
+  blueTotal?: number | null,
+): RpFlag[] {
   /**
    * Цифра в имени здесь не номер робота.
    *
@@ -87,12 +113,35 @@ export function rpFlags(
     RP_FLAG.test(key),
   );
 
-  return keys.map((key) => ({
+  const bonus: RpFlag[] = keys.map((key) => ({
     key,
     label: humanise(key.replace(RP_FLAG, '')),
+    points: 1,
     red: red?.[key] === true,
     blue: blue?.[key] === true,
   }));
+
+  /**
+   * Несыгранный матч победы ещё не раздал.
+   *
+   * Итоги у него нули или их нет вовсе, и «ничья» на нерасписанном матче
+   * читалась бы как результат.
+   */
+  if (typeof redTotal !== 'number' || typeof blueTotal !== 'number') return bonus;
+
+  const tie = redTotal === blueTotal;
+  const outcome: RpFlag = tie
+    ? { key: 'tieRp', label: 'Tie', points: 1, red: true, blue: true }
+    : {
+        key: 'winRp',
+        label: 'Win',
+        points: 3,
+        red: redTotal > blueTotal,
+        blue: blueTotal > redTotal,
+      };
+
+  // Победа впереди: это самое крупное очко матча и первое, что ищут глазами.
+  return [outcome, ...bonus];
 }
 
 /** The flat row list: every published field, one per line. */
@@ -147,7 +196,31 @@ export function phaseRows(
     rows.set(base, row);
   }
 
-  return [...rows.values()].filter(
-    (row) => row.redAuto !== null || row.redTele !== null || row.blueAuto !== null || row.blueTele !== null,
-  );
+  /**
+   * Строка, где у обоих альянсов по нулю, ничего не рассказывает о матче:
+   * задача была, её не выполнил никто. Таких строк в игре больше половины, и
+   * из-за них настоящее начисление приходится выискивать глазами.
+   */
+  const scored = (value: ScoreValue) => value === true || (typeof value === 'number' && value !== 0);
+
+  /**
+   * Порядок строк -- по весу, а не такой, каким поля лежат в ответе FTC.
+   *
+   * Сверху то, где набрано больше всего очков: именно этим матч и выигран.
+   * Ниже -- задачи без очков (галочки), в самом низу фолы: они не начисление,
+   * а вычет, и в сводке над таблицей для них есть своя строка.
+   */
+  const weight = (row: PhaseScoreRow): number =>
+    [row.redAuto, row.redTele, row.blueAuto, row.blueTele].reduce<number>(
+      (sum, value) => sum + (typeof value === 'number' ? value : 0),
+      0,
+    );
+  const penalty = (row: PhaseScoreRow): boolean => /foul|penalt/i.test(row.key);
+
+  return [...rows.values()]
+    .filter((row) => scored(row.redAuto) || scored(row.redTele) || scored(row.blueAuto) || scored(row.blueTele))
+    .sort(
+      (a, b) =>
+        Number(penalty(a)) - Number(penalty(b)) || weight(b) - weight(a) || a.label.localeCompare(b.label),
+    );
 }

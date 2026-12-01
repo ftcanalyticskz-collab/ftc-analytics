@@ -1,5 +1,7 @@
 import { cached } from './cache';
 import { config } from './config';
+import { loadSeasonEvents } from './eventList';
+import * as events from './providers/ftcEvents';
 
 /**
  * Which teams reached the two events you cannot enter by registering.
@@ -53,42 +55,39 @@ const EMPTY: EliteTeams = { worlds: new Set() };
 
 export async function getEliteTeams(season: number): Promise<EliteTeams> {
   return cached(`eliteTeams:${season}`, config.ttl.static, async () => {
-    const query = `query Elite($season: Int!) {
-      worlds: eventsSearch(season: $season, limit: 60, type: FIRSTChampionship) { teams { teamNumber } }
-    }`;
-
     try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query, variables: { season } }),
-        cache: 'no-store',
-      } as RequestInit);
+      /**
+       * Чемпионат мира -- это несколько дивизионов плюс сам турнир-зонтик.
+       * Берутся все, что FIRST помечает типом «FIRST Championship»: состав
+       * команды читается из заявки дивизиона, а не угадывается по результатам.
+       */
+      const all = await loadSeasonEvents(season);
+      const champs = all.filter((event) => CHAMPIONSHIP.test(event.type ?? '') || event.region === 'CMPZ2');
+      if (champs.length === 0) return EMPTY;
 
-      if (!response.ok) return EMPTY;
+      const rosters = await Promise.all(
+        champs.map((event) => events.getEventTeams(season, event.code).catch(() => [])),
+      );
 
-      const json = (await response.json()) as {
-        data?: {
-          worlds?: { teams?: { teamNumber: number }[] | null }[] | null;
-        };
-      };
-      if (!json.data) return EMPTY;
+      const worlds = new Set<number>();
+      for (const roster of rosters) for (const team of roster) worlds.add(team.teamNumber);
 
-      const collect = (events: { teams?: { teamNumber: number }[] | null }[] | null | undefined) => {
-        const set = new Set<number>();
-        for (const event of events ?? []) {
-          for (const entry of event.teams ?? []) set.add(entry.teamNumber);
-        }
-        return set;
-      };
-
-      return { worlds: collect(json.data.worlds) };
+      return { worlds };
     } catch {
       return EMPTY;
     }
-  });
+  // Пустой состав до апреля -- норма, но и отказ FIRST выглядит так же:
+  // держим его недолго, чтобы значок появился в тот же день, а не через час.
+  }, (value) => (value.worlds.size > 0 ? config.ttl.static : 300));
 }
 
+/**
+ * Как FIRST называет тип чемпионата мира.
+ *
+ * Проверяется ещё и код региона `CMPZ2`, которым он же помечает чемпионат:
+ * хватает любого из двух, и дивизионы попадают по обоим признакам.
+ */
+const CHAMPIONSHIP = /championship/i;
 
 /**
  * The glow a top-ranked team's number carries.

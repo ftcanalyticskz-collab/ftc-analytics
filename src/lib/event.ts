@@ -1,15 +1,13 @@
 import { cached } from './cache';
+import * as events from './providers/ftcEvents';
 import { config } from './config';
-import * as scout from './providers/ftcScout';
-import { normalizeSplit, num } from './season';
+import { oprFromMatches, spreadFromMatches } from './eventAnalytics';
 import {
   loadAlliances,
-  loadEventTeamIdentities,
-  loadEventTeams,
   loadMatches,
   loadRankings,
   newSyncStats,
-  toEventSummary,
+  officialEventSummary,
 } from './sync';
 import type { AllianceSelectionRow, AwardRow, EventSummary, MatchRecord, RankingRow } from './types';
 
@@ -68,39 +66,21 @@ export interface EventPage {
   warnings: string[];
 }
 
-/** Awards for one event, read from the analytics provider's team records. */
+/** Награды турнира -- прямо из официальной записи FIRST. */
 async function loadEventAwards(season: number, code: string): Promise<AwardRow[]> {
-  const query = `
-    query EventAwards($season: Int!, $code: String!) {
-      eventByCode(season: $season, code: $code) {
-        awards { teamNumber type placement personName }
-      }
-    }
-  `;
+  const awards = await events.getAwards(season, code).catch(() => []);
 
-  try {
-    const response = await fetch(config.ftcScout.graphqlUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables: { season, code } }),
-      cache: 'no-store',
-    } as RequestInit);
-
-    if (!response.ok) return [];
-    const json = (await response.json()) as {
-      data?: { eventByCode?: { awards?: { teamNumber: number; type: string; placement: number; personName: string | null }[] } | null };
-    };
-
-    return (json.data?.eventByCode?.awards ?? []).map((award) => ({
-      name: award.type,
-      teamNumber: award.teamNumber,
-      series: award.placement,
-      person: award.personName,
-      source: 'ftc-scout' as const,
+  return awards
+    .filter((award) => typeof award.teamNumber === 'number')
+    .map((award) => ({
+      name: award.name,
+      teamNumber: award.teamNumber as number,
+      // `series` у FIRST -- место судейской награды или кресло в альянсе;
+      // разбирает его `awards.ts`, здесь оно просто переносится.
+      series: award.series,
+      person: award.person,
+      source: 'ftc-events' as const,
     }));
-  } catch {
-    return [];
-  }
 }
 
 function computeStatistics(matches: MatchRecord[], teamCount: number): EventStatistics {
@@ -156,48 +136,49 @@ export async function getEventPage(season: number, code: string): Promise<EventP
      * unknown season answers 400, a wrong code answers 404 -- so it resolves to
      * null and the route renders not-found instead of a 500.
      */
-    const detail = await scout.getEvent(season, code).catch(() => null);
-    if (!detail) return null;
+    const event = await officialEventSummary(stats, season, code).catch(() => null);
+    if (!event) return null;
 
-    const event = toEventSummary(detail);
-
-    const [names, eventTeams, awards] = await Promise.all([
-      loadEventTeamIdentities(stats, season, code),
-      loadEventTeams(stats, season, code),
-      loadEventAwards(season, code),
-    ]);
+    const awards = await loadEventAwards(season, code);
 
     const [rankings, matches, alliances] = await Promise.all([
-      loadRankings(stats, season, code, eventTeams, names),
-      loadMatches(stats, season, code, names),
+      loadRankings(stats, season, code),
+      loadMatches(stats, season, code),
       loadAlliances(stats, season, code),
     ]);
 
-    const rankByTeam = new Map(rankings.map((row) => [row.teamNumber, row]));
+    /**
+     * OPR и разброс считаются из этих же матчей, а не запрашиваются у
+     * стороннего сайта. Поэтому они есть ровно тогда, когда есть результаты,
+     * и ровно за те матчи, что опубликовал FIRST.
+     */
+    const opr = oprFromMatches(matches);
+    const spread = spreadFromMatches(matches);
 
-    const teams: EventTeamRow[] = eventTeams
-      .map((entry) => {
-        const s = entry.stats;
-        const split = s ? normalizeSplit(s.opr) : null;
-        const ranking = rankByTeam.get(entry.teamNumber);
+    const teams: EventTeamRow[] = rankings
+      .map((ranking) => {
+        const o = opr.get(ranking.teamNumber);
+        const s = spread.get(ranking.teamNumber);
 
         return {
-          teamNumber: entry.teamNumber,
-          name: names.get(entry.teamNumber)?.name ?? ranking?.teamName ?? null,
+          teamNumber: ranking.teamNumber,
+          name: ranking.teamName,
           city: null,
           country: null,
-          rank: s?.rank ?? ranking?.rank ?? null,
-          rankingPoints: s?.rp ?? ranking?.rankingPoints ?? 0,
-          wins: s?.wins ?? ranking?.record.wins ?? 0,
-          losses: s?.losses ?? ranking?.record.losses ?? 0,
-          ties: s?.ties ?? ranking?.record.ties ?? 0,
-          matchesPlayed: s?.qualMatchesPlayed ?? ranking?.matchesPlayed ?? 0,
-          avgScore: s ? num(s.avg, 'totalPoints') : ranking?.avgScore ?? null,
-          maxScore: s ? num(s.max, 'totalPoints') : null,
-          opr: s ? num(s.opr, 'totalPointsNp') ?? num(s.opr, 'totalPoints') : null,
-          autoOpr: split?.auto ?? null,
-          teleOpr: split?.teleop ?? null,
-          endgameOpr: split?.endgame ?? null,
+          rank: ranking.rank,
+          rankingPoints: ranking.rankingPoints,
+          wins: ranking.record.wins,
+          losses: ranking.record.losses,
+          ties: ranking.record.ties,
+          matchesPlayed: ranking.matchesPlayed,
+          // Официальный `qualAverage` в этом сезоне приходит нулём, поэтому
+          // ноль считается отсутствием: средний счёт тогда берётся из матчей.
+          avgScore: ranking.avgScore || s?.avgScore || null,
+          maxScore: s?.maxScore ?? null,
+          opr: o?.npOpr ?? null,
+          autoOpr: o?.autoOpr ?? null,
+          teleOpr: o?.teleOpr ?? null,
+          endgameOpr: o?.endgameOpr ?? null,
         };
       })
       .sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.teamNumber - b.teamNumber);

@@ -22,7 +22,15 @@ interface Entry<T> {
 const store = new Map<string, Entry<unknown>>();
 const inflight = new Map<string, Promise<unknown>>();
 
-const MAX_ENTRIES = 200;
+/**
+ * Сколько ответов держать.
+ *
+ * Ключей больше, чем кажется: у каждой команды свои `team:`, `regionRank:`,
+ * `evolution:`, `recap:` и `videos:`, то есть пять записей на одну открытую
+ * страницу команды. Двухсот хватало на сорок команд, а дальше кэш вытеснял
+ * сам себя.
+ */
+const MAX_ENTRIES = 600;
 
 export function cacheGet<T>(key: string): T | undefined {
   const entry = store.get(key) as Entry<T> | undefined;
@@ -31,15 +39,48 @@ export function cacheGet<T>(key: string): T | undefined {
     store.delete(key);
     return undefined;
   }
+
+  /**
+   * Попадание двигает запись в конец очереди.
+   *
+   * `Map` помнит порядок вставки, и вытеснение ниже снимает первую запись --
+   * без этой перестановки первой оказывалась самая давно *положенная*, а не
+   * самая давно *нужная*. Разница была не теоретической: страница команды
+   * кладёт пять новых ключей, таблица мира -- один, но дорогой, и после сорока
+   * открытых команд таблица мира вылетала. Следующий заход на рейтинг снова
+   * читал двадцать тысяч строк: список команд замедлялся с 80 мс до 169 мс.
+   */
+  store.delete(key);
+  store.set(key, entry as Entry<unknown>);
   return entry.value;
 }
 
 export function cacheSet<T>(key: string, value: T, ttlSeconds: number): void {
   if (store.size >= MAX_ENTRIES) {
-    // Cheap eviction: drop the oldest insertion.
-    const oldest = store.keys().next();
-    if (!oldest.done) store.delete(oldest.value);
+    /**
+     * Сначала отдаём просроченное, и только потом трогаем живое: протухшая
+     * запись бесполезна по определению, а самая давняя из живых может быть
+     * той самой таблицей мира, которую дороже всего собрать заново.
+     */
+    const now = Date.now();
+    let dropped = false;
+    for (const [candidate, entry] of store) {
+      if (entry.expiresAt < now) {
+        store.delete(candidate);
+        dropped = true;
+        break;
+      }
+    }
+
+    if (!dropped) {
+      const oldest = store.keys().next();
+      if (!oldest.done) store.delete(oldest.value);
+    }
   }
+
+  // Переложить, а не перезаписать: иначе обновлённая запись осталась бы на
+  // своём старом месте в очереди и вылетела бы первой, едва протухнув.
+  store.delete(key);
   store.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
 }
 

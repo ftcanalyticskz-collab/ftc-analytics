@@ -1,8 +1,10 @@
 import { cached } from './cache';
-import { config } from './config';
+import { config, currentSeason } from './config';
 import { SEASONS } from './seasons';
-import { getRegions } from './leaderboard';
-import { countryCode } from './flags';
+import * as events from './providers/ftcEvents';
+import { discoverCareerEvents, newSyncStats, type CareerEvent } from './sync';
+import { metricStandings } from './seasonStore';
+import { getRegionStanding } from './regionRank';
 
 /**
  * A team's history, season by season.
@@ -103,215 +105,170 @@ export interface TeamEvolution {
  * `TeamEventStats2020` fails validation and takes the whole query with it,
  * which is why this is read from the schema's own naming rather than assumed.
  */
-function statsFragments(season: number): string {
-  if (season === 2020 || season === 2021) {
-    return `... on TeamEventStats${season}Trad { rank wins losses ties }
-            ... on TeamEventStats${season}Remote { rank }`;
-  }
-  return `... on TeamEventStats${season} { rank wins losses ties }`;
-}
-
-/** Which RegionOption, if any, stands for this team's country and state. */
-async function regionCodes(country: string | null, state: string | null) {
-  const regions = new Set(await getRegions());
-  const iso = countryCode(country);
-
-  const countryCodeName = iso === 'US' ? 'UnitedStates' : iso;
-  const stateCode = iso === 'US' && state ? `US${state.toUpperCase()}` : null;
-
-  return {
-    country: countryCodeName && regions.has(countryCodeName) ? countryCodeName : null,
-    region: stateCode && regions.has(stateCode) ? stateCode : null,
-  };
-}
-
-interface RawQuick {
-  count: number;
-  tot?: { value: number; rank?: number } | null;
-  auto?: { value: number; rank?: number } | null;
-  dc?: { value: number; rank?: number } | null;
-  eg?: { value: number; rank?: number } | null;
-}
-
-function toScope(raw: RawQuick | null | undefined): ScopeStanding | null {
-  if (!raw) return null;
-
-  const stat = (entry: { value: number; rank?: number } | null | undefined): ScopedStat => ({
-    value: entry?.value ?? null,
-    rank: entry?.rank ?? null,
-  });
-
-  return {
-    total: raw.count ?? null,
-    opr: stat(raw.tot),
-    auto: stat(raw.auto),
-    teleop: stat(raw.dc),
-    endgame: stat(raw.eg),
-  };
-}
-
-interface RawEvent {
-  eventCode: string;
-  stats?: { rank?: number | null; wins?: number; losses?: number; ties?: number } | null;
-}
+/** Пустая строка показателей: season без результатов. */
+const NO_SCOPE: ScopeStanding = {
+  total: null,
+  opr: { value: null, rank: null },
+  auto: { value: null, rank: null },
+  teleop: { value: null, rank: null },
+  endgame: { value: null, rank: null },
+};
 
 export async function getTeamEvolution(teamNumber: number): Promise<TeamEvolution | null> {
   if (!Number.isInteger(teamNumber) || teamNumber < 1) return null;
 
   return cached(`evolution:${teamNumber}`, config.ttl.static, async () => {
-    // The country is needed to ask for a regional rank, and it comes from the
-    // same place, so the history is fetched in two steps rather than guessed.
-    const identity = await fetchIdentity(teamNumber);
+    const identity = await events.getTeam(currentSeason(), teamNumber).catch(() => null);
     if (!identity) return null;
 
-    const codes = await regionCodes(identity.country, identity.state);
-    const seasons = SEASONS.map((entry) => entry.season);
+    /**
+     * Вся карьера команды -- одним обходом.
+     *
+     * `discoverCareerEvents` идёт от сезона дебюта и по каждому турниру
+     * считает место, счёт побед и OPR из опубликованных матчей. Это и есть
+     * история: другого источника «как команда менялась» у FIRST нет, свои
+     * сводки по сезонам он не публикует.
+     */
+    const sync = newSyncStats();
+    const discovery = await discoverCareerEvents(
+      sync,
+      teamNumber,
+      currentSeason(),
+      identity.rookieYear ?? null,
+    ).catch(() => null);
 
-    const blocks = seasons
-      .map((season) => {
-        const scoped = `count tot { value rank } auto { value rank } dc { value rank } eg { value rank }`;
-        const country = codes.country
-          ? `c${season}: quickStats(season: ${season}, region: ${codes.country}) { ${scoped} }`
-          : '';
-        const region = codes.region
-          ? `r${season}: quickStats(season: ${season}, region: ${codes.region}) { ${scoped} }`
-          : '';
-
-        return `
-          q${season}: quickStats(season: ${season}) {
-            count
-            tot { value rank }
-            auto { value rank }
-            dc { value rank }
-            eg { value rank }
-          }
-          ${country}
-          ${region}
-          e${season}: events(season: ${season}) {
-            eventCode
-            stats { ${statsFragments(season)} }
-          }
-          a${season}: awards(season: ${season}) { type placement }`;
-      })
-      .join('\n');
-
-    try {
-      const response = await fetch(config.ftcScout.graphqlUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query: `{ teamByNumber(number: ${teamNumber}) { number name ${blocks} } }` }),
-        cache: 'no-store',
-      } as RequestInit);
-
-      if (!response.ok) return null;
-
-      const json = (await response.json()) as { data?: { teamByNumber?: Record<string, unknown> | null } };
-      const raw = json.data?.teamByNumber;
-      if (!raw) return null;
-
-      const rows = seasons
-        .map((season) => toSeason(season, raw))
-        // Oldest first: a history reads forwards.
-        .sort((a, b) => a.season - b.season);
-
-      return {
-        teamNumber,
-        name: identity.name,
-        country: identity.country,
-        state: identity.state,
-        seasons: rows,
-        insights: summarise(rows),
-      };
-    } catch {
-      return null;
+    const bySeason = new Map<number, CareerEvent[]>();
+    for (const entry of discovery?.events ?? []) {
+      const list = bySeason.get(entry.summary.season) ?? [];
+      list.push(entry);
+      bySeason.set(entry.summary.season, list);
     }
+
+    /**
+     * Награды спрашиваются по каждому сезону отдельно: у FIRST этот запрос
+     * сезонный, и один вызов вернул бы только текущий год. Спрашиваем лишь те
+     * сезоны, в которых команда выступала.
+     */
+    const awardsBySeason = new Map<number, events.EventsAward[]>(
+      await Promise.all(
+        [...bySeason.keys()].map(
+          async (season) =>
+            [season, await events.getTeamAwards(season, teamNumber).catch(() => [])] as const,
+        ),
+      ),
+    );
+
+    /**
+     * Места в мире есть только за те сезоны, которые прошёл фоновый проход --
+     * сейчас это текущий. За прошлые сезоны места пусты: посчитать их значит
+     * пройти ещё семь сезонов целиком, а выдумать -- нельзя.
+     */
+    const current = currentSeason();
+    const [standings, region] = await Promise.all([
+      metricStandings(current, teamNumber).catch(() => null),
+      getRegionStanding(current, identity.homeRegion ?? '', teamNumber).catch(() => null),
+    ]);
+
+    const rows = SEASONS.map((entry) => entry.season)
+      .map((season) =>
+        toSeason(
+          season,
+          bySeason.get(season) ?? [],
+          awardsBySeason.get(season) ?? [],
+          season === current ? standings : null,
+          season === current ? region : null,
+        ),
+      )
+      .sort((a, b) => a.season - b.season);
+
+    return {
+      teamNumber,
+      name: identity.nameShort || identity.nameFull || null,
+      country: identity.country,
+      state: identity.stateProv,
+      seasons: rows,
+      insights: summarise(rows),
+    };
   });
 }
 
-async function fetchIdentity(
-  teamNumber: number,
-): Promise<{ name: string | null; country: string | null; state: string | null } | null> {
-  try {
-    const response = await fetch(config.ftcScout.graphqlUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        query: `{ teamByNumber(number: ${teamNumber}) { name location { country state } } }`,
-      }),
-      cache: 'no-store',
-    } as RequestInit);
-
-    if (!response.ok) return null;
-
-    const json = (await response.json()) as {
-      data?: { teamByNumber?: { name: string | null; location?: { country: string | null; state: string | null } | null } | null };
-    };
-    const team = json.data?.teamByNumber;
-    if (!team) return null;
-
-    return { name: team.name, country: team.location?.country ?? null, state: team.location?.state ?? null };
-  } catch {
-    return null;
-  }
-}
-
-function toSeason(season: number, raw: Record<string, unknown>): SeasonEvolution {
-  const quick = raw[`q${season}`] as RawQuick | null | undefined;
-  const country = raw[`c${season}`] as RawQuick | null | undefined;
-  const region = raw[`r${season}`] as RawQuick | null | undefined;
-  const events = (raw[`e${season}`] as RawEvent[] | null | undefined) ?? [];
-  const awards = (raw[`a${season}`] as SeasonAward[] | null | undefined) ?? [];
-
+function toSeason(
+  season: number,
+  entries: CareerEvent[],
+  awards: events.EventsAward[],
+  standings: Awaited<ReturnType<typeof metricStandings>> | null,
+  region: { rank: number | null; total: number | null } | null,
+): SeasonEvolution {
   let wins = 0;
   let losses = 0;
   let ties = 0;
   let peak: number | null = null;
 
-  for (const event of events) {
-    wins += event.stats?.wins ?? 0;
-    losses += event.stats?.losses ?? 0;
-    ties += event.stats?.ties ?? 0;
-    const rank = event.stats?.rank ?? null;
+  for (const entry of entries) {
+    wins += entry.performance.record.wins;
+    losses += entry.performance.record.losses;
+    ties += entry.performance.record.ties;
+    const rank = entry.performance.rank;
     if (rank !== null && (peak === null || rank < peak)) peak = rank;
   }
 
+  // Сезон описывается лучшим турниром, как и везде на сайте: среднее между
+  // слабым и сильным этапом не описывает ни один из них.
+  const best = (pick: (entry: CareerEvent) => number | null): number | null =>
+    entries.reduce<number | null>((top, entry) => {
+      const value = pick(entry);
+      return value !== null && (top === null || value > top) ? value : top;
+    }, null);
+
   const played = wins + losses + ties;
-  const worldRank = quick?.tot?.rank ?? null;
-  const worldTotal = quick?.count ?? null;
+  const worldRank = standings?.npOpr.rank ?? null;
+  const worldTotal = standings?.npOpr.outOf ?? null;
+
+  const scoped = (value: number | null, rank: number | null) => ({ value, rank });
+  const opr = best((entry) => entry.performance.opr);
+  const auto = best((entry) => entry.performance.autoOpr);
+  const teleop = best((entry) => entry.performance.teleOpr);
+  const endgame = best((entry) => entry.performance.endgameOpr);
 
   return {
     season,
-    // A season is "competed" only if the provider has stats or events for it.
-    competed: Boolean(quick) || events.length > 0,
-    opr: quick?.tot?.value ?? null,
-    auto: quick?.auto?.value ?? null,
-    teleop: quick?.dc?.value ?? null,
-    endgame: quick?.eg?.value ?? null,
+    competed: entries.length > 0,
+    opr,
+    auto,
+    teleop,
+    endgame,
     worldRank,
     worldTotal,
+    // Перцентиль здесь -- доля поля сверху: меньше значит выше.
     percentile: worldRank && worldTotal ? worldRank / worldTotal : null,
-    countryRank: country?.tot?.rank ?? null,
-    countryTotal: country?.count ?? null,
-    regionRank: region?.tot?.rank ?? null,
-    regionTotal: region?.count ?? null,
+    // Страна отдельной сводкой у FIRST не публикуется; показывается регион.
+    countryRank: null,
+    countryTotal: null,
+    regionRank: region?.rank ?? null,
+    regionTotal: region?.total ?? null,
     scopes: {
-      world: toScope(quick) ?? {
-        total: null,
-        opr: { value: null, rank: null },
-        auto: { value: null, rank: null },
-        teleop: { value: null, rank: null },
-        endgame: { value: null, rank: null },
-      },
-      country: toScope(country),
-      region: toScope(region),
+      world: standings
+        ? {
+            total: worldTotal,
+            opr: scoped(opr, standings.npOpr.rank),
+            auto: scoped(auto, standings.autoOpr.rank),
+            teleop: scoped(teleop, standings.teleOpr.rank),
+            endgame: scoped(endgame, standings.endgameOpr.rank),
+          }
+        : { ...NO_SCOPE, opr: scoped(opr, null), auto: scoped(auto, null), teleop: scoped(teleop, null), endgame: scoped(endgame, null) },
+      country: null,
+      region: region?.rank
+        ? { total: region.total, opr: scoped(opr, region.rank), auto: scoped(auto, null), teleop: scoped(teleop, null), endgame: scoped(endgame, null) }
+        : null,
     },
-    events: events.length,
+    events: entries.length,
     wins,
     losses,
     ties,
     winRate: played > 0 ? wins / played : null,
     peakPlacement: peak,
-    awards,
+    // Награды уже отобраны по сезону тем, что спрошены по нему же.
+    awards: awards.map((award) => ({ type: award.name, placement: award.series })),
   };
 }
 

@@ -124,12 +124,6 @@ export function introScenes(lang: Lang, season: number, event: string): IntroSce
         scroll: 500,
       },
       {
-        text: 'Гид по игре: правила и очки, разобранные по полкам.',
-        accent: 'правила и очки',
-        path: `${prefix}/robogame-guide?${tour}`,
-        scroll: 1200,
-      },
-      {
         text: 'Про FTC считают втроём.',
         accent: 'втроём',
         path: '',
@@ -204,12 +198,6 @@ export function introScenes(lang: Lang, season: number, event: string): IntroSce
       accent: 'the sound from the field',
       path: `${prefix}/match-calc?${tour}`,
       scroll: 500,
-    },
-    {
-      text: 'The game guide: rules and points, taken apart.',
-      accent: 'rules and points',
-      path: `${prefix}/robogame-guide?${tour}`,
-      scroll: 1200,
     },
     {
       text: 'Three sites now count FTC.',

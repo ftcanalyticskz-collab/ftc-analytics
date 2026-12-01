@@ -1,17 +1,17 @@
 // FTC Team Command Center -- unified competition intelligence store.
 //
-// Provider ownership is encoded in the `source` columns: FTC Events owns
-// official rankings / schedules / results / awards / alliances; FTC Scout owns
-// analytics (OPR, EPA, historical performance). Analytics never overwrite
-// official records -- they live in separate columns and separate tables.
+// Источник у всего один -- официальный FTC Events: рейтинги, расписания,
+// результаты, награды, альянсы. Аналитика (OPR и его части) не приходит ниоткуда
+// со стороны, а считается здесь же по этим результатам, и живёт в отдельных
+// таблицах: официальную запись она не перезаписывает никогда.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   // Neon's pooled connection cannot run schema changes reliably (pgbouncer and
   // prepared statements disagree), so migrations and `db push` use the direct
   // one. Locally both point at the same database.
@@ -341,12 +341,12 @@ model MatchAnalysis {
 }
 
 model TeamDossier {
-  id         String  @id @default(cuid())
+  id         String @id @default(cuid())
   teamNumber Int
-  team       Team    @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  team       Team   @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
   season     Int
   /// Empty for a season-wide dossier; see TeamStat.eventCode.
-  eventCode  String  @default("")
+  eventCode  String @default("")
 
   powerScore  Float
   tier        String
@@ -454,7 +454,7 @@ model ParsedMatch {
   scheduledAt DateTime?
   redTeams    Int[]
   blueTeams   Int[]
-  confidence  Float   @default(0)
+  confidence  Float     @default(0)
   matchedId   String?
   rawLine     String?
 
@@ -495,4 +495,107 @@ model SyncLog {
 
   @@index([scope, key, createdAt])
   @@map("sync_logs")
+}
+
+/// То, что про турнир знает человек в зале, а не провайдер: ссылка на
+/// трансляцию и выданные в матчах карточки. Ключ -- код турнира.
+model AdminOverride {
+  code      String   @id
+  stream    String?
+  /// Сколько мест на следующий этап выделили этому турниру. Провайдер этого
+  /// не публикует, а число разное: на отборе бывает и два, и четыре.
+  slots     Int?
+  cards     Json     @default("{}")
+  updatedAt DateTime @updatedAt
+
+  @@map("admin_overrides")
+}
+
+// ---------------------------------------------------------------------------
+// Сезонный проход
+// ---------------------------------------------------------------------------
+
+/// Команда на турнире: строка мирового рейтинга сезона.
+///
+/// Сводки сезона FIRST не публикует, а пройти все шестьсот с лишним турниров
+/// в одном ответе страницы нельзя. Поэтому проход идёт в фоне, турнир за
+/// турниром, и складывает сюда уже посчитанное: OPR по квалификации, средний
+/// счёт без штрафов, место и баланс побед.
+model SeasonTeamStat {
+  season     Int
+  teamNumber Int
+  eventCode  String
+  /// Официальный код региона FIRST: по нему и фильтруется рейтинг.
+  region     String?
+  name       String
+  city       String?
+  state      String?
+  country    String?
+  eventName  String
+  eventStart String?
+  eventEnd   String?
+  npOpr      Float?
+  autoOpr    Float?
+  /// Ручное управление и финал матча вместе -- как в рейтинге.
+  dcOpr      Float?
+  /// Со штрафами соперника: ими команда не управляет, но в счёт они идут.
+  totalOpr   Float?
+  teleOpr    Float?
+  endgameOpr Float?
+  npAvg      Float?
+  npMax      Float?
+  npDev      Float?
+  rank       Int?
+  wins       Int    @default(0)
+  losses     Int    @default(0)
+  ties       Int    @default(0)
+
+  @@id([season, teamNumber, eventCode])
+  @@index([season, region])
+  @@map("season_team_stats")
+}
+
+/// Один альянс одного сыгранного матча: строка рекордов сезона.
+model SeasonMatchStat {
+  season        Int
+  eventCode     String
+  /// `уровень:сетка:номер:сторона` -- матч и сторона вместе.
+  matchKey      String
+  region        String?
+  alliance      String
+  teams         Json
+  opponents     Json
+  npPoints      Int?
+  totalPoints   Int?
+  autoPoints    Int?
+  telePoints    Int?
+  endgamePoints Int?
+  penaltyPoints Int?
+  opponentTotal Int?
+  eventName     String
+  place         String?
+  date          String?
+  matchNumber   Int
+  series        Int    @default(0)
+  level         String
+
+  @@id([season, eventCode, matchKey])
+  @@index([season, region])
+  @@map("season_match_stats")
+}
+
+/// Что из сезона уже пройдено: чтобы фоновый проход продолжался с места, где
+/// остановился, и не перечитывал турниры, которые давно закончились.
+model SeasonScanState {
+  season    Int
+  eventCode String
+  scannedAt DateTime
+  /// Турнир закончился и больше не изменится -- перечитывать его незачем.
+  settled   Boolean  @default(false)
+  teams     Int      @default(0)
+  matches   Int      @default(0)
+
+  @@id([season, eventCode])
+  @@index([season, settled])
+  @@map("season_scan_state")
 }

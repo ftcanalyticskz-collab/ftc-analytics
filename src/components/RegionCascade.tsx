@@ -93,7 +93,7 @@ export function RegionCascade({
    * без неё список «All regions» ничего не говорит.
    */
   return (
-    <div className={cx('flex w-full flex-wrap items-center gap-x-3 gap-y-2', pending && 'opacity-60')}>
+    <div className={cx('flex w-full flex-wrap items-center gap-x-3 gap-y-2 sm:w-auto', pending && 'opacity-60')}>
       {/* The same picker the events page uses: flags, a filter field and the
           size of each country beside its name. */}
       <CountryPicker
@@ -111,11 +111,11 @@ export function RegionCascade({
       />
 
       <label className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial sm:gap-2">
-        {/* На телефоне -- только второе слово: «State / Region» занимало больше
-            места, чем сам список, и «All regions» обрезалось. */}
-        <span className="shrink-0 text-[11.5px] text-dim sm:text-[13px]">
-          <span className="sm:hidden">{regionLabel.split('/').pop()?.trim()}</span>
-          <span className="hidden sm:inline">{regionLabel}</span>
+        {/* На телефоне подписи нет вовсе: даже одно слово забирало треть
+            строки, и «All regions» всё равно обрезалось. Список называет себя
+            сам, а рядом стоящая страна подписана так же. */}
+        <span className="hidden shrink-0 text-[11.5px] text-dim sm:inline sm:text-[13px]">
+          {regionLabel}
         </span>
         <select
           key={`${active?.country ?? 'all'}-${regionValue}`}

@@ -7,6 +7,7 @@ import { ADMIN_COOKIE, adminPassword, isAdminToken } from '@/lib/adminAuth';
 import { getEventOverride } from '@/lib/adminStore';
 import { AdminLogin } from '@/components/admin/AdminLogin';
 import { AdminPanel, type AdminMatch } from '@/components/admin/AdminPanel';
+import { AdminToday } from '@/components/admin/AdminToday';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/ui';
@@ -67,6 +68,8 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
       <PageHeader title={t.admin.title} subtitle={t.admin.subtitle} />
 
       <div className="space-y-3">
+        <AdminToday season={season} t={t} />
+
         <Panel title={t.admin.eventLabel} bodyClassName="space-y-2">
           {/* Обычная форма на GET: код турнира остаётся в адресе, и страницу
               можно открыть ссылкой или обновить, не вводя его заново. */}
@@ -102,6 +105,7 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
             season={season}
             matches={matches}
             initialStream={override.stream ?? ''}
+            initialSlots={override.slots != null ? String(override.slots) : ''}
             initialCards={override.cards ?? {}}
             t={t}
           />
