@@ -1,5 +1,6 @@
 import { LocaleLink } from '@/components/LocaleLink';
 import { Flag } from '@/components/Flag';
+import { TeamAvatar } from '@/components/TeamAvatar';
 import { Badge, cx } from '@/components/ui';
 import { countryCode } from '@/lib/flags';
 import { eventTypeLabel } from '@/lib/eventTypes';
@@ -140,6 +141,7 @@ function TeamChip({ team, t, tone }: { team: FeedTeam; t: Dict; tone: 'gold' | '
         tone === 'gold' ? 'border-gold/40 bg-gold/10 text-gold' : 'border-hairline bg-panel2 text-muted',
       )}
     >
+      <TeamAvatar teamNumber={team.number} size={20} />
       <span className="nums font-bold text-ink">{team.number}</span>
       {team.name && <span className="max-w-[10rem] truncate">{team.name}</span>}
       {captain && (

@@ -64,6 +64,7 @@ const LOGO_DIRS: string[][] = [
   ['public', 'team-logos'],
   ['avatar', '2026_all_active'],
   ['avatar', 'ftsee_2026_1-6900'],
+  ['avatar', 'ftsee_2026_10000-30000'],
   ['avatar', 'avatar kz'],
   ['avatar', '2026_other'],
   ['avatar', 'avatar'],

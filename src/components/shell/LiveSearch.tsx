@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { Dict } from '@/lib/i18n';
 import type { SearchResults } from '@/lib/search';
 import { clearRecent, readRecent, rememberSearch, type RecentSearch } from '@/lib/recentSearch';
+import { TeamAvatar } from '../TeamAvatar';
 import { cx } from '../ui';
 
 /**
@@ -153,8 +154,11 @@ export function LiveSearch({
       secondary: [event.city, event.country, event.start].filter(Boolean).join(' · '),
       tag: t.nav.eventTag,
       tone: 'cyan' as const,
+      /** Турниру плитки не положено -- она есть только у команды. */
+      team: null as number | null,
     })),
     ...(current?.teams ?? []).map((team) => ({
+      team: team.number as number | null,
       key: `team-${team.number}`,
       href: `/${season}/teams/${team.number}`,
       primary: `${team.number} — ${team.name}`,
@@ -328,6 +332,7 @@ export function LiveSearch({
                       index === cursor ? 'bg-panel2' : 'hover:bg-panel2/60',
                     )}
                   >
+                    {row.team !== null && <TeamAvatar teamNumber={row.team} season={season} size={20} />}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-medium text-ink">{row.primary}</span>
                       {row.secondary && <span className="block truncate text-[13px] text-dim">{row.secondary}</span>}
