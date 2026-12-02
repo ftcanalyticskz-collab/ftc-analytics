@@ -1,5 +1,5 @@
 import { config } from '../config';
-import { fetchJson } from '../http';
+import { fetchJson, ProviderError } from '../http';
 
 /**
  * Provider A -- FTC Events, the official FIRST competition API.
@@ -194,10 +194,23 @@ export const available = (): boolean => config.ftcEvents.enabled;
  *
  * `/teams` отвечает страницей, а не одной записью, поэтому берётся первая --
  * по номеру команды она всегда одна.
+ *
+ * Вне диапазона 1-99999 провайдер отвечает не 404, а 400 "malformed
+ * parameter" -- с его точки зрения номер даже не дошёл до поиска. Для
+ * вызывающего кода разницы нет: такой команды нет, и это такой же "не найдено",
+ * как пустой список. Без этой проверки страница падала с ошибкой сервера
+ * вместо `notFound()` на любой ссылке с опечаткой в номере.
  */
 export async function getTeam(season: number, teamNumber: number): Promise<EventsTeam | null> {
-  const data = await get<{ teams: EventsTeam[] }>(`/${season}/teams?teamNumber=${teamNumber}`, config.ttl.static);
-  return data?.teams?.[0] ?? null;
+  if (!Number.isInteger(teamNumber) || teamNumber < 1 || teamNumber > 99999) return null;
+
+  try {
+    const data = await get<{ teams: EventsTeam[] }>(`/${season}/teams?teamNumber=${teamNumber}`, config.ttl.static);
+    return data?.teams?.[0] ?? null;
+  } catch (error) {
+    if (error instanceof ProviderError && error.status === 400) return null;
+    throw error;
+  }
 }
 
 /** Команды, заявленные на турнир. */
