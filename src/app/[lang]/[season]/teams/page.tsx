@@ -103,8 +103,11 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 «State/Region» уже перетекают друг в друга: «Ranked by» и
                 «Order» шли следом же, пока их не прижимало вправо через
                 `ml-auto` -- это открывало разрыв в пустой середине строки,
-                который ничего не разделял. */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+                который ничего не разделял. `w-fit`: ряд не растягивается на
+                всю карточку, так что на широком экране остаток -- просто
+                спокойное поле карточки, а не вторая пустая половина строки
+                управления. */}
+            <div className="flex w-fit max-w-full flex-wrap items-center gap-x-5 gap-y-2.5">
               <RegionCascade
                 groups={groupRegions(regions)}
                 region={region}
