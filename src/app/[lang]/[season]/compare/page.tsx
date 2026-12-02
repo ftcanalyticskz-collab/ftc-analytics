@@ -1,111 +1,22 @@
-import type { Metadata } from 'next';
-import { LocaleLink } from '@/components/LocaleLink';
-import { getShellContext } from '@/lib/prefs.server';
-import { isLang } from '@/lib/i18n';
-import { getTeamPage } from '@/lib/team';
-import { seasonLabel } from '@/lib/seasons';
-import { PageHeader } from '@/components/PageHeader';
-import { AnalyticsTabs } from '@/components/AnalyticsTabs';
-import { CompareBoard } from '@/components/CompareBoard';
-import { ComparePicker } from '@/components/ComparePicker';
-import { Badge, Empty, Panel } from '@/components/ui';
+import { redirect } from 'next/navigation';
 
 /**
- * Страница зависит только от адреса, поэтому её можно держать в кэше.
+ * Compare and Predictions used to be two pages under one menu tab, flipped
+ * between with a pill switcher. Telling them apart from the switcher alone
+ * was the complaint: both say "pick some teams, see numbers about them", and
+ * nothing on either screen says which numbers. They are now one page.
  *
- * Шестьдесят секунд -- осознанный компромисс: за минуту счёт успевает
- * устареть разве что на идущем прямо сейчас матче, а взамен страница
- * перестаёт собираться заново на каждый заход.
+ * This route stays only so an old `/compare?teams=1,2` link still opens
+ * somewhere real, in the same place the picker now lives.
  */
-export const revalidate = 15;
-
-export const metadata: Metadata = {
-  title: 'Team comparison',
-};
-
-/** Больше четырёх колонок на экране не читается, и это альянс плюс запас. */
-const MAX_TEAMS = 4;
-
 interface PageProps {
   params: Promise<{ lang: string; season: string }>;
-  searchParams: Promise<{ teams?: string; season?: string }>;
+  searchParams: Promise<{ teams?: string }>;
 }
 
-/**
- * Сравнение команд.
- *
- * Рейтинг отвечает «кто выше», профиль -- «что у этой команды». Между ними не
- * было страницы, отвечающей «чем эти двое отличаются», хотя именно этот вопрос
- * задают перед выбором альянса.
- *
- * Номера команд живут в адресе, а не в состоянии компонента: сравнение
- * пересылают в чат, и ссылка должна открываться тем же самым.
- */
 export default async function ComparePage({ params, searchParams }: PageProps) {
-  const { lang: routeLang, season: seasonParam } = await params;
-  const query = await searchParams;
-  const { t, season, lang } = await getShellContext(seasonParam, isLang(routeLang) ? routeLang : undefined);
-
-  const numbers = (query.teams ?? '')
-    .split(',')
-    .map((part) => Number.parseInt(part.trim(), 10))
-    .filter((value) => Number.isInteger(value) && value > 0 && value < 100000)
-    .filter((value, index, all) => all.indexOf(value) === index)
-    .slice(0, MAX_TEAMS);
-
-  /**
-   * Все команды грузятся разом. Последовательно четыре профиля -- это четыре
-   * круга к провайдеру подряд, и страница ждала бы секунды вместо одной.
-   */
-  const teams = (
-    await Promise.all(numbers.map((number) => getTeamPage(number, season).catch(() => null)))
-  ).filter((page): page is NonNullable<typeof page> => page !== null);
-
-  return (
-    <main className="px-2.5 py-2.5 sm:px-5 sm:py-10">
-      <AnalyticsTabs
-        active="compare"
-        season={season}
-        labels={{ predictions: t.nav.predictions, compare: t.nav.compare }}
-      />
-
-      <PageHeader
-        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
-        title={t.compare.title}
-        subtitle={t.compare.intro}
-      />
-
-      <div className="space-y-2.5 sm:space-y-4">
-        <Panel className="relative z-40" bodyClassName="py-2 sm:py-2.5">
-          <ComparePicker
-            season={season}
-            chosen={teams.map((page) => ({ number: page.profile.number, name: page.profile.name }))}
-            max={MAX_TEAMS}
-            labels={{
-              add: t.compare.add,
-              remove: t.compare.remove,
-              placeholder: t.compare.placeholder,
-              full: t.compare.full.replace('{max}', String(MAX_TEAMS)),
-            }}
-          />
-        </Panel>
-
-        {teams.length === 0 ? (
-          <Panel>
-            <Empty>{t.compare.empty}</Empty>
-          </Panel>
-        ) : (
-          <CompareBoard teams={teams} season={season} locale={lang === 'ru' ? 'ru-RU' : 'en-US'} t={t} />
-        )}
-
-        <p className="px-1 text-[13px] leading-relaxed text-dim">
-          {t.compare.note}{' '}
-          <LocaleLink href={`/${season}/teams`} className="underline decoration-dotted hover:text-crimsonText">
-            {t.nav.teams}
-          </LocaleLink>
-          .
-        </p>
-      </div>
-    </main>
-  );
+  const { lang, season } = await params;
+  const { teams } = await searchParams;
+  const query = teams ? `?teams=${encodeURIComponent(teams)}` : '';
+  redirect(`/${lang}/${season}/predictions${query}#compare`);
 }

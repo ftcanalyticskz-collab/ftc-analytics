@@ -2,19 +2,24 @@ import { LocaleLink } from '@/components/LocaleLink';
 import type { Metadata } from 'next';
 import { getSeasonEventPage } from '@/lib/eventList';
 import { getEventPage } from '@/lib/event';
+import { getTeamPage } from '@/lib/team';
 import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
 import { seasonLabel } from '@/lib/seasons';
 import { countryCode } from '@/lib/flags';
 import { EventPredictor } from '@/lib/prediction';
 import { PageHeader } from '@/components/PageHeader';
-import { AnalyticsTabs } from '@/components/AnalyticsTabs';
 import { ForecastBoard } from '@/components/ForecastBoard';
 import { AllianceSimulator } from '@/components/AllianceSimulator';
 import { simulatorLabels } from '@/lib/matchDialog';
 import { EventPicker } from '@/components/EventPicker';
+import { ComparePicker } from '@/components/ComparePicker';
+import { CompareBoard } from '@/components/CompareBoard';
 import { Flag } from '@/components/Flag';
 import { Badge, Empty, Panel } from '@/components/ui';
+
+/** Больше четырёх колонок в сравнении не читается, и это альянс плюс запас. */
+const MAX_COMPARE = 4;
 
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
@@ -28,7 +33,7 @@ export const metadata: Metadata = { title: 'Predictions' };
 
 interface PageProps {
   params: Promise<{ lang: string; season: string }>;
-  searchParams: Promise<{ season?: string; event?: string }>;
+  searchParams: Promise<{ season?: string; event?: string; teams?: string }>;
 }
 
 /**
@@ -92,14 +97,19 @@ export default async function PredictionsPage({ params, searchParams }: PageProp
       .map((entry) => entry.event.code),
   );
 
+  const compareNumbers = (query.teams ?? '')
+    .split(',')
+    .map((part) => Number.parseInt(part.trim(), 10))
+    .filter((value) => Number.isInteger(value) && value > 0 && value < 100000)
+    .filter((value, index, all) => all.indexOf(value) === index)
+    .slice(0, MAX_COMPARE);
+
+  const compareTeams = (
+    await Promise.all(compareNumbers.map((number) => getTeamPage(number, season).catch(() => null)))
+  ).filter((page): page is NonNullable<typeof page> => page !== null);
+
   return (
     <main className="px-3 py-5 sm:px-5">
-      <AnalyticsTabs
-        active="predictions"
-        season={season}
-        labels={{ predictions: t.nav.predictions, compare: t.nav.compare }}
-      />
-
       <PageHeader
         eyebrow={<Badge>{seasonLabel(season)}</Badge>}
         title={t.predict.navTitle}
@@ -208,6 +218,7 @@ export default async function PredictionsPage({ params, searchParams }: PageProp
 
       {/* Below the event's own matches: any four teams, paired by hand. */}
       <div className="mt-4">
+        <h2 className="mb-2.5 text-[15px] font-extrabold text-ink sm:mb-3">{t.predict.simTab}</h2>
         <AllianceSimulator
           season={season}
           labels={simulatorLabels(t)}
@@ -221,6 +232,40 @@ export default async function PredictionsPage({ params, searchParams }: PageProp
           }))}
           eventName={page?.event.name ?? null}
         />
+      </div>
+
+      {/*
+       * Compare used to be a second page behind a pill switcher at the top of
+       * this one -- two screens that both say "pick some teams, see numbers",
+       * telling them apart only by which was currently selected. It is a
+       * section of this page now, same as the simulator above it: no
+       * switching, both tools visible at once.
+       */}
+      <div id="compare" className="mt-4 scroll-mt-4">
+        <h2 className="mb-2.5 text-[15px] font-extrabold text-ink sm:mb-3">{t.compare.title}</h2>
+        <div className="space-y-2.5 sm:space-y-4">
+          <Panel className="relative z-40" bodyClassName="py-2 sm:py-2.5">
+            <ComparePicker
+              season={season}
+              chosen={compareTeams.map((page) => ({ number: page.profile.number, name: page.profile.name }))}
+              max={MAX_COMPARE}
+              labels={{
+                add: t.compare.add,
+                remove: t.compare.remove,
+                placeholder: t.compare.placeholder,
+                full: t.compare.full.replace('{max}', String(MAX_COMPARE)),
+              }}
+            />
+          </Panel>
+
+          {compareTeams.length === 0 ? (
+            <Panel>
+              <Empty>{t.compare.empty}</Empty>
+            </Panel>
+          ) : (
+            <CompareBoard teams={compareTeams} season={season} locale={locale} t={t} />
+          )}
+        </div>
       </div>
     </main>
   );

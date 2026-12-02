@@ -114,7 +114,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'chart',
     key: 'predictions',
     accent: 'cyan',
-    // Сравнение живёт внутри этого раздела: один пункт меню, две страницы.
+    // /compare ведёт сюда же редиректом -- один пункт меню, один экран.
     owns: (pathname) => startsWith(pathname, '/predictions', '/compare'),
   },
   {
