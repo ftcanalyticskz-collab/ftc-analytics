@@ -99,10 +99,11 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
             разным блокам значило заставлять связывать их глазами. */}
         <Panel bodyClassName="flex flex-col gap-2.5 p-0 py-2.5">
           <div className="px-2.5 sm:px-4">
-            {/* Все фильтры одной строкой; на широком экране они умещаются в
-                ряд и заполняют карточку, на узком -- переносятся целиком.
-                «Какие команды» слева, «как ранжируем» прижато вправо, так что
-                строка занимает всю ширину, а не жмётся в угол. */}
+            {/* Все фильтры одной строкой, слева направо, как «Country» и
+                «State/Region» уже перетекают друг в друга: «Ranked by» и
+                «Order» шли следом же, пока их не прижимало вправо через
+                `ml-auto` -- это открывало разрыв в пустой середине строки,
+                который ничего не разделял. */}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
               <RegionCascade
                 groups={groupRegions(regions)}
@@ -115,18 +116,15 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 locale={lang === 'ru' ? 'ru-RU' : 'en-US'}
               />
               {/* Which figure the ranking is by, beside the filters that say
-                  which teams are in it: both decide what the table below is.
-                  `ml-auto` keeps it at the right edge of the same row. */}
-              <div className="sm:ml-auto">
-                <MetricSwitch
-                  sort={sort}
-                  desc={desc}
-                  label={t.nav.rankedBy}
-                  orderLabel={t.nav.order}
-                  bestLabel={t.records.best}
-                  worstLabel={t.records.worst}
-                />
-              </div>
+                  which teams are in it: both decide what the table below is. */}
+              <MetricSwitch
+                sort={sort}
+                desc={desc}
+                label={t.nav.rankedBy}
+                orderLabel={t.nav.order}
+                bestLabel={t.records.best}
+                worstLabel={t.records.worst}
+              />
             </div>
           </div>
 
