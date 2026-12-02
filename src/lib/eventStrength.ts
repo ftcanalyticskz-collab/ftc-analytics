@@ -10,24 +10,43 @@ import { config } from './config';
  * выходные» -- про другое: на лиговом мите может собраться половина сильнейших
  * команд штата, а на чемпионате маленькой страны -- десяток новичков.
  *
- * Здесь считается именно состав: средний npOPR команд, игравших на турнире, и
- * место этого среднего среди всех турниров сезона. Звёзды -- доли: пятая
- * десятая часть турниров, четвёртая -- четверть, и так далее, поэтому шкала
- * сама себя объясняет и не зависит от того, сколько очков даёт игра этого
- * сезона.
+ * Здесь считается именно состав, и не одним средним по полю: турнир с одной
+ * командой-звездой и дюжиной новичков -- не то же самое, что турнир из дюжины
+ * ровно сильных команд, а простое среднее их не различает. `fieldScore`
+ * смотрит и на вершину поля, и на его типичного участника отдельно -- см.
+ * ниже, почему пополам и почему именно тройка и медиана, а не какие-то другие
+ * числа. Место результата среди всех турниров сезона и даёт звёзды: доли
+ * пятая десятая часть турниров, четвёртая -- четверть, и так далее, поэтому
+ * шкала сама себя объясняет и не зависит от того, сколько очков даёт игра
+ * этого сезона.
  *
- * Считается по уже сыгранному. У турнира, который ещё впереди, состава в наших
- * данных нет, и звёзд у него не будет: выдумывать силу по списку заявок,
- * которого мы не видим, нельзя.
+ * Считается по уже сыгранному, и только по тому, что уже лежит в базе: живых
+ * запросов к FIRST отсюда нет сознательно. Подменить недостающий npOPR
+ * прошлосезонным значением команды можно было бы через `getEventPriorOpr`
+ * (как это уже делает прогноз на ещё не начавшийся турнир), но этот модуль
+ * считает все турниры сезона разом, и под каждый турнир с пробелами пришлось
+ * бы тянуть историю отсутствующих команд живьём -- на холодной базе это
+ * десятки сетевых запросов на одну загрузку страницы Events и реальный повтор
+ * истории с таймаутами FIRST (см. `COMPETITIVE_INTELLIGENCE_AUDIT.md`),
+ * проверено: страница уходила за 40 секунд. Команда без npOPR здесь просто
+ * не попадает в расчёт -- выдумывать её силу нельзя, а подтягивать чужим
+ * сетевым запросом ценой скорости страницы для всех -- тоже.
  */
 
 export interface EventStrength {
-  /** Средний npOPR команд турнира. */
+  /** Composite-очки состава -- см. `fieldScore`. Не npOPR напрямую. */
   average: number;
   /** Сколько команд попало в расчёт. */
   teams: number;
   /** 1-5, по доле среди турниров сезона. */
   stars: number;
+  /**
+   * У большинства заявленных команд турнира своего npOPR в базе ещё нет --
+   * рано в сезоне или сам турнир только начался. Цифра посчитана честно по
+   * тем, у кого результат есть, но устареет быстрее, чем у турнира, где
+   * известны все.
+   */
+  provisional: boolean;
 }
 
 /** Границы долей: пятая звезда -- верхняя десятая часть, и так вниз. */
@@ -45,6 +64,38 @@ export function starsFor(position: number, total: number): number {
   return 1;
 }
 
+function median(sortedAsc: number[]): number {
+  const mid = Math.floor(sortedAsc.length / 2);
+  return sortedAsc.length % 2 === 0 ? (sortedAsc[mid - 1] + sortedAsc[mid]) / 2 : sortedAsc[mid];
+}
+
+/** Сколько команд с вершины поля считаются «верхом» для первой половины очков. */
+const TOP_N = 3;
+/** Поровну между вершиной и типичной командой -- ни одна половина не главнее. */
+const TOP_WEIGHT = 0.5;
+
+/**
+ * Очки состава: половина -- средняя сила первой тройки, половина -- медиана
+ * всего поля.
+ *
+ * Тройка, а не вся верхушка: на турнире в четыре команды (минимум, с которого
+ * турнир вообще попадает в шкалу) «топ-N» не может быть больше поля, а тройка
+ * -- это ещё не всё поле, и ранние выбывания одной команды не решают исход.
+ * Медиана, а не среднее по всем: одна команда-ракета или один новичок с
+ * нулём очков сдвигают среднее по полю сильнее, чем медиану, а вопрос именно
+ * в том, с кем встретится типичный участник, а не в сумме всех баллов.
+ */
+export function fieldScore(oprs: number[]): number {
+  if (oprs.length === 0) return 0;
+  const sorted = [...oprs].sort((a, b) => a - b);
+  const top = sorted.slice(-Math.min(TOP_N, sorted.length));
+  const topAverage = top.reduce((sum, value) => sum + value, 0) / top.length;
+  return TOP_WEIGHT * topAverage + (1 - TOP_WEIGHT) * median(sorted);
+}
+
+/** Выше этой доли команд без npOPR турнир подписывается как provisional. */
+const PROVISIONAL_SHARE = 0.5;
+
 export async function getEventStrength(season: number): Promise<Map<string, EventStrength>> {
   return cached(`eventStrength:${season}`, config.ttl.static, async () => {
     // Слой базы подтягивается при вызове: без него модуль остаётся
@@ -52,21 +103,21 @@ export async function getEventStrength(season: number): Promise<Map<string, Even
     const { storedTeamRows } = await import('./seasonStore');
     const rows = (await storedTeamRows(season, 'All')) ?? [];
 
-    // Одна команда -- один её результат на этом турнире; npOPR без него пуст.
-    const sums = new Map<string, { total: number; teams: number }>();
+    // Одна команда -- одна строка её результата на этом турнире.
+    const byEvent = new Map<string, { oprs: number[]; total: number }>();
     for (const row of rows) {
-      if (row.npOpr == null) continue;
-      const found = sums.get(row.eventCode) ?? { total: 0, teams: 0 };
-      found.total += row.npOpr;
-      found.teams += 1;
-      sums.set(row.eventCode, found);
+      const found = byEvent.get(row.eventCode) ?? { oprs: [], total: 0 };
+      found.total += 1;
+      if (row.npOpr != null) found.oprs.push(row.npOpr);
+      byEvent.set(row.eventCode, found);
     }
 
     /**
      * Турниры на три команды и меньше в шкалу не идут.
      *
-     * Среднее по двум строкам -- это не состав, а случайность, и одна сильная
-     * команда вывела бы такой турнир в пять звёзд поверх настоящих чемпионатов.
+     * Composite-очки по двум строкам -- это не состав, а случайность, и одна
+     * сильная команда вывела бы такой турнир в пять звёзд поверх настоящих
+     * чемпионатов.
      */
     /**
      * Шкала долей требует выборки.
@@ -75,9 +126,14 @@ export async function getEventStrength(season: number): Promise<Map<string, Even
      * нечего: первый же окажется «лучшим в сезоне» и получит пять звёзд, ни с
      * чем по сути не сравнившись. До десяти турниров звёзд нет вовсе.
      */
-    const ranked = [...sums.entries()]
-      .filter(([, value]) => value.teams >= 4)
-      .map(([code, value]) => ({ code, average: value.total / value.teams, teams: value.teams }))
+    const ranked = [...byEvent.entries()]
+      .filter(([, value]) => value.oprs.length >= 4)
+      .map(([code, value]) => ({
+        code,
+        average: fieldScore(value.oprs),
+        teams: value.oprs.length,
+        provisional: value.oprs.length / value.total < PROVISIONAL_SHARE,
+      }))
       .sort((a, b) => b.average - a.average);
 
     if (ranked.length < 10) return new Map<string, EventStrength>();
@@ -85,7 +141,12 @@ export async function getEventStrength(season: number): Promise<Map<string, Even
     return new Map(
       ranked.map((entry, index) => [
         entry.code,
-        { average: entry.average, teams: entry.teams, stars: starsFor(index + 1, ranked.length) },
+        {
+          average: entry.average,
+          teams: entry.teams,
+          stars: starsFor(index + 1, ranked.length),
+          provisional: entry.provisional,
+        },
       ]),
     );
   });

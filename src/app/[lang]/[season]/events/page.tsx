@@ -400,7 +400,12 @@ function EventRow({
               ответа: насколько это важно и насколько там будет интересно. */}
           <span className="flex items-center gap-2">
             <EventWeight type={event.type} label={t.nav.eventWeight} compact />
-            <EventStars strength={strength} label={t.nav.fieldStrength} locale={locale} />
+            <EventStars
+              strength={strength}
+              label={t.nav.fieldStrength}
+              locale={locale}
+              provisionalLabel={t.common.provisional}
+            />
           </span>
           <span>{event.type ? eventTypeLabel(event.type) : '--'}</span>
         </span>
