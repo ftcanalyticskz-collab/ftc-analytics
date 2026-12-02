@@ -106,7 +106,7 @@ export function CountryTable({
               const code = countryCode(row.country);
 
               return (
-                <tr key={row.country} className="transition-colors hover:bg-panel2/60">
+                <tr key={row.country} className="transition hover:-translate-y-px hover:bg-panel2/60">
                   <td className="nums px-1.5 py-1.5 font-bold text-dim sm:px-3 sm:py-2">{index + 1}</td>
 
                   <td className="px-1.5 py-1.5 sm:px-3 sm:py-2">

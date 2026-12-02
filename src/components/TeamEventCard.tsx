@@ -327,7 +327,7 @@ export function TeamEventCard({
               onClick={() => setOpen((value) => !value)}
               aria-expanded={open}
               title={open ? t.event.collapseEvent : t.event.expandEvent}
-              className="ml-auto grid h-[30px] w-8 shrink-0 place-items-center rounded-lg border border-hairline bg-panel2 text-dim transition hover:border-crimson/50 hover:text-ink"
+              className="ml-auto grid h-[30px] w-8 shrink-0 place-items-center rounded-lg border border-hairline bg-panel2 text-dim transition hover:border-crimson/50 hover:text-ink active:scale-90"
             >
               {/* Галочка рисуется, а не набирается знаком: у ⌄ и ⌃ своя
                   высота в шрифте, и в кнопке они сидели то низко, то косо. */}
@@ -840,7 +840,7 @@ function EventRecap({
           href={`/api/recap/${season}/${teamNumber}`}
           target="_blank"
           rel="noreferrer noopener"
-          className="rounded-lg bg-crimson px-3 py-1.5 text-[13px] font-bold text-white transition hover:bg-crimson/85"
+          className="rounded-lg bg-crimson px-3 py-1.5 text-[13px] font-bold text-white transition hover:bg-crimson/85 active:scale-[0.97]"
         >
           {t.predict.recapDownload}
         </a>
@@ -1154,7 +1154,7 @@ function CopyLink({ href, label, done }: { href: string; label: string; done: st
           window.setTimeout(() => setCopied(false), 2000);
         });
       }}
-      className="rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[13px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
+      className="rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[13px] font-bold text-muted transition hover:border-crimson/50 hover:text-crimsonText active:scale-[0.97]"
     >
       {copied ? done : label}
     </button>

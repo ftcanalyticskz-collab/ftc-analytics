@@ -152,7 +152,7 @@ function Pill({
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        'shrink-0 rounded-lg px-1.5 py-1 text-[12px] font-bold transition sm:px-3 sm:py-1.5 sm:text-[14px]',
+        'shrink-0 rounded-lg px-1.5 py-1 text-[12px] font-bold transition active:scale-[0.96] sm:px-3 sm:py-1.5 sm:text-[14px]',
         // The deep red, not the accent: white on the accent red is about
         // 2.9:1 and these labels are small. Inactive is grey, so the strip
         // has exactly one coloured item -- the one that is chosen.

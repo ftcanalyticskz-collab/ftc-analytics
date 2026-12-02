@@ -227,7 +227,10 @@ export function TeamRecordsTable({
             {rows.map((row) => (
               <tr
                 key={`${row.teamNumber}-${row.eventCode}`}
-                className={cx('transition-colors hover:bg-panel2', row.place === null && 'bg-panel2/40')}
+                className={cx(
+                  'transition hover:-translate-y-px hover:bg-panel2',
+                  row.place === null && 'bg-panel2/40',
+                )}
               >
                 {/* A team's further events stay in the list but carry no
                     position: the ranking counts each team once. */}
@@ -469,7 +472,7 @@ function PageLink({
     <LocaleLink
       href={href}
       aria-label={label}
-      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
+      className="rounded-lg border border-hairline px-3 py-1.5 text-[14px] text-muted transition hover:border-crimson/50 hover:text-crimsonText active:scale-95"
     >
       {children}
     </LocaleLink>
