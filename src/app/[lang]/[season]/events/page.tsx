@@ -19,6 +19,8 @@ import { EventSearch } from '@/components/EventSearch';
 import { Flag } from '@/components/Flag';
 import { WeekBadge } from '@/components/WeekBadge';
 import { EventWeight } from '@/components/EventWeight';
+import { EventStars } from '@/components/EventStars';
+import { getEventStrength, type EventStrength } from '@/lib/eventStrength';
 import { Badge, Empty, Panel } from '@/components/ui';
 
 /**
@@ -140,6 +142,9 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   // How many teams each listed event has, for the #TEAMS column. Asked only
   // for the rows on screen, so the page does not wait on the whole season.
   const teamCounts = await getEventTeamCounts(season, data.rows.map((event) => event.code));
+
+  /** Сила состава -- одной сводкой на сезон, из той же базы, что и рейтинг. */
+  const strength = await getEventStrength(season);
 
   /** Турниры, отмеченные в этом браузере: звезда в строке знает своё состояние. */
   const saved = parseEvents((await cookies()).get(EVENTS_COOKIE)?.value);
@@ -265,6 +270,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
                         season={season}
                         locale={locale}
                         teams={teamCounts[event.code]}
+                        strength={strength.get(event.code)}
                         saved={saved.includes(event.code.toUpperCase())}
                         t={t}
                       />
@@ -313,6 +319,7 @@ function EventRow({
   season,
   locale,
   teams,
+  strength,
   saved,
   t,
 }: {
@@ -320,6 +327,8 @@ function EventRow({
   season: number;
   locale: string;
   teams: number | undefined;
+  /** Сила состава -- пусто у турнира, который ещё не играли. */
+  strength: EventStrength | undefined;
   /** Отмечен ли турнир в этом браузере. */
   saved: boolean;
   t: Dict;
@@ -385,7 +394,12 @@ function EventRow({
         {/* The weight above the name: down a column it is the bars that let
             you pick the qualifier out of a month of league meets. */}
         <span className="flex flex-col gap-1">
-          <EventWeight type={event.type} label={t.nav.eventWeight} compact />
+          {/* Ставка турнира и сила приехавших -- рядом, но это два разных
+              ответа: насколько это важно и насколько там будет интересно. */}
+          <span className="flex items-center gap-2">
+            <EventWeight type={event.type} label={t.nav.eventWeight} compact />
+            <EventStars strength={strength} label={t.nav.fieldStrength} locale={locale} />
+          </span>
           <span>{event.type ? eventTypeLabel(event.type) : '--'}</span>
         </span>
       </td>

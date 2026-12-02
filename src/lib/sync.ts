@@ -236,7 +236,9 @@ export async function officialEventSummary(
     code: official.code || code.toUpperCase(),
     name: official.name,
     divisionCode: official.divisionCode,
-    type: official.type,
+    // Рядом лежат type ("2") и typeName ("Qualifier"). Наружу идёт второе:
+    // по нему работают подписи, вес турнира и признак прохода дальше.
+    type: official.typeName ?? official.type,
     regionCode: official.regionCode,
     venue: official.venue,
     address: official.address,
@@ -714,7 +716,7 @@ export async function discoverCareerEvents(
           code: event.code,
           name: event.name,
           divisionCode: event.divisionCode,
-          type: event.type,
+          type: event.typeName ?? event.type,
           regionCode: event.regionCode,
           venue: event.venue,
           address: event.address,

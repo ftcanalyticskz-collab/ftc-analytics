@@ -19,6 +19,7 @@ import { ForecastBoard } from '@/components/ForecastBoard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EventAdvancement } from '@/components/EventAdvancement';
 import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
+import { eventAdvances } from '@/lib/eventTypes';
 import { AllianceSimulator } from '@/components/AllianceSimulator';
 import { CompareBoard } from '@/components/CompareBoard';
 import { ComparePicker } from '@/components/ComparePicker';
@@ -163,7 +164,13 @@ export default async function EventPage({ params, searchParams }: PageProps) {
      * переехало в разбор турнира, к остальным его итогам: это характеристика
      * турнира, а не отдельный раздел сайта.
      */
-    { id: 'advance', label: t.advance.tab, icon: 'rise', available: awards.length > 0 || hasResults },
+    {
+      id: 'advance',
+      label: t.advance.tab,
+      icon: 'rise',
+      // Со скримиджа никто никуда не проходит -- показывать там нечего.
+      available: eventAdvances(event.type) && (awards.length > 0 || hasResults),
+    },
     /**
      * Симулятор и сравнение -- одна вкладка.
      *
