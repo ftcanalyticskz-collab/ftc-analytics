@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getShellContext } from '@/lib/prefs.server';
-import { isLang } from '@/lib/i18n';
+import { isLang, fill } from '@/lib/i18n';
 import { getRegions, getTeamRecords, isRecordSort } from '@/lib/leaderboard';
 import { getRegionCounts } from '@/lib/regionCounts';
 import { getEliteHistory } from '@/lib/eliteTeams';
@@ -9,10 +9,10 @@ import { getRegionSummary } from '@/lib/regionSummary';
 import { seasonLabel } from '@/lib/seasons';
 import { groupRegions } from '@/lib/regions';
 import { PageHeader } from '@/components/PageHeader';
-import { TeamFinder } from '@/components/TeamFinder';
 import { RegionCascade } from '@/components/RegionCascade';
 import { MetricSwitch } from '@/components/MetricSwitch';
 import { TeamRecordsTable } from '@/components/TeamRecordsTable';
+import { EmptyState, EmptyAction } from '@/components/EmptyState';
 import { Badge, Panel, pct } from '@/components/ui';
 
 /**
@@ -95,16 +95,11 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
             разным блокам значило заставлять связывать их глазами. */}
         <Panel bodyClassName="flex flex-col gap-2.5 p-0 py-2.5">
           <div className="px-2.5 sm:px-4">
-  {/* Одна переносящаяся строка, а не колонки фиксированной ширины.
-                Пока ширины были заданы долями, поле поиска наезжало на подпись
-                региона: подписи встали слева от полей, и доли перестали
-                сходиться. Теперь каждый фильтр занимает столько, сколько ему
-                нужно, и переносится целиком. */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-            <div className="min-w-[13rem] flex-1 sm:max-w-[20rem]">
-              <TeamFinder t={t} season={season} initialQuery={query.q ?? ''} />
-            </div>
-            <div className="min-w-0">
+            {/* Все фильтры одной строкой; на широком экране они умещаются в
+                ряд и заполняют карточку, на узком -- переносятся целиком.
+                «Какие команды» слева, «как ранжируем» прижато вправо, так что
+                строка занимает всю ширину, а не жмётся в угол. */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
               <RegionCascade
                 groups={groupRegions(regions)}
                 region={region}
@@ -115,18 +110,19 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 counts={counts}
                 locale={lang === 'ru' ? 'ru-RU' : 'en-US'}
               />
-            </div>
-            {/* Which figure the ranking is by, beside the filters that say which
-                teams are in it: both decide what the table below is. The match
-                table carries its own figures in its headers. */}
-            <MetricSwitch
-              sort={sort}
-              desc={desc}
-              label={t.nav.rankedBy}
-              orderLabel={t.nav.order}
-              bestLabel={t.records.best}
-              worstLabel={t.records.worst}
-            />
+              {/* Which figure the ranking is by, beside the filters that say
+                  which teams are in it: both decide what the table below is.
+                  `ml-auto` keeps it at the right edge of the same row. */}
+              <div className="sm:ml-auto">
+                <MetricSwitch
+                  sort={sort}
+                  desc={desc}
+                  label={t.nav.rankedBy}
+                  orderLabel={t.nav.order}
+                  bestLabel={t.records.best}
+                  worstLabel={t.records.worst}
+                />
+              </div>
             </div>
           </div>
 
@@ -168,16 +164,35 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
         {/* The ranking, and only the ranking. A Top Matches tab lived here for
             a while, copied from a site that has nowhere else to put it; this
             one has Season Records, so it was the same table in two places. */}
-        <TeamRecordsTable
-          data={data}
-          season={season}
-          region={region}
-          sort={sort}
-          desc={desc}
-          t={t}
-          locale={lang === 'ru' ? 'ru-RU' : 'en-US'}
-          elite={elite}
-        />
+        {data.rows.length === 0 && region === 'All' ? (
+          // A whole season with no ranked team yet -- its own has not started.
+          // A dashed slot with a way out reads as "waiting for data", not as
+          // the broken, empty page a lone "not published yet" left behind.
+          <EmptyState
+            icon="🌐"
+            title={t.teams.emptyTitle}
+            hint={fill(t.teams.emptyHint, { season: seasonLabel(season) })}
+            className="py-20 sm:py-28"
+            action={
+              elite.previousSeason !== season ? (
+                <EmptyAction href={`/${lang}/${elite.previousSeason}/teams`}>
+                  {fill(t.teams.emptyAction, { season: seasonLabel(elite.previousSeason) })}
+                </EmptyAction>
+              ) : undefined
+            }
+          />
+        ) : (
+          <TeamRecordsTable
+            data={data}
+            season={season}
+            region={region}
+            sort={sort}
+            desc={desc}
+            t={t}
+            locale={lang === 'ru' ? 'ru-RU' : 'en-US'}
+            elite={elite}
+          />
+        )}
       </div>
     </main>
   );

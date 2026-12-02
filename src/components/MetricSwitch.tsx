@@ -22,13 +22,13 @@ import { cx } from './ui';
  * other rating would be a tab that cannot be filled.
  */
 
+// EPA, CCWM and DPR are ftsee.app's signature metrics, so offering the same
+// set made this a copy of their feature. We rank by the OPR family -- the
+// provider's own measures everyone in FTC uses -- and by average score.
 const METRICS: { id: RecordSort; label: string }[] = [
   { id: 'npOpr', label: 'npOPR' },
-  { id: 'epa', label: 'EPA' },
   { id: 'autoOpr', label: 'auOPR' },
   { id: 'dcOpr', label: 'teOPR' },
-  { id: 'ccwm', label: 'CCWM' },
-  { id: 'dpr', label: 'DPR' },
   { id: 'npAvg', label: 'npAVG' },
 ];
 

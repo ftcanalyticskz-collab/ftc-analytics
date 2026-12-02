@@ -49,7 +49,7 @@ export function ComparePicker({
       return;
     }
 
-    /** Ответ принимается только на текущую строку -- см. TeamFinder. */
+    /** Ответ принимается только на текущую строку -- см. LiveSearch. */
     const abort = new AbortController();
 
     const timer = setTimeout(async () => {

@@ -69,10 +69,15 @@ export interface TeamRecordsPage {
 export const RECORD_SORTS = ['npOpr', 'epa', 'autoOpr', 'dcOpr', 'ccwm', 'dpr', 'npAvg', 'rank', 'record'] as const;
 export type RecordSort = (typeof RECORD_SORTS)[number];
 
+// The sorts the UI actually offers. EPA, CCWM and DPR are still computed (the
+// columns stay in the row) but retired from the public ranking because they
+// are ftsee.app's signature set; a stale ?sort=epa link falls back to npOPR.
+const ACTIVE_SORTS: readonly string[] = ['npOpr', 'autoOpr', 'dcOpr', 'npAvg', 'rank', 'record'];
+
 export const PAGE_SIZE = 50;
 
 export function isRecordSort(value: string | undefined): value is RecordSort {
-  return !!value && (RECORD_SORTS as readonly string[]).includes(value);
+  return !!value && ACTIVE_SORTS.includes(value);
 }
 
 /**

@@ -158,6 +158,9 @@ interface Dict {
     hint: string;
     topTitle: string;
     topNote: string;
+    emptyTitle: string;
+    emptyHint: string;
+    emptyAction: string;
     colRank: string;
     colEvent: string;
     colPlace: string;
@@ -344,6 +347,7 @@ interface Dict {
     qualWorlds: string;
     qualPremier: string;
     eventWeight: string;
+    fieldStrength: string;
     eliteTeams: string;
     glowFirst: string;
     glowTop5: string;
@@ -1254,11 +1258,14 @@ const en: Dict = {
     streamMissingBody: 'The organisers of this event have not published a broadcast, so there is nothing to open. Not every event is streamed.',
   },
   teams: {
-    subtitle: 'Search any FTC team by number or name.',
+    subtitle: 'Every FTC team in the world, ranked. Search any team from the bar above.',
     searchPlaceholder: 'Team number or name…',
     hint: 'Type at least two characters to search.',
     topTitle: 'World rankings',
     topNote: 'Every team’s best event of the season, ranked by the analytics provider. Positions move as more matches are played.',
+    emptyTitle: 'World rankings aren’t out yet',
+    emptyHint: 'The {season} season has only just begun — OPR rankings appear once enough matches are played. Open a past season, or search any team from the bar above.',
+    emptyAction: 'View {season} rankings',
     colRank: 'Rank at event',
     colEvent: 'Event',
     colPlace: '#',
@@ -1436,6 +1443,7 @@ const en: Dict = {
     qualWorlds: 'Qualified to the FIRST World Championship',
     qualPremier: 'Competed at a FIRST Premier Event',
     eventWeight: 'Event weight',
+    fieldStrength: 'Field strength',
     eliteTeams: 'Top 10 teams in the world',
     glowFirst: 'World #1',
     glowTop5: 'Top 5 world',
