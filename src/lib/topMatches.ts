@@ -79,12 +79,15 @@ export async function getTopMatches({
   sort = 'np',
   region = 'All',
   dir = 'desc',
+  codes = null,
 }: {
   season: number;
   page?: number;
   sort?: TopMatchSort;
   region?: string;
   dir?: SortDir;
+  /** Коды турниров, которыми ограничены рекорды, или null -- без ограничения. */
+  codes?: string[] | null;
 }): Promise<TopMatchPage> {
   const current = Math.max(1, Math.floor(page));
   const skip = (current - 1) * TOP_MATCH_PAGE_SIZE;
@@ -125,6 +128,7 @@ export async function getTopMatches({
     dir === 'desc',
     skip,
     TOP_MATCH_PAGE_SIZE,
+    codes,
   );
   if (stored) return pageOf(stored.rows.map(toRow), stored.total);
 
@@ -132,8 +136,9 @@ export async function getTopMatches({
   const scan = await scanSeason(season, region);
 
   // Альянс без нужного числа в таблицу рекордов по этому числу не попадает.
+  const wanted = codes ? new Set(codes) : null;
   const ordered = scan.alliances
-    .filter((row) => sortValue(row, sort) != null)
+    .filter((row) => sortValue(row, sort) != null && (!wanted || wanted.has(row.eventCode)))
     .sort((a, b) => {
       const left = sortValue(a, sort) ?? 0;
       const right = sortValue(b, sort) ?? 0;

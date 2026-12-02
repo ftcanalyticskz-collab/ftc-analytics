@@ -85,6 +85,15 @@ export interface LandingOverview {
   topOpr: { teamNumber: number; teamName: string | null; eventCode: string } | null;
   /** Which driver-controlled column this season's endgame record came from. */
   endgameKey: string;
+  /**
+   * Правда, если рекорды посчитаны по всему миру.
+   *
+   * Пока фоновый проход не заполнил базу, они считаются по одному региону
+   * (`RECORDS_REGION`). Раньше это знал только `seasonHighlights`, а наружу
+   * шла одна цифра без оговорки -- и рекорд Казахстана читался как мировой.
+   * Теперь страница может сказать, что именно она показывает.
+   */
+  worldwide: boolean;
   stale: boolean;
 }
 
@@ -259,6 +268,7 @@ export async function getLandingOverview(season = currentSeason()): Promise<Land
       featured,
       topOpr,
       endgameKey: 'dcPoints',
+      worldwide: highlights.worldwide,
       stale: list.length === 0,
     };
     },

@@ -40,6 +40,15 @@ export interface ScanTeamRow {
   dcOpr: number | null;
   /** Со штрафами соперника: ими команда не управляет, но в счёт они идут. */
   totalOpr: number | null;
+  /** Сколько набирал соперник, когда команда была на поле. Меньше -- лучше. */
+  dpr: number | null;
+  /** `totalOpr - dpr`: вклад в разрыв по счёту, а не в сам счёт. */
+  ccwm: number | null;
+  /**
+   * Сезонный рейтинг по матчам. Проход по турниру его не считает: он зависит
+   * от всего сезона сразу и приезжает из базы -- см. `refreshEpa`.
+   */
+  epa: number | null;
   /** Ручное управление без финала матча. */
   teleOpr: number | null;
   endgameOpr: number | null;
@@ -193,6 +202,9 @@ export async function scanEvent(season: number, event: SeasonEvent): Promise<Eve
       autoOpr: o?.autoOpr ?? null,
       dcOpr: o ? o.teleOpr + o.endgameOpr : null,
       totalOpr: o?.opr ?? null,
+      dpr: o?.dpr ?? null,
+      ccwm: o?.ccwm ?? null,
+      epa: null,
       teleOpr: o?.teleOpr ?? null,
       endgameOpr: o?.endgameOpr ?? null,
       npAvg: avg.get(row.teamNumber)?.avg ?? null,

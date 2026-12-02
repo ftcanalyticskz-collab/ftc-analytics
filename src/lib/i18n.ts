@@ -358,6 +358,9 @@ interface Dict {
     reportProblem: string;
     reportTitle: string;
     reportBody: string;
+    /** Кнопка у команды без логотипа и что именно прислать. */
+    addLogo: string;
+    addLogoBody: string;
     teamRating: string;
     compare: string;
     rankedBy: string;
@@ -676,6 +679,8 @@ interface Dict {
     colEliteHint: string;
     colWorlds: string;
     colWorldsHint: string;
+    colEvents: string;
+    colEventsHint: string;
     colBest: string;
     colMedian: string;
     colMedianHint: string;
@@ -692,6 +697,13 @@ interface Dict {
     best: string;
     worst: string;
     headline: string;
+    /** Оговорка, когда рекорд посчитан по одному региону, а не по миру. */
+    regionalOnly: string;
+    typeScope: string;
+    tabTopTeams: string;
+    tabTopMatches: string;
+    tabRegionTeams: string;
+    tabRegionMatches: string;
     kinds: {
       scoreboard: string;
       np: string;
@@ -1444,6 +1456,9 @@ const en: Dict = {
     reportTitle: 'Report a problem',
     reportBody:
       'Logos, social links and team names are taken from open sources and we do not make them up. To have yours corrected, write from the team’s own account and say which team you are.',
+    addLogo: 'Add a logo',
+    addLogoBody:
+      'FIRST publishes no avatar for this team, so the tile shows the FIRST mark. Send a square PNG or SVG, at least 200×200, from the team’s own account and it goes up.',
     scouting: 'Scouting',
     about: 'About',
     api: 'API',
@@ -1814,6 +1829,8 @@ const en: Dict = {
     colEliteHint: 'Teams of this country inside the top one percent of the world by npOPR. The cut is taken across the whole world, so the column means the same thing in every row.',
     colWorlds: 'At Worlds',
     colWorldsHint: 'Teams that played a World Championship division this season or last.',
+    colEvents: 'Events',
+    colEventsHint: 'Events where at least one team of this country competed. Thirty teams across one event and thirty across nine are different countries.',
     colBest: 'Best team',
     colMedian: 'Median npOPR',
     colMedianHint: 'The middle team of this country, not its average: one strong team cannot lift it, so it says what an ordinary team here looks like.',
@@ -1830,6 +1847,14 @@ const en: Dict = {
     best: 'Best',
     worst: 'Worst',
     headline: 'Record shown',
+    regionalOnly:
+      'Kazakhstan only. The season-wide scan has not finished, so this is the best result among Kazakhstan events — not a world record.',
+    typeScope:
+      'The record above is the whole season, every event type included. The event-type filter applies to the table below.',
+    tabTopTeams: 'Top Teams',
+    tabTopMatches: 'Top Matches',
+    tabRegionTeams: 'Regional Rank by Team',
+    tabRegionMatches: 'Regional Rank by Match',
     kinds: {
       scoreboard: 'Highest match score (with penalties)',
       np: 'Highest match score (no penalties)',

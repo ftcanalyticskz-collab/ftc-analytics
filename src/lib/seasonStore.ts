@@ -1,6 +1,7 @@
 import { cached } from './cache';
 import { config } from './config';
 import { liveDb } from './db';
+import { createEpa } from './epa';
 import { loadSeasonEvents, type SeasonEvent } from './eventList';
 import { scanEvent, scanSeason, type ScanAllianceRow, type ScanTeamRow } from './seasonScan';
 
@@ -154,6 +155,8 @@ export async function refreshSeason(
       autoOpr: row.autoOpr,
       dcOpr: row.dcOpr,
       totalOpr: row.totalOpr,
+      dpr: row.dpr,
+      ccwm: row.ccwm,
       teleOpr: row.teleOpr,
       endgameOpr: row.endgameOpr,
       npAvg: row.npAvg,
@@ -224,6 +227,9 @@ export async function refreshSeason(
     matches += matchRows.length;
   });
 
+  // Сезонный рейтинг зависит от всех матчей сразу, поэтому пересчёт -- после пачки.
+  if (matches > 0) await refreshEpa(season);
+
   return {
     season,
     scanned,
@@ -233,6 +239,75 @@ export async function refreshSeason(
     durationMs: Date.now() - started,
     stored: true,
   };
+}
+
+/**
+ * Пересчёт сезонной EPA по матчам, уже лежащим в базе.
+ *
+ * Отдельным проходом, а не внутри турнира: рейтинг идёт по матчам в порядке
+ * времени через весь сезон, и ноябрьский турнир меняет числа команды, игравшей
+ * в октябре. Зато считать его не из чего, кроме своей же базы, -- сети здесь
+ * нет совсем.
+ */
+export async function refreshEpa(season: number): Promise<number> {
+  const db = await liveDb();
+  if (!db) return 0;
+
+  const rows = await db.seasonMatchStat.findMany({
+    where: { season, level: 'qualification' },
+    select: {
+      eventCode: true,
+      matchNumber: true,
+      alliance: true,
+      teams: true,
+      npPoints: true,
+      autoPoints: true,
+      endgamePoints: true,
+      date: true,
+    },
+  });
+
+  interface Side { lineup: number[]; np: number; auto: number; endgame: number }
+  const byMatch = new Map<string, { date: string; sides: Side[] }>();
+
+  for (const row of rows) {
+    if (row.npPoints === null) continue;
+    const lineup = (row.teams as { number: number }[] | null)?.map((team) => team.number) ?? [];
+    if (lineup.length === 0) continue;
+
+    const key = `${row.eventCode}:${row.matchNumber}`;
+    let entry = byMatch.get(key);
+    if (!entry) byMatch.set(key, (entry = { date: row.date ?? '', sides: [] }));
+    entry.sides.push({
+      lineup,
+      np: row.npPoints,
+      auto: row.autoPoints ?? 0,
+      endgame: row.endgamePoints ?? 0,
+    });
+  }
+
+  const order = [...byMatch.entries()].sort(
+    (a, b) => a[1].date.localeCompare(b[1].date) || a[0].localeCompare(b[0]),
+  );
+
+  const run = createEpa();
+  for (const [, match] of order) for (const side of match.sides) run.observe(side);
+
+  const data = [...run.rows().values()].map((row) => ({
+    season,
+    teamNumber: row.teamNumber,
+    epa: row.epa,
+    autoEpa: row.autoEpa,
+    endgameEpa: row.endgameEpa,
+    matches: row.matches,
+  }));
+
+  await db.$transaction([
+    db.seasonTeamEpa.deleteMany({ where: { season } }),
+    db.seasonTeamEpa.createMany({ data }),
+  ]);
+
+  return data.length;
 }
 
 /**
@@ -254,6 +329,11 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
       });
       if (rows.length === 0) return null;
 
+      // EPA одна на команду за сезон, поэтому её кладём на каждую строку команды.
+      const epa = new Map(
+        (await db.seasonTeamEpa.findMany({ where: { season } })).map((row) => [row.teamNumber, row]),
+      );
+
       return rows.map((row) => ({
         teamNumber: row.teamNumber,
         name: row.name,
@@ -268,6 +348,9 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
         autoOpr: row.autoOpr,
         dcOpr: row.dcOpr,
         totalOpr: row.totalOpr,
+        dpr: row.dpr,
+        ccwm: row.ccwm,
+        epa: epa.get(row.teamNumber)?.epa ?? null,
         teleOpr: row.teleOpr,
         endgameOpr: row.endgameOpr,
         npAvg: row.npAvg,
@@ -301,6 +384,8 @@ export async function storedMatchPage(
   desc: boolean,
   skip: number,
   take: number,
+  /** Коды турниров, которыми ограничены рекорды, или null -- без ограничения. */
+  codes: string[] | null = null,
 ): Promise<{ rows: ScanAllianceRow[]; total: number } | null> {
   const db = await liveDb();
   if (!db) return null;
@@ -308,6 +393,10 @@ export async function storedMatchPage(
   const where = {
     season,
     ...(region && region !== 'All' ? { region } : {}),
+    // Фильтр по типу турнира: своего поля для типа здесь нет, поэтому он
+    // приходит списком кодов. Турниров в сезоне тысячи, а не сотни тысяч,
+    // так что список целиком уходит в запрос.
+    ...(codes ? { eventCode: { in: codes } } : {}),
     [sort]: { not: null },
   };
 

@@ -43,6 +43,25 @@ export interface OprRow {
   teamNumber: number;
   opr: number;
   npOpr: number;
+  /**
+   * Defensive Power Rating: сколько в среднем набирает соперник, когда эта
+   * команда на поле. Та же система, что у OPR, только в правой части стоит
+   * счёт чужого альянса. Здесь меньше -- лучше.
+   *
+   * Это не «очки, отнятые защитой»: в FTC поля разделены, и напрямую мешать
+   * сопернику почти нечем. Величина честнее читается как сила соперников,
+   * которые команде доставались, вместе с тем немногим, на что она повлияла.
+   */
+  dpr: number;
+  /**
+   * Calculated Contribution to Winning Margin: `opr - dpr`, то есть вклад
+   * команды в разрыв по счёту, а не в сам счёт.
+   *
+   * Обе величины решены на одной матрице `AᵀA`, и система линейна, поэтому
+   * разность решений -- это в точности решение для разности правых частей,
+   * то есть для маржи. Отдельного расчёта не нужно.
+   */
+  ccwm: number;
   autoOpr: number;
   teleOpr: number;
   endgameOpr: number;
@@ -137,29 +156,35 @@ export function computeOpr(matches: OprMatch[]): Map<number, OprRow> {
    * сколько раз каждая пара команд играла в одном альянсе.
    */
   const ata: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
-  const targets = ['opr', 'npOpr', 'autoOpr', 'endgameOpr'] as const;
+  const targets = ['opr', 'npOpr', 'autoOpr', 'endgameOpr', 'dpr'] as const;
   const atb: Record<(typeof targets)[number], number[]> = {
     opr: new Array<number>(n).fill(0),
     npOpr: new Array<number>(n).fill(0),
     autoOpr: new Array<number>(n).fill(0),
     endgameOpr: new Array<number>(n).fill(0),
+    dpr: new Array<number>(n).fill(0),
   };
 
   const num = (value: number): number => (Number.isFinite(value) ? value : 0);
 
   for (const match of played) {
-    const sides: [number[], number, number, number, number][] = [
-      [match.red, num(match.redFinal), num(match.redFinal) - num(match.redFoul), num(match.redAuto), num(match.redEndgame)],
-      [match.blue, num(match.blueFinal), num(match.blueFinal) - num(match.blueFoul), num(match.blueAuto), num(match.blueEndgame)],
+    /**
+     * Последним числом идёт счёт противоположного альянса: в DPR правая
+     * часть -- это то, что набрали против команды, а не то, что набрала она.
+     */
+    const sides: [number[], number, number, number, number, number][] = [
+      [match.red, num(match.redFinal), num(match.redFinal) - num(match.redFoul), num(match.redAuto), num(match.redEndgame), num(match.blueFinal)],
+      [match.blue, num(match.blueFinal), num(match.blueFinal) - num(match.blueFoul), num(match.blueAuto), num(match.blueEndgame), num(match.redFinal)],
     ];
 
-    for (const [lineup, total, noPenalty, auto, endgame] of sides) {
+    for (const [lineup, total, noPenalty, auto, endgame, against] of sides) {
       for (const team of lineup) {
         const i = index.get(team)!;
         atb.opr[i] += total;
         atb.npOpr[i] += noPenalty;
         atb.autoOpr[i] += auto;
         atb.endgameOpr[i] += endgame;
+        atb.dpr[i] += against;
         for (const other of lineup) ata[i][index.get(other)!] += 1;
       }
     }
@@ -179,10 +204,13 @@ export function computeOpr(matches: OprMatch[]): Map<number, OprRow> {
     const npOpr = solved.npOpr![i];
     const autoOpr = solved.autoOpr![i];
     const endgameOpr = solved.endgameOpr![i];
+    const dpr = solved.dpr![i];
     result.set(teams[i], {
       teamNumber: teams[i],
       opr,
       npOpr,
+      dpr,
+      ccwm: opr - dpr,
       autoOpr,
       endgameOpr,
       // Ручное управление -- остаток без автонома и без финала.

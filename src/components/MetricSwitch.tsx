@@ -24,8 +24,11 @@ import { cx } from './ui';
 
 const METRICS: { id: RecordSort; label: string }[] = [
   { id: 'npOpr', label: 'npOPR' },
+  { id: 'epa', label: 'EPA' },
   { id: 'autoOpr', label: 'auOPR' },
   { id: 'dcOpr', label: 'teOPR' },
+  { id: 'ccwm', label: 'CCWM' },
+  { id: 'dpr', label: 'DPR' },
   { id: 'npAvg', label: 'npAVG' },
 ];
 

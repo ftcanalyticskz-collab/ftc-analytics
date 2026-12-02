@@ -1,5 +1,5 @@
 import { LocaleLink } from '@/components/LocaleLink';
-import type { RecordSort, TeamRecordsPage } from '@/lib/leaderboard';
+import type { RecordSort, TeamRecordRow, TeamRecordsPage } from '@/lib/leaderboard';
 import { fill, type Dict } from '@/lib/i18n';
 import { regionName } from '@/lib/regions';
 import { countryCode, stateCode } from '@/lib/flags';
@@ -19,6 +19,14 @@ interface Props {
   locale: string;
   /** Who reached the World Championship and the premier events this season. */
   elite: EliteHistory;
+  /**
+   * Куда ведут сортировка и страницы. По умолчанию рейтинг команд, но эту же
+   * таблицу показывает страница рекордов -- и оттуда ссылки обязаны вести
+   * обратно к ней, иначе первый же клик по колонке уносит со страницы.
+   */
+  basePath?: string;
+  /** Параметры адреса, которые ссылки обязаны сохранить, например вкладку. */
+  keepQuery?: Record<string, string>;
 }
 
 /**
@@ -31,16 +39,31 @@ interface Props {
 /** Подписи показателей, в том же виде, что на кнопках над таблицей. */
 const METRIC_LABEL: Record<string, string> = {
   npOpr: 'np OPR',
+  epa: 'EPA',
   autoOpr: 'Auto OPR',
   dcOpr: 'DC OPR',
+  ccwm: 'CCWM',
+  dpr: 'DPR',
   npAvg: 'np AVG',
 };
 
-export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, elite }: Props) {
+export function TeamRecordsTable({
+  data,
+  season,
+  region,
+  sort,
+  desc,
+  t,
+  locale,
+  elite,
+  basePath = '/teams',
+  keepQuery,
+}: Props) {
   function href(next: Partial<{ sort: RecordSort; desc: boolean; page: number }>): string {
     const query = new URLSearchParams();
     query.set('season', String(season));
     if (region !== 'All') query.set('region', region);
+    for (const [key, value] of Object.entries(keepQuery ?? {})) query.set(key, value);
 
     const sortNext = next.sort ?? sort;
     const descNext = next.desc ?? (next.sort && next.sort !== sort ? true : desc);
@@ -50,7 +73,7 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
     const page = next.page ?? data.page;
     if (page > 1) query.set('page', String(page));
 
-    return `/teams?${query.toString()}`;
+    return `${basePath}?${query.toString()}`;
   }
 
   if (data.rows.length === 0) {
@@ -72,11 +95,43 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
   /** Сортировка по чему-то, кроме показателя, оставляет колонку npOPR. */
   const metric = METRIC_LABEL[sort] ? sort : 'npOpr';
 
+  /**
+   * В колонке стоит тот показатель, которым она подписана.
+   *
+   * Раньше заголовок менялся вслед за выбором, а число под ним всегда
+   * оставалось npOPR: таблица, отсортированная по auOPR, шла не по порядку и
+   * в столбце «Auto OPR» показывала чужие цифры. Сам порядок строк был верен
+   * -- врал только столбец.
+   */
+  const valueOf = (row: TeamRecordRow): number | null => {
+    switch (metric) {
+      case 'autoOpr':
+        return row.autoOpr;
+      case 'dcOpr':
+        return row.dcOpr;
+      case 'ccwm':
+        return row.ccwm;
+      case 'epa':
+        return row.epa;
+      case 'dpr':
+        return row.dpr;
+      case 'npAvg':
+        return row.npAvg;
+      default:
+        return row.npOpr;
+    }
+  };
+
   const rows = data.rows.filter((row) => row.place !== null);
 
   // The bar is relative to the best row on this page, so a page deep in the
   // ranking still shows contrast instead of twenty slivers.
-  const maxOpr = Math.max(...rows.map((row) => row.npOpr ?? 0), 1);
+  /**
+   * Шкала столбика -- по этому же показателю. У DPR и CCWM бывают
+   * отрицательные значения, поэтому длина берётся от нуля вверх: отрицательное
+   * рисуется пустым, а не уходит за край.
+   */
+  const maxOpr = Math.max(...rows.map((row) => valueOf(row) ?? 0), 1);
   const from = (data.page - 1) * data.pageSize + 1;
   const to = from + data.rows.length - 1;
 
@@ -271,7 +326,7 @@ export function TeamRecordsTable({ data, season, region, sort, desc, t, locale, 
                   )}
                 </td>
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
-                  <OprBar value={row.npOpr} max={maxOpr} />
+                  <OprBar value={valueOf(row)} max={maxOpr} />
                 </td>
 
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 lg:table-cell">

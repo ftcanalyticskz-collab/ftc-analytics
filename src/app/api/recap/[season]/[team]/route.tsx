@@ -104,9 +104,9 @@ export async function GET(
         : { rank: null, total: null },
   ]);
 
-  const wins = recap.events.reduce((sum, event) => sum + event.wins, 0);
-  const losses = recap.events.reduce((sum, event) => sum + event.losses, 0);
-  const ties = recap.events.reduce((sum, event) => sum + event.ties, 0);
+  // По всем сыгранным матчам, плей-офф включительно: турнирная запись FIRST
+  // считает одну квалификацию, и команда, проигравшая финал, выходила с 100%.
+  const { wins, losses, ties } = recap.record;
   const played = wins + losses + ties;
   const winRate = played > 0 ? Math.round((wins / played) * 100) : null;
 
@@ -221,7 +221,7 @@ export async function GET(
         >
           <div style={{ display: 'flex', alignItems: 'center', padding: '16px 22px', borderBottom: `1px solid ${LINE}` }}>
             <span style={{ display: 'flex', flex: 1, fontSize: 24, fontWeight: 700 }}>
-              {recap.events.length} events · {wins}-{losses}-{ties} in quals
+              {recap.eventsPlayed} {recap.eventsPlayed === 1 ? 'event' : 'events'} · {wins}-{losses}-{ties}
             </span>
             {columns.map((column) => (
               <span

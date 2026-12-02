@@ -485,6 +485,12 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             body={t.nav.reportBody}
             instagram={config.links.instagram}
             email={config.links.email}
+            addLogoLabel={t.nav.addLogo}
+            addLogoBody={t.nav.addLogoBody}
+            /* Снимок -- то же, что видит сервер картинок: нет записи, нет и
+               аватарки, плитка падает на знак FIRST. Локальные выгрузки в
+               `avatar/` на сервере не лежат и в расчёт не идут. */
+            missingLogo={!social.photo}
           />
           {/* Звезда спрашивает своё состояние сама, у /api/watchlist.
               Раньше его читали здесь, и каждый показ профиля стоил лишнего

@@ -39,19 +39,39 @@ const KNOWN: EventTypeOption[] = [
   { value: 'VolunteerSignup', label: 'Volunteer Signup', group: 'social' },
 ];
 
-const BY_VALUE = new Map(KNOWN.map((option) => [option.value.toLowerCase(), option]));
+/**
+ * Ключ, по которому тип узнаётся.
+ *
+ * Провайдер шлёт то сырое имя перечисления (`LeagueMeet`), то читаемое
+ * (`League Meet`) -- в одном и том же сезоне, от турнира к турниру. Оба должны
+ * попадать в свою группу, иначе чемпионат мира стоит в «Прочем» и кнопка
+ * «Официальные турниры» его не берёт.
+ */
+function key(value: string): string {
+  return value.toLowerCase().replace(/[^a-z]/g, '');
+}
+
+/** Читаемое имя обратно к имени перечисления, чтобы словари ниже знали одно. */
+function canonical(value: string): string {
+  return key(BY_VALUE.get(key(value))?.value ?? value);
+}
+
+const BY_VALUE = new Map(KNOWN.flatMap((option) => [
+  [key(option.value), option] as const,
+  [key(option.label), option] as const,
+]));
 
 export const GROUP_ORDER: EventGroupId[] = ['nonOfficial', 'official', 'social', 'other'];
 
 /** `DemoExhibition` -> `Demo / Exhibition`; an unknown value is spaced out. */
 export function eventTypeLabel(value: string): string {
-  const known = BY_VALUE.get(value.toLowerCase());
+  const known = BY_VALUE.get(key(value));
   if (known) return known.label;
   return value.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
 }
 
 export function eventTypeGroup(value: string): EventGroupId {
-  return BY_VALUE.get(value.toLowerCase())?.group ?? 'other';
+  return BY_VALUE.get(key(value))?.group ?? 'other';
 }
 
 /**
@@ -67,7 +87,7 @@ export function groupEventTypes(values: string[]): { group: EventGroupId; option
     group: eventTypeGroup(value),
   }));
 
-  const known = new Map(KNOWN.map((option, index) => [option.value.toLowerCase(), index]));
+  const known = new Map(KNOWN.flatMap((option, index) => [[key(option.value), index] as const, [key(option.label), index] as const]));
 
   return GROUP_ORDER.map((group) => ({
     group,
@@ -75,7 +95,7 @@ export function groupEventTypes(values: string[]): { group: EventGroupId; option
       .filter((option) => option.group === group)
       .sort(
         (a, b) =>
-          (known.get(a.value.toLowerCase()) ?? 99) - (known.get(b.value.toLowerCase()) ?? 99) ||
+          (known.get(key(a.value)) ?? 99) - (known.get(key(b.value)) ?? 99) ||
           a.label.localeCompare(b.label),
       ),
   })).filter((entry) => entry.options.length > 0);
@@ -120,7 +140,7 @@ const DIFFICULTY: Record<string, number> = {
 /** 1-10, or null for anything that is not a competition (kickoffs, workshops). */
 export function eventDifficulty(value: string | null | undefined): number | null {
   if (!value) return null;
-  return DIFFICULTY[value.toLowerCase()] ?? null;
+  return DIFFICULTY[canonical(value)] ?? null;
 }
 
 /** The short code FIRST uses on a schedule: QT, LM, FCMP. */
@@ -137,5 +157,5 @@ const SHORT_CODE: Record<string, string> = {
 
 export function eventShortCode(value: string | null | undefined): string | null {
   if (!value) return null;
-  return SHORT_CODE[value.toLowerCase()] ?? null;
+  return SHORT_CODE[canonical(value)] ?? null;
 }

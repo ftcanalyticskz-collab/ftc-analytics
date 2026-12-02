@@ -540,6 +540,10 @@ model SeasonTeamStat {
   dcOpr      Float?
   /// Со штрафами соперника: ими команда не управляет, но в счёт они идут.
   totalOpr   Float?
+  /// Сколько набирал соперник, когда команда была на поле. Меньше -- лучше.
+  dpr        Float?
+  /// `totalOpr - dpr`: вклад команды в разрыв по счёту.
+  ccwm       Float?
   teleOpr    Float?
   endgameOpr Float?
   npAvg      Float?
@@ -598,4 +602,24 @@ model SeasonScanState {
   @@id([season, eventCode])
   @@index([season, settled])
   @@map("season_scan_state")
+}
+
+/**
+ * Рейтинг команды по матчам сезона, а не по турниру.
+ *
+ * Считается одним проходом по всем матчам в хронологическом порядке, поэтому
+ * живёт отдельно от `SeasonTeamStat`: тот переписывается турнир за турниром и
+ * сезонное число в нём не удержалось бы.
+ */
+model SeasonTeamEpa {
+  season     Int
+  teamNumber Int
+  /// Ожидаемый вклад в счёт без штрафов: сколько альянс наберёт с этой командой.
+  epa        Float
+  autoEpa    Float
+  endgameEpa Float
+  matches    Int
+
+  @@id([season, teamNumber])
+  @@map("season_team_epa")
 }

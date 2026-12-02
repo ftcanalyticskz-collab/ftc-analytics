@@ -700,16 +700,24 @@ function EventRecap({
   const avgPlayoff = mean(playoffs.map((view) => view.ourScore).filter((v): v is number => v !== null));
 
   /**
-   * Средние RP за матч. Если провайдер не раскрывает вклад каждого матча,
-   * берётся общий итог турнира, делённый на число матчей, -- он известен
-   * всегда.
+   * Средние RP за матч -- то число, по которому и строится таблица турнира.
+   *
+   * Берётся из официального рейтинга как есть. `sortOrder1` у FIRST это уже
+   * среднее за матч, а не сумма: у команды 32728 в Астане там стоит 1.8333
+   * при шести матчах. Раньше здесь делили его ещё раз на число матчей, и на
+   * карточке выходило 0.31 -- цифра, которой нет нигде, ни в таблице
+   * турнира, ни у кого ещё.
+   *
+   * Вклад каждого матча из `/scores` -- не то же самое: там своя шкала, и
+   * усреднять её вместо официальной значит снова расходиться с таблицей. Он
+   * остаётся запасным путём на случай, когда рейтинга нет вовсе.
    */
   const impacts = quals.map((view) => view.rankingImpact).filter((v): v is number => v !== null);
   const rpPerMatch =
-    impacts.length > 0
-      ? mean(impacts)
-      : performance && quals.length > 0
-        ? performance.rankingPoints / quals.length
+    performance && performance.rankingPoints > 0
+      ? performance.rankingPoints
+      : impacts.length > 0
+        ? mean(impacts)
         : null;
 
   const best = (views: TeamMatchView[]) =>
@@ -742,6 +750,26 @@ function EventRecap({
   const rankText = performance?.rank
     ? `${performance.rank}${teamsAtEvent ? `/${teamsAtEvent}` : ''}`
     : '--';
+
+  /**
+   * Место по npOPR среди участников турнира.
+   *
+   * Само по себе «npOPR 40» не читается: сильно это или слабо, зависит от
+   * того, кто ещё приехал. Место отвечает на это сразу и считается здесь же
+   * -- npOPR всех участников уже лежит в `fieldOpr`, запрашивать нечего.
+   *
+   * Оно нарочно стоит рядом с местом по RP: таблица турнира строится по RP,
+   * и расхождение между двумя местами -- это и есть разница между «играла
+   * сильно» и «повезло с расписанием».
+   */
+  const oprRankText = (() => {
+    const own = performance?.opr;
+    if (own === null || own === undefined || !fieldOpr) return null;
+    const field = Object.values(fieldOpr).filter((value) => Number.isFinite(value));
+    if (field.length === 0) return null;
+    const place = field.filter((value) => value > own).length + 1;
+    return `#${place} / ${field.length}`;
+  })();
 
   const pct = (record: { wins: number; losses: number; ties: number }) => {
     const total = record.wins + record.losses + record.ties;
@@ -906,7 +934,7 @@ function EventRecap({
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Big value={fmt(performance?.opr ?? null, 0)} label="npOPR" />
+                  <Big value={fmt(performance?.opr ?? null, 0)} label="npOPR" sub={oprRankText} />
                   <div className="mt-[14px] min-w-0 flex-1 space-y-0.5">
                     <Line label="auOPR" value={fmt(performance?.autoOpr ?? null, 0)} />
                     <Line label="teOPR" value={fmt(performance?.teleOpr ?? null, 0)} />

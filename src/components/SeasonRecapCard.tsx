@@ -375,10 +375,10 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
       >
         <div className={cx(lead, headRow)}>
           <span className="nums text-[14px] font-extrabold text-ink sm:text-[15px]">
-            {stats.events} {labels.events}
+            {recap.eventsPlayed} {labels.events}
           </span>
           <span className="nums text-[13px] font-bold text-crimsonText">
-            {stats.wins}-{stats.losses}-{stats.ties}
+            {recap.record.wins}-{recap.record.losses}-{recap.record.ties}
           </span>
         </div>
         {columns.map((column, index) => (
@@ -450,7 +450,7 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
 
         <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 px-2 py-2.5 sm:px-3">
           <span className="nums text-[20px] font-black leading-none text-crimsonText">
-            {stats.winRate != null ? pct(stats.winRate, 1) : labels.noData}
+            {recap.winRate != null ? pct(recap.winRate, 1) : labels.noData}
           </span>
           <span className="text-[12.5px] font-bold text-muted">{labels.winRate}</span>
           <span className="nums text-[20px] font-black leading-none text-crimsonText">{fmt(recap.totalPoints, 0)}</span>
@@ -662,8 +662,8 @@ function CompareBox({
           />
           <Versus
             label={labels.winRate}
-            now={recap.stats?.winRate != null ? pct(recap.stats.winRate, 0) : labels.noData}
-            then={against.stats?.winRate != null ? pct(against.stats.winRate, 0) : labels.noData}
+            now={recap.winRate != null ? pct(recap.winRate, 0) : labels.noData}
+            then={against.winRate != null ? pct(against.winRate, 0) : labels.noData}
           />
           <Versus
             label={labels.record}
@@ -672,8 +672,8 @@ function CompareBox({
           />
           <Versus
             label={labels.events}
-            now={String(recap.stats?.events ?? 0)}
-            then={String(against.stats?.events ?? 0)}
+            now={String(recap.eventsPlayed)}
+            then={String(against.eventsPlayed)}
           />
           <Versus
             label={labels.awards}

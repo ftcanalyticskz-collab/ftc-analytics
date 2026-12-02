@@ -34,7 +34,9 @@ const TIMEOUT_MS = 90_000;
  * the embedded dictionary or by any other serialised data.
  */
 const CHECKS = [
-  { path: '/', want: ['FTC ANALYTICS', 'Active teams'], avoid: ['could not be loaded'] },
+  // Корень уводит на рейтинг команд, а не на прежний лендинг: «Active teams»
+  // там больше нет, и ждать её -- значит каждый прогон врать красным.
+  { path: '/', want: ['FTC ANALYTICS', 'Team Rating'], avoid: ['could not be loaded'] },
   { path: '/events', want: ['Events', 'on the calendar'] },
   { path: '/events?tab=upcoming', want: ['Upcoming'] },
   { path: '/teams', want: ['Team Rating', 'World rankings'] },
@@ -50,7 +52,7 @@ const CHECKS = [
   { path: '/records', want: ['Season Records'] },
   { path: '/hub', want: ['Team Hub'] },
   { path: '/scouting', want: ['Scouting'] },
-  { path: '/robogame-guide', want: ['RoboGame', 'Field explorer', 'Official rule database'] },
+  // /robogame-guide убран в parked/ -- проверять нечего, пока не вернут.
   { path: '/legal', want: ['Legal'] },
   { path: '/about', want: ['About'] },
   { path: '/api-docs', want: ['API'] },

@@ -68,9 +68,24 @@ export function RegionCascade({
    * and when no counts are available the full list is shown rather than an
    * arbitrary subset.
    */
-  const listed = counts
-    ? groups.filter((group) => byCountry[group.country] || group.country === active?.country)
-    : groups;
+  const listed = (
+    counts
+      ? groups.filter((group) => byCountry[group.country] || group.country === active?.country)
+      : groups
+  )
+    /**
+     * Самые большие страны сверху.
+     *
+     * Порядок приходил из справочника провайдера и был ни алфавитным, ни
+     * осмысленным, так что первые строки списка были случайными. Выбирают
+     * здесь между странами по тому, сколько в них команд, -- пусть этим
+     * список и будет отсортирован. Без счётчиков остаётся имя.
+     */
+    .slice()
+    .sort(
+      (a, b) =>
+        (byCountry[b.country] ?? 0) - (byCountry[a.country] ?? 0) || a.country.localeCompare(b.country),
+    );
 
   const subdivisions = (active?.subdivisions ?? []).filter(
     // Likewise for a country's own regions: an empty state is not a choice.

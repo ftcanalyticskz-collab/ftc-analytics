@@ -80,6 +80,15 @@ export function CountryTable({
                 hide="md"
               />
               <Head
+                column="events"
+                label={t.countries.colEvents}
+                hint={t.countries.colEventsHint}
+                sort={sort}
+                desc={desc}
+                href={href}
+                hide="md"
+              />
+              <Head
                 column="median"
                 label={t.countries.colMedian}
                 hint={t.countries.colMedianHint}
@@ -101,10 +110,29 @@ export function CountryTable({
                   <td className="nums px-1.5 py-1.5 font-bold text-dim sm:px-3 sm:py-2">{index + 1}</td>
 
                   <td className="px-1.5 py-1.5 sm:px-3 sm:py-2">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      {code && <Flag code={code} title={row.country} />}
-                      <span className="min-w-0 truncate font-semibold text-ink">{row.country}</span>
-                    </span>
+                    {/* Страна ведёт в рейтинг своих команд.
+                        Таблица отвечает «где поле глубже», и следующий вопрос
+                        всегда «а кто там» -- раньше на него нельзя было
+                        нажать, и страница кончалась сама собой.
+
+                        Кроме США: там у FIRST не одна область, а сорок с
+                        лишним, и единого кода, по которому можно отобрать
+                        команды, просто нет. Ссылка в заведомо пустую таблицу
+                        хуже, чем её отсутствие. */}
+                    {code && code !== 'US' ? (
+                      <LocaleLink
+                        href={`/${season}/teams?region=${code}`}
+                        className="flex min-w-0 items-center gap-1.5 transition hover:text-crimsonText"
+                      >
+                        <Flag code={code} title={row.country} />
+                        <span className="min-w-0 truncate font-semibold text-ink">{row.country}</span>
+                      </LocaleLink>
+                    ) : (
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {code && <Flag code={code} title={row.country} />}
+                        <span className="min-w-0 truncate font-semibold text-ink">{row.country}</span>
+                      </span>
+                    )}
                   </td>
 
                   <td className="px-1.5 py-1.5 text-right sm:px-3 sm:py-2">
@@ -136,6 +164,10 @@ export function CountryTable({
 
                   <td className="nums hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
                     {row.worlds || '--'}
+                  </td>
+
+                  <td className="nums hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
+                    {row.events || '--'}
                   </td>
 
                   <td className="nums hidden px-1.5 py-1.5 text-right text-ink sm:table-cell sm:px-3 sm:py-2">

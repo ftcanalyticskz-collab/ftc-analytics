@@ -5791,6 +5791,13 @@
       "takenAt": "2026-11-30",
       "verified": false
     },
+    "28359": {
+      "value": "ftc.circuitron28359",
+      "source": "team website",
+      "url": "https://circuitron28359.com/#team",
+      "takenAt": "2026-12-01",
+      "verified": false
+    },
     "28395": {
       "value": "pixelraptors",
       "source": "team website",
@@ -7783,6 +7790,13 @@
       "value": "sailfuture",
       "source": "team website",
       "url": "https://sailfutureacademy.org/",
+      "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "38610": {
+      "value": "americanchristianschoolnj",
+      "source": "team website",
+      "url": "https://www.americanchristianschool.org/robotics/",
       "takenAt": "2026-12-01",
       "verified": false
     },

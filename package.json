@@ -25,7 +25,9 @@
     "smoke:prod": "node scripts/smoke.mjs --prod",
     "audit": "node scripts/audit.mjs",
     "audit:prod": "node scripts/audit.mjs https://celestial.org.kz",
-    "brand-field": "node scripts/brand-field.mjs"
+    "brand-field": "node scripts/brand-field.mjs",
+    "check:formulas": "node scripts/check-formulas.ts",
+    "check:epa": "node scripts/check-epa.ts"
   },
   "dependencies": {
     "@netlify/blobs": "^9.1.2",

@@ -63,6 +63,22 @@ export interface SeasonRecap {
   competed: boolean;
   stats: SeasonEvolution | null;
   events: RecapEvent[];
+  /**
+   * Турниров, где команда действительно играла.
+   *
+   * `stats.events` считает и те, что ещё не наступили: команда записана, а
+   * матчей нет. В итоге карточка объявляла три турнира там, где сыграно два.
+   */
+  eventsPlayed: number;
+  /**
+   * Счёт по всем сыгранным матчам -- с плей-офф.
+   *
+   * Официальная запись турнира ведётся по квалификации, и до сих пор карточка
+   * брала её: команда, проигравшая финал, выходила со стопроцентной долей
+   * побед. Здесь считается то, что человек и называет сыгранными матчами.
+   */
+  record: { wins: number; losses: number; ties: number };
+  winRate: number | null;
   /** The event where the team's OPR was highest. */
   bestEvent: RecapEvent | null;
   /** The pairing with the highest average alliance score. */
@@ -144,23 +160,28 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
     const registry = await seasonTeams(season).catch(() => []);
     const names = new Map(registry.map((team) => [team.number, team.name]));
 
-    const views = (
-      await Promise.all(
-        inSeason.map(async (entry) => {
-          const matches = await loadMatches(sync, season, entry.summary.code).catch(() => []);
-          return toTeamMatchViews(matches, teamNumber);
-        }),
-      )
-    ).flat();
+    const perEvent = await Promise.all(
+      inSeason.map(async (entry) => {
+        const matches = await loadMatches(sync, season, entry.summary.code).catch(() => []);
+        return toTeamMatchViews(matches, teamNumber);
+      }),
+    );
+    const views = perEvent.flat();
+    const eventsPlayed = perEvent.filter((rows) => rows.some((view) => view.match.played)).length;
 
     // Partners, from the matches themselves.
     const partners = new Map<number, { name: string | null; scores: number[]; wins: number }>();
     let totalPoints = 0;
     let scored = 0;
     let bestMatch: number | null = null;
+    const record = { wins: 0, losses: 0, ties: 0 };
 
     for (const view of views) {
       if (!view.match.played) continue;
+
+      if (view.outcome === 'win') record.wins += 1;
+      else if (view.outcome === 'loss') record.losses += 1;
+      else if (view.outcome === 'tie') record.ties += 1;
 
       // Счёт без штрафных: штрафы соперника команда не зарабатывала.
       const ourSide = view.alliance === 'red' ? view.match.red : view.match.blue;
@@ -217,6 +238,12 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
       competed: Boolean(stats?.competed),
       stats,
       events: recapEvents,
+      eventsPlayed,
+      record,
+      winRate:
+        record.wins + record.losses + record.ties > 0
+          ? record.wins / (record.wins + record.losses + record.ties)
+          : null,
       bestEvent,
       bestPartner: [...partnerRows].sort((a, b) => (b.averageScore ?? 0) - (a.averageScore ?? 0))[0] ?? null,
       mostPlayedWith: [...partnerRows].sort((a, b) => b.matches - a.matches)[0] ?? null,

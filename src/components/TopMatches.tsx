@@ -24,6 +24,7 @@ export function TopMatches({
   region,
   locale,
   t,
+  keepQuery,
 }: {
   data: TopMatchPage;
   season: number;
@@ -32,6 +33,8 @@ export function TopMatches({
   region: string;
   locale: string;
   t: Dict;
+  /** Параметры адреса, которые ссылки обязаны сохранить, например вкладку. */
+  keepQuery?: Record<string, string>;
 }) {
   if (data.rows.length === 0) {
     return (
@@ -51,6 +54,7 @@ export function TopMatches({
   function href(next: { sort?: TopMatchSort; dir?: SortDir; page?: number }): string {
     const params = new URLSearchParams({ season: String(season) });
     if (region !== 'All') params.set('region', region);
+    for (const [key, value] of Object.entries(keepQuery ?? {})) params.set(key, value);
     const nextSort = next.sort ?? sort;
     if (nextSort !== 'np') params.set('sort', nextSort);
     const nextDir = next.dir ?? dir;

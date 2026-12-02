@@ -62,7 +62,7 @@ export async function getEliteTeams(season: number): Promise<EliteTeams> {
        * команды читается из заявки дивизиона, а не угадывается по результатам.
        */
       const all = await loadSeasonEvents(season);
-      const champs = all.filter((event) => CHAMPIONSHIP.test(event.type ?? '') || event.region === 'CMPZ2');
+      const champs = all.filter((event) => isWorldChampionshipType(event.type) || event.region === 'CMPZ2');
       if (champs.length === 0) return EMPTY;
 
       const rosters = await Promise.all(
@@ -82,12 +82,24 @@ export async function getEliteTeams(season: number): Promise<EliteTeams> {
 }
 
 /**
- * Как FIRST называет тип чемпионата мира.
+ * Как FIRST называет тип чемпионата мира -- целиком, а не по куску слова.
  *
- * Проверяется ещё и код региона `CMPZ2`, которым он же помечает чемпионат:
- * хватает любого из двух, и дивизионы попадают по обоим признакам.
+ * Здесь стояло `/championship/i`, и оно ловило 152 турнира сезона вместо
+ * семи: у чемпионата мира тип `FIRST Championship`, а у обычного
+ * национального или регионального -- просто `Championship`. То есть состав
+ * каждого национального чемпионата попадал в список побывавших на мире, и
+ * команда, не прошедшая дальше своей страны, носила значок «была на Worlds».
+ * Казахстанских таких турниров три: KZCMP, KZCMPJNB2, KZCMPKER1.
+ *
+ * Проверяется ещё и код региона `CMPZ2`, которым FIRST помечает тот же
+ * чемпионат: хватает любого из двух, и дивизионы попадают по обоим признакам.
  */
-const CHAMPIONSHIP = /championship/i;
+const CHAMPIONSHIP = /^first championship$/i;
+
+/** Правда для типа мирового чемпионата и ложь для любого другого. */
+export function isWorldChampionshipType(type: string | null | undefined): boolean {
+  return CHAMPIONSHIP.test((type ?? '').trim());
+}
 
 /**
  * The glow a top-ranked team's number carries.

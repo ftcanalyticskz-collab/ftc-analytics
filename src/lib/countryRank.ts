@@ -30,6 +30,15 @@ export interface CountryRow {
   elite: number;
   /** Сколько играло на чемпионате мира -- в этом сезоне или в прошлом. */
   worlds: number;
+  /**
+   * На скольких турнирах сезона вообще выходили команды этой страны.
+   *
+   * Не «турниров в стране»: строка знает страну команды, а не место
+   * проведения, и выдавать одно за другое нельзя. Зато это прямо отвечает на
+   * вопрос, есть ли у страны сезон или одна поездка: тридцать команд на
+   * одном турнире и тридцать на девяти -- разные страны.
+   */
+  events: number;
   /** Лучшая команда страны. */
   best: { teamNumber: number; name: string | null; npOpr: number } | null;
   /**
@@ -49,10 +58,12 @@ export interface CountryRanking {
   eliteCutoff: number | null;
 }
 
-export type CountrySort = 'ranked' | 'share' | 'elite' | 'worlds' | 'best' | 'median';
+export type CountrySort = 'ranked' | 'share' | 'elite' | 'worlds' | 'events' | 'best' | 'median';
+
+const SORTS: CountrySort[] = ['ranked', 'share', 'elite', 'worlds', 'events', 'best', 'median'];
 
 export function isCountrySort(value: string | undefined): value is CountrySort {
-  return value === 'ranked' || value === 'share' || value === 'elite' || value === 'worlds' || value === 'best' || value === 'median';
+  return SORTS.includes(value as CountrySort);
 }
 
 function median(values: number[]): number | null {
@@ -77,8 +88,16 @@ export async function getCountryRanking(season: number): Promise<CountryRanking>
      * Страна берётся оттуда же, из лучшей строки: команда, переехавшая между
      * турнирами, числится там, где показала свой результат.
      */
+    /** Коды турниров, на которых выходила хоть одна команда страны. */
+    const eventsOf = new Map<string, Set<string>>();
+
     const best = new Map<number, { npOpr: number; country: string; name: string | null }>();
     for (const row of rows) {
+      if (row.country && row.eventCode) {
+        let seen = eventsOf.get(row.country);
+        if (!seen) eventsOf.set(row.country, (seen = new Set()));
+        seen.add(row.eventCode);
+      }
       if (typeof row.npOpr !== 'number' || !row.country) continue;
       const prev = best.get(row.teamNumber);
       if (!prev || row.npOpr > prev.npOpr) {
@@ -118,6 +137,7 @@ export async function getCountryRanking(season: number): Promise<CountryRanking>
       share: bucket.oprs.length / rankedWorld,
       elite: bucket.elite,
       worlds: bucket.worlds,
+      events: eventsOf.get(country)?.size ?? 0,
       best: bucket.best,
       medianOpr: median(bucket.oprs),
     }));
@@ -136,6 +156,8 @@ export function sortCountries(rows: CountryRow[], sort: CountrySort, desc: boole
         return row.elite;
       case 'worlds':
         return row.worlds;
+      case 'events':
+        return row.events;
       case 'best':
         return row.best?.npOpr ?? -1;
       case 'median':

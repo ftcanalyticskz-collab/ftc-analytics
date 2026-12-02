@@ -83,56 +83,66 @@ export const EVENTS_PAGE_SIZE = 25;
  * the provider the same question takes about two seconds.
  */
 export async function loadSeasonEvents(season: number): Promise<SeasonEvent[]> {
+  /**
+   * Отказ провайдера сюда не ловится -- и это главное, что тут есть.
+   *
+   * Раньше `catch` возвращал пустой список, и сезон, в котором тысяча
+   * турниров, выглядел как сезон без единого. Пустота уезжала в кэш на
+   * четверть часа, фоновый проход читал её и честно отчитывался «0 событий,
+   * 0 команд», а рейтинг команд писал «ещё не опубликовано». Нигде не было
+   * видно, что официальный сервер просто не ответил: отказ выглядел как
+   * достоверный ответ о пустом сезоне.
+   *
+   * Поэтому ошибка летит наверх. Те, кому пустой список не страшен -- лента,
+   * поиск, постеры -- ловят её у себя, и там это осознанное решение, а не
+   * общее правило.
+   */
   return cached(`eventList:${season}`, config.ttl.static, async () => {
-    try {
-      const all = await events.getSeasonEvents(season);
-      const today = new Date().toISOString().slice(0, 10);
+    const all = await events.getSeasonEvents(season);
+    const today = new Date().toISOString().slice(0, 10);
 
-      return all
-        .map((event): SeasonEvent => {
-          const start = event.dateStart ? event.dateStart.slice(0, 10) : null;
-          const end = event.dateEnd ? event.dateEnd.slice(0, 10) : start;
+    return all
+      .map((event): SeasonEvent => {
+        const start = event.dateStart ? event.dateStart.slice(0, 10) : null;
+        const end = event.dateEnd ? event.dateEnd.slice(0, 10) : start;
 
-          const activity: SeasonEvent['activity'] =
-            start && end && start <= today && end >= today
-              ? 'live'
-              : start && start > today
-                ? 'upcoming'
-                : 'completed';
+        const activity: SeasonEvent['activity'] =
+          start && end && start <= today && end >= today
+            ? 'live'
+            : start && start > today
+              ? 'upcoming'
+              : 'completed';
 
-          return {
-            code: event.code,
-            name: event.name,
-            /**
-             * Название типа, а не его номер.
-             *
-             * В официальном списке рядом лежат `type` ("0") и `typeName`
-             * ("Non-Advancement"). Раньше сюда попадал номер, и в таблице в
-             * графе «Тип турнира» стоял ноль.
-             */
-            type: event.typeName ?? event.type,
-            start,
-            end,
-            /**
-             * Признака «есть матчи» официальный список не несёт. Считаем, что
-             * они есть у всего, что уже началось: до начала матчей не бывает,
-             * а после начала их отсутствие -- редкий случай отменённого
-             * турнира, и он виден по пустой таблице, а не по этому флагу.
-             */
-            hasMatches: activity !== 'upcoming',
-            venue: event.venue,
-            city: event.city,
-            state: event.stateprov,
-            country: event.country,
-            region: event.regionCode,
-            activity,
-            stream: event.liveStreamUrl,
-          };
-        })
-        .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
-    } catch {
-      return [];
-    }
+        return {
+          code: event.code,
+          name: event.name,
+          /**
+           * Название типа, а не его номер.
+           *
+           * В официальном списке рядом лежат `type` ("0") и `typeName`
+           * ("Non-Advancement"). Раньше сюда попадал номер, и в таблице в
+           * графе «Тип турнира» стоял ноль.
+           */
+          type: event.typeName ?? event.type,
+          start,
+          end,
+          /**
+           * Признака «есть матчи» официальный список не несёт. Считаем, что
+           * они есть у всего, что уже началось: до начала матчей не бывает,
+           * а после начала их отсутствие -- редкий случай отменённого
+           * турнира, и он виден по пустой таблице, а не по этому флагу.
+           */
+          hasMatches: activity !== 'upcoming',
+          venue: event.venue,
+          city: event.city,
+          state: event.stateprov,
+          country: event.country,
+          region: event.regionCode,
+          activity,
+          stream: event.liveStreamUrl,
+        };
+      })
+      .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
   });
 }
 
@@ -270,4 +280,29 @@ export async function getSeasonEventPage(
     states,
     types,
   };
+}
+
+/**
+ * Типы турниров, которые в сезоне действительно есть -- для фильтра рекордов.
+ *
+ * Тот же список, что у страницы турниров, и из того же кэша: сезон читается
+ * один раз за TTL, сколько бы страниц его ни спросило.
+ */
+export async function seasonEventTypes(season: number): Promise<string[]> {
+  const all = await loadSeasonEvents(season);
+  return [...new Set(all.map((event) => event.type).filter((value): value is string => !!value))].sort();
+}
+
+/**
+ * Коды турниров выбранных типов, или null -- значит фильтра нет.
+ *
+ * Рекорды лежат по командам и матчам, а тип турнира -- только в списке
+ * турниров: своего поля для него в этих таблицах нет. Поэтому фильтр
+ * превращается в список кодов, и рекорды режутся по нему.
+ */
+export async function eventCodesOfTypes(season: number, types: string[]): Promise<string[] | null> {
+  if (types.length === 0) return null;
+  const all = await loadSeasonEvents(season);
+  const wanted = new Set(types);
+  return all.filter((event) => event.type !== null && wanted.has(event.type)).map((event) => event.code);
 }

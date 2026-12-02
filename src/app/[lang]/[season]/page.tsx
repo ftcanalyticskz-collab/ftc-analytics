@@ -122,7 +122,11 @@ export default async function HomePage({ params }: PageProps) {
       {overview.records.length > 0 && (
         <section className="space-y-2 sm:space-y-3">
           <header className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[14px] font-bold uppercase tracking-[0.14em] text-ink">{t.landing.worldRecords}</h2>
+            {/* «World records» -- обещание, которое держится только когда
+                проход по миру закончен. Иначе это рекорд одного региона. */}
+            <h2 className="text-[14px] font-bold uppercase tracking-[0.14em] text-ink">
+              {overview.worldwide ? t.landing.worldRecords : t.records.title}
+            </h2>
             <LocaleLink
               href={`/${season}/records`}
               className="text-[13.5px] text-muted transition hover:text-crimsonText"
@@ -130,6 +134,12 @@ export default async function HomePage({ params }: PageProps) {
               {t.home.seeAll} {'→'}
             </LocaleLink>
           </header>
+
+          {!overview.worldwide && (
+            <p className="rounded-xl border border-flare/35 bg-flare/10 px-3 py-2 text-[13px] leading-relaxed text-flare">
+              {t.records.regionalOnly}
+            </p>
+          )}
 
           {/* The headline is the penalty-free match score, the figure records
               are actually kept on; the rest read as compact cards. */}

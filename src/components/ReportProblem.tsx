@@ -22,17 +22,40 @@ export function ReportProblem({
   body,
   instagram,
   email,
+  addLogoLabel,
+  addLogoBody,
+  missingLogo = false,
 }: {
   label: string;
   title: string;
   body: string;
   instagram: string;
   email: string;
+  addLogoLabel?: string;
+  addLogoBody?: string;
+  /**
+   * У команды нет логотипа ни у FIRST, ни у нас.
+   *
+   * Тогда рядом встаёт вторая кнопка, которая открывает это же окно. Своего
+   * окна ей не нужно: ответ один и тот же -- написать с аккаунта команды, --
+   * а два состояния на одну модалку развели бы их показания.
+   */
+  missingLogo?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
+      {missingLogo && addLogoLabel && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="h-9 rounded-lg border border-crimson/45 px-3 text-[12.5px] font-bold uppercase tracking-[0.08em] text-crimsonText transition hover:border-crimson hover:bg-crimson/10"
+        >
+          {addLogoLabel}
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -43,6 +66,14 @@ export function ReportProblem({
 
       <Modal open={open} onClose={() => setOpen(false)} title={title} size="md">
         <div className="space-y-3 px-1 py-1">
+          {/* Чего именно не хватает -- первой строкой: команда, пришедшая
+              сюда за логотипом, не должна выяснять требования перепиской. */}
+          {missingLogo && addLogoBody && (
+            <p className="rounded-xl border border-crimson/35 bg-crimson/10 px-3 py-2 text-[13.5px] leading-relaxed text-crimsonText">
+              {addLogoBody}
+            </p>
+          )}
+
           <p className="text-[13.5px] leading-relaxed text-muted">{body}</p>
 
           <div className="flex flex-col gap-2">

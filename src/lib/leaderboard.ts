@@ -33,6 +33,16 @@ export interface TeamRecordRow {
   npOpr: number | null;
   autoOpr: number | null;
   dcOpr: number | null;
+  /** Сколько набирал соперник при этой команде. Меньше -- лучше. */
+  dpr: number | null;
+  /** Вклад в разрыв по счёту: `totalOpr - dpr`. */
+  ccwm: number | null;
+  /**
+   * Сезонный рейтинг: сколько команда прибавляет альянсу к счёту сейчас, по
+   * всем её матчам сезона в порядке времени. Одинаковый во всех строках
+   * команды -- он не про турнир, а про сезон.
+   */
+  epa: number | null;
   /** Средний счёт матча без штрафных. */
   npAvg: number | null;
   rank: number | null;
@@ -56,7 +66,7 @@ export interface TeamRecordsPage {
   pages: number;
 }
 
-export const RECORD_SORTS = ['npOpr', 'autoOpr', 'dcOpr', 'npAvg', 'rank', 'record'] as const;
+export const RECORD_SORTS = ['npOpr', 'epa', 'autoOpr', 'dcOpr', 'ccwm', 'dpr', 'npAvg', 'rank', 'record'] as const;
 export type RecordSort = (typeof RECORD_SORTS)[number];
 
 export const PAGE_SIZE = 50;
@@ -80,6 +90,13 @@ function sortValue(row: ScanTeamRow, sort: RecordSort): number | null {
       return row.autoOpr;
     case 'dcOpr':
       return row.dcOpr;
+    case 'ccwm':
+      return row.ccwm;
+    case 'epa':
+      return row.epa;
+    // Пропущенные очки тем лучше, чем их меньше, поэтому знак перевёрнут.
+    case 'dpr':
+      return row.dpr == null ? null : -row.dpr;
     case 'npAvg':
       return row.npAvg;
     // Место на турнире тем лучше, чем меньше, поэтому знак перевёрнут.
@@ -98,6 +115,8 @@ export interface TeamRecordsQuery {
   sort?: RecordSort;
   desc?: boolean;
   region?: string;
+  /** Коды турниров, которыми ограничен рейтинг, или null -- без ограничения. */
+  codes?: string[] | null;
 }
 
 export async function getTeamRecords({
@@ -106,6 +125,7 @@ export async function getTeamRecords({
   sort = 'npOpr',
   desc = true,
   region = 'All',
+  codes = null,
 }: TeamRecordsQuery): Promise<TeamRecordsPage> {
   const current = Math.max(1, Math.floor(page));
   const skip = (current - 1) * PAGE_SIZE;
@@ -114,7 +134,17 @@ export async function getTeamRecords({
    * Сначала то, что посчитал фоновый проход: только там есть весь мир.
    * Если региона в базе ещё нет -- считаем его на месте, как и раньше.
    */
-  const source = (await storedTeamRows(season, region)) ?? (await scanSeason(season, region)).teams;
+  const all = (await storedTeamRows(season, region)) ?? (await scanSeason(season, region)).teams;
+
+  /**
+   * Фильтр по типу турнира приходит списком кодов.
+   *
+   * Место пересчитывается по тому, что осталось: «первый среди официальных
+   * турниров» -- отдельное утверждение, и подставлять в него место, занятое
+   * на товарищеской игре, нельзя.
+   */
+  const wanted = codes ? new Set(codes) : null;
+  const source = wanted ? all.filter((row) => wanted.has(row.eventCode)) : all;
 
   // Мировое место -- из той же базы. Регион её ещё не заполнил -- значит
   // прочерк: место в мире по одному региону не считается.
@@ -149,6 +179,9 @@ export async function getTeamRecords({
       npOpr: row.npOpr,
       autoOpr: row.autoOpr,
       dcOpr: row.dcOpr,
+      dpr: row.dpr,
+      ccwm: row.ccwm,
+      epa: row.epa,
       npAvg: row.npAvg,
       rank: row.rank,
       worldRank: world.get(row.teamNumber)?.rank ?? null,

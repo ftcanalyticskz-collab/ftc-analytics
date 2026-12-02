@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { currentSeason } from '@/lib/config';
 import { isKnownSeason } from '@/lib/seasons';
-import { refreshSeason, scanProgress } from '@/lib/seasonStore';
+import { refreshEpa, refreshSeason, scanProgress } from '@/lib/seasonStore';
 
 /**
  * Фоновый проход по сезону.
@@ -51,6 +51,17 @@ export async function GET(request: NextRequest) {
      * только другой выборки турниров.
      */
     const live = request.nextUrl.searchParams.get('live') === '1';
+
+    /**
+     * `epa=1` -- только пересчёт сезонного рейтинга, без обращений к FIRST.
+     *
+     * Обычно его делает сам проход после новой пачки матчей. Отдельный вызов
+     * нужен, когда база уже полная: гонять весь сезон заново ради одного
+     * числа не из чего.
+     */
+    if (request.nextUrl.searchParams.get('epa') === '1') {
+      return NextResponse.json({ season, epaTeams: await refreshEpa(season) });
+    }
 
     const result = await refreshSeason(season, {
       live,

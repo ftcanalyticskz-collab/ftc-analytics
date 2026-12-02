@@ -59,32 +59,49 @@ export function AwardsTimeline({
 
   return (
     <Panel title={`${title} (${awards.length})`} bodyClassName="space-y-4">
+      {/* Главные награды -- вымпелами, а не строчками списка.
+          Это то, что команда вешает на стену: год, название, турнир. Строкой
+          в общем перечне первое место за Inspire читалось наравне с третьим
+          местом за Think, хотя это разные вещи. */}
       {majors.length > 0 && (
-        <div className="space-y-2">
+        <div className="flex flex-wrap gap-2.5">
           {majors.map((award) => {
             const meta = awardMeta(award.name);
             const role = allianceRole(award.name, award.placement);
+            // Победа на турнире и судейская награда -- разного рода, и цвет
+            // здесь единственное, что их различает с одного взгляда.
+            const tournament = meta.category === 'tournament';
+
             return (
               <LocaleLink
                 key={`${award.season}-${award.eventCode}-${award.name}-${award.placement}`}
                 href={`/${award.season}/events/${award.eventCode}`}
-                className="flex items-center gap-3 rounded-xl border border-crimson/50 bg-gradient-to-r from-crimson/[0.14] to-transparent px-4 py-3 transition-all duration-150 hover:translate-x-1 hover:border-crimson"
+                title={award.eventName ?? award.eventCode}
+                className={cx(
+                  'group flex h-[8.5rem] w-[8.5rem] flex-col items-center gap-0.5 px-2 pb-8 pt-2.5 text-center transition-transform duration-150 hover:-translate-y-0.5',
+                  tournament
+                    ? 'bg-gradient-to-b from-[#1f5fa8] to-[#17497f]'
+                    : 'bg-gradient-to-b from-[#e2701a] to-[#c25510]',
+                )}
+                /* Вырез снизу делает из плитки вымпел; формой, а не картинкой,
+                   чтобы он не зависел от темы и масштаба. */
+                style={{ clipPath: 'polygon(0 0, 100% 0, 100% 86%, 50% 100%, 0 86%)' }}
               >
-                <span className="text-2xl" aria-hidden>
-                  {meta.icon}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold text-crimsonText">
-                    {role ? role.label[lang] : meta.label}
-                  </span>
-                  <span className="block truncate text-[13.5px] text-muted">{award.eventName ?? award.eventCode}</span>
+                <span className="nums text-[19px] font-black leading-none text-white">{award.season}</span>
+                {/* Название награды коротко; роль в альянсе -- кодом рядом.
+                    Полное «Winning Alliance -- Alliance Captain» занимало три
+                    строки и выдавливало отсюда название турнира. */}
+                <span className="text-[11px] font-black uppercase leading-tight tracking-[0.06em] text-white">
+                  {meta.label}
                 </span>
                 {role && (
-                  <span className="nums shrink-0 rounded bg-crimson/15 px-1.5 py-0.5 text-[12.5px] font-bold text-crimsonText">
+                  <span className="nums rounded bg-black/25 px-1.5 text-[10px] font-bold leading-[1.35] text-white">
                     {role.code}
                   </span>
                 )}
-                <span className="nums shrink-0 text-[13px] text-dim">{seasonInfo(award.season).years}</span>
+                <span className="line-clamp-2 text-[10.5px] leading-tight text-white/85">
+                  {award.eventName ?? award.eventCode}
+                </span>
               </LocaleLink>
             );
           })}
