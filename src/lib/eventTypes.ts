@@ -143,6 +143,30 @@ export function eventDifficulty(value: string | null | undefined): number | null
   return DIFFICULTY[canonical(value)] ?? null;
 }
 
+/**
+ * Турниры, с которых команды проходят дальше.
+ *
+ * Не то же самое, что «официальный». Лига-мит официален, но это один игровой
+ * день лиги: мест на следующий этап он не раздаёт, их раздаёт турнир лиги в
+ * конце. Скримидж, показательные игры и NonAdvancement -- тем более.
+ *
+ * Разница не теоретическая: без неё страница «кто проходит» считала, что с
+ * сентябрьского скримиджа в Астане четыре команды уже уехали дальше, и
+ * вычёркивала их из квоты настоящего отбора в ноябре.
+ */
+const ADVANCING = new Set([
+  'qualifier',
+  'leaguetournament',
+  'superqualifier',
+  'championship',
+  'firstchampionship',
+  'premier',
+]);
+
+export function eventAdvances(value: string | null | undefined): boolean {
+  return !!value && ADVANCING.has(canonical(value));
+}
+
 /** The short code FIRST uses on a schedule: QT, LM, FCMP. */
 const SHORT_CODE: Record<string, string> = {
   firstchampionship: 'FCMP',

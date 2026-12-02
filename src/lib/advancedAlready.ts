@@ -5,6 +5,7 @@ import { getEventPage } from './event';
 import { advancePoints } from './advancePoints';
 import { readAdminData } from './adminStore';
 import { countryCode } from './flags';
+import { eventAdvances } from './eventTypes';
 
 /**
  * Кто в этом сезоне уже занял место на следующий этап.
@@ -53,6 +54,8 @@ export async function teamsAlreadyAdvanced(
           row.country === event.country &&
           (!byState || !event.state || !row.state || row.state === event.state) &&
           row.activity === 'completed' &&
+          // Скримидж и показательные игры мест дальше не раздают.
+          eventAdvances(row.type) &&
           !!row.start &&
           row.start < event.start!,
       )

@@ -36,20 +36,25 @@ const INSPIRE_POINTS = [60, 30, 15];
 /** Остальные судейские награды: первое, второе, третье место. */
 const AWARD_POINTS = [12, 6, 3];
 
-/** Награды альянсов -- это плей-офф, и дважды они не считаются. */
-const PLAYOFF_AWARDS = /^(winner|finalist)/i;
-
 /**
- * Награды, которые вручают человеку, а не команде.
+ * Награды, за которые вообще даются очки -- таблица 6-1, на неё ссылается
+ * A211: «Only the awards specified in Table 6-1 ... are points-eligible».
  *
- * Мануал (4.1.4): очки даются только за судейские командные награды; за
- * награду не команде -- например, FIRST Leadership Award -- очков нет.
+ * Список, а не список исключений: исключения приходилось бы дописывать под
+ * каждое новое название, и они уже подводили. «Winning Alliance - Captain»
+ * не начинается со слова winner, поэтому мимо прежнего фильтра проходила
+ * награда за плей-офф и приносила команде лишние двенадцать очков поверх
+ * сорока, которые у неё и так были. «FIRST Leadership Award» начинается не
+ * с leadership, а с FIRST, и тоже проходила, хотя вручается не команде.
+ *
+ * Имя приходит от провайдера как есть: со спонсором («Innovate Award
+ * sponsored by RTX»), с местом («Think Award 2nd Place») и иногда с
+ * разметкой, поэтому ищем слово внутри строки, а не всю строку целиком.
  */
-const PERSONAL_AWARDS = /^(dean|compass|volunteer|leadership)/i;
+const SCORED_AWARDS = /\b(inspire|think|connect|reach|sustain|design|innovate|control|judges)\b/i;
 
-function normalize(type: string): string {
-  return type.toLowerCase().replace(/\s*award\s*$/, '').replace(/[^a-z]/g, '');
-}
+/** Inspire стоит отдельно от остальных: за него очков вчетверо больше. */
+const INSPIRE_AWARD = /\binspire\b/i;
 
 /** Приближение функции ошибок Абрамовица--Стегана, 7.1.26. */
 function erf(x: number): number {
@@ -179,32 +184,28 @@ function playoffPlaces(
 /**
  * Очки за альянс: двадцать один минус номер в очереди выбора.
  *
- * Капитан получает двадцать один минус номер своего альянса. Мануал (4.1.2)
- * оговаривает, что принявший приглашение получает столько же, сколько
- * капитан, пригласивший его в том же круге.
+ * Мануал (таблица 4-1) задаёт два числа, и они совпадают: капитан получает
+ * «21 минус номер альянса», приглашённый -- «21 минус номер приглашения».
+ * Раздел 4.1.2 говорит об этом прямо: принявший приглашение третьего
+ * альянса получает столько же, сколько сам третий альянс.
  *
- * Очередь идёт «змейкой»: в первом круге альянсы выбирают с первого по
- * последний, во втором -- наоборот. Поэтому второй выбор первого альянса
- * оказывается в конце очереди, а не рядом со своим капитаном.
+ * Номера приглашений и номера альянсов идут один в один, потому что круг
+ * выбора в FTC один: по 13.7.1 каждый капитан зовёт к себе ровно одну
+ * команду. Прежний код раскладывал приглашения «змейкой» на два круга --
+ * правила такого круга не знают, и на живых турнирах эта ветка никогда не
+ * срабатывала.
  *
  * Запасной робот в очереди выбора не стоит, и очков за альянс у него нет.
  */
 function alliancePoints(alliances: AllianceSelectionRow[]): Map<number, number> {
   const points = new Map<number, number>();
-  const count = alliances.length;
 
   for (const alliance of alliances) {
-    const seed = alliance.number;
+    const value = Math.max(0, ALLIANCE_BASE - alliance.number);
 
-    if (typeof alliance.captain === 'number') {
-      points.set(alliance.captain, Math.max(0, ALLIANCE_BASE - seed));
+    for (const team of [alliance.captain, ...alliance.picks]) {
+      if (typeof team === 'number') points.set(team, value);
     }
-
-    alliance.picks.forEach((team, round) => {
-      if (typeof team !== 'number') return;
-      const order = round % 2 === 0 ? round * count + seed : round * count + (count - seed + 1);
-      points.set(team, Math.max(0, ALLIANCE_BASE - order));
-    });
   }
 
   return points;
@@ -237,10 +238,11 @@ export function advancePoints({
 
   const awardPoints = new Map<number, number>();
   for (const award of awards) {
-    if (PLAYOFF_AWARDS.test(award.name) || PERSONAL_AWARDS.test(award.name)) continue;
-    if (award.person) continue;
+    // Награда без команды -- она просто не вручалась; с человеком -- не командная.
+    if (typeof award.teamNumber !== 'number' || award.person) continue;
+    if (!SCORED_AWARDS.test(award.name)) continue;
 
-    const table = normalize(award.name) === 'inspire' ? INSPIRE_POINTS : AWARD_POINTS;
+    const table = INSPIRE_AWARD.test(award.name) ? INSPIRE_POINTS : AWARD_POINTS;
     const points = table[award.series - 1];
     if (typeof points !== 'number') continue;
 
