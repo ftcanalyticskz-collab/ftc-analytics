@@ -11,8 +11,17 @@ import * as events from './providers/ftcEvents';
  * платит за них только первый заход на страницу.
  */
 
-/** Сколько заявок тянуть одновременно. */
-const CONCURRENCY = 8;
+/**
+ * Сколько заявок тянуть одновременно.
+ *
+ * Было 8: страница из 25 турниров шла четырьмя волнами, и при обычной
+ * латентности FIRST в 2-4 с на запрос это и давало те самые ~12-24 с на
+ * `/events?tab=upcoming` из аудита. 16 укладывает те же 25 турниров в две
+ * волны. Выше поднимать не стал: `getSeasonTeams` рядом уже предупреждает,
+ * что тридцать одновременных -- заявка на отказ по частоте у FIRST, и здесь
+ * та же граница.
+ */
+const CONCURRENCY = 16;
 
 export async function getEventTeamCounts(season: number, codes: string[]): Promise<Record<string, number>> {
   const wanted = [...new Set(codes)].filter(Boolean);
