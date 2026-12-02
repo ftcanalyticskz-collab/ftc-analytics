@@ -6,6 +6,7 @@ import { getCountryRanking, isCountrySort, sortCountries } from '@/lib/countryRa
 import { PageHeader } from '@/components/PageHeader';
 import { CountryTable } from '@/components/CountryTable';
 import { Badge, Panel, fmt } from '@/components/ui';
+import { NavIcon, type NavIconName } from '@/components/shell/NavIcon';
 
 /** Считается из сезонного хранилища, поэтому держится в кэше как рейтинг. */
 export const revalidate = 15;
@@ -41,10 +42,10 @@ export default async function CountriesPage({ params, searchParams }: PageProps)
             скольких команд они набраны и где проходит черта верхнего
             процента. Без последнего колонка «Top 1%» -- число без единицы. */}
         <Panel bodyClassName="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-3">
-          <Stat label={t.countries.sumCountries} value={rows.length.toLocaleString(locale)} tone="crimson" />
-          <Stat label={t.countries.sumRanked} value={ranking.rankedWorld.toLocaleString(locale)} />
+          <Stat icon="globe" label={t.countries.sumCountries} value={rows.length.toLocaleString(locale)} tone="crimson" />
+          <Stat icon="users" label={t.countries.sumRanked} value={ranking.rankedWorld.toLocaleString(locale)} />
           <div className="col-span-2 sm:col-span-1">
-            <Stat label={t.countries.sumCutoff} value={fmt(ranking.eliteCutoff, 1)} />
+            <Stat icon="trophy" label={t.countries.sumCutoff} value={fmt(ranking.eliteCutoff, 1)} />
           </div>
         </Panel>
 
@@ -55,14 +56,31 @@ export default async function CountriesPage({ params, searchParams }: PageProps)
 }
 
 /** Одно число над таблицей. */
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'crimson' }) {
+function Stat({
+  label,
+  value,
+  tone,
+  icon,
+}: {
+  label: string;
+  value: string;
+  tone?: 'crimson';
+  icon?: NavIconName;
+}) {
   return (
-    <div className="panel flex h-full flex-col justify-between px-2 py-1.5 sm:px-3 sm:py-2">
-      <div className="label leading-tight">{label}</div>
-      <div
-        className={`nums mt-0.5 text-[15px] font-bold tracking-tight sm:text-xl ${tone === 'crimson' ? 'text-crimsonText' : 'text-ink'}`}
-      >
-        {value}
+    <div className="panel flex h-full items-center gap-2.5 px-2 py-1.5 sm:px-3 sm:py-2">
+      {icon && (
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-panel2 text-muted sm:size-9">
+          <NavIcon name={icon} />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col justify-between">
+        <div className="label leading-tight">{label}</div>
+        <div
+          className={`nums mt-0.5 text-[15px] font-bold tracking-tight sm:text-xl ${tone === 'crimson' ? 'text-crimsonText' : 'text-ink'}`}
+        >
+          {value}
+        </div>
       </div>
     </div>
   );

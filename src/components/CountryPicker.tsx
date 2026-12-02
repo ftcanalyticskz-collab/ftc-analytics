@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { countryCode } from '@/lib/flags';
 import { Flag } from './Flag';
 import { cx } from './ui';
+import { NavIcon, type NavIconName } from './shell/NavIcon';
 
 /**
  * Country chooser with flags.
@@ -29,6 +30,7 @@ export function CountryPicker({
   pending,
   counts,
   locale,
+  icon,
 }: {
   countries: string[];
   value: string;
@@ -39,6 +41,7 @@ export function CountryPicker({
   /** How much each country holds, shown beside its name. */
   counts?: Record<string, number>;
   locale?: string;
+  icon?: NavIconName;
 }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -100,7 +103,10 @@ export function CountryPicker({
           лесенкой из подписей и полей разной высоты. */}
       {/* Подпись страны -- только на широком экране: на телефоне в одной
           строке с регионом ей места нет, а сама кнопка уже называет выбор. */}
-      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
+      <span className="hidden shrink-0 items-center gap-1.5 text-[13px] text-dim sm:flex">
+        {icon && <NavIcon name={icon} />}
+        {label}
+      </span>
 
       <button
         ref={trigger}

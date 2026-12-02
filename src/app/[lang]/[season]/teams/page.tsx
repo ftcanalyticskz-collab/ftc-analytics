@@ -14,6 +14,7 @@ import { MetricSwitch } from '@/components/MetricSwitch';
 import { TeamRecordsTable } from '@/components/TeamRecordsTable';
 import { EmptyState, EmptyAction } from '@/components/EmptyState';
 import { Badge, Panel, pct } from '@/components/ui';
+import { NavIcon, type NavIconName } from '@/components/shell/NavIcon';
 
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
@@ -132,12 +133,14 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
         {summary && (
           <div className="grid grid-cols-3 gap-1.5 border-t border-hairline px-2.5 pt-2.5 sm:grid-cols-4 sm:gap-3 sm:px-4 sm:pt-3">
             <Stat
+              icon="users"
               label={registered.length > 0 ? t.predict.sumRegistered : t.predict.sumTeamsHere}
               value={(registered.length > 0 ? registered.length : summary.ranked).toLocaleString(
                 lang === 'ru' ? 'ru-RU' : 'en-US',
               )}
             />
             <Stat
+              icon="chart"
               label={t.predict.sumShare}
               value={summary.share !== null && !globalView ? pct(summary.share, 1) : '--'}
             />
@@ -148,6 +151,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
             {!globalView && (
               <div className="hidden sm:block [&>div]:h-full">
                 <Stat
+                  icon="globe"
                   label={t.predict.sumWorldRanked}
                   value={summary.rankedWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
                 />
@@ -158,6 +162,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 не будет, вместо прочерка или выдуманного числа. */}
             {summary.activeWorld !== null && (
               <Stat
+                icon="calendar"
                 label={t.predict.sumActiveWorld}
                 value={summary.activeWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
               />
@@ -210,7 +215,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
  * Kept short on purpose: these are context for the table, and every row of
  * height they take is a team you cannot see without scrolling.
  */
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, icon }: { label: string; value: string; icon?: NavIconName }) {
   return (
     // На телефоне плитки занимали четверть экрана каждая: подпись в две
     // строки и число размером с заголовок. Здесь они тише, на широком
@@ -218,12 +223,19 @@ function Stat({ label, value }: { label: string; value: string }) {
     // `h-full` и столбец с распором: подпись «share of the ranked field»
     // переносится на вторую строку, и без этого её плитка была выше соседних,
     // а числа стояли на разной высоте.
-    <div className="panel flex h-full flex-col justify-between px-2 py-1.5 sm:px-3 sm:py-2">
-      <div className="label leading-tight">{label}</div>
-      <div
-        className="nums mt-0.5 text-[15px] font-bold tracking-tight text-ink sm:text-xl"
-      >
-        {value}
+    <div className="panel flex h-full items-center gap-2.5 px-2 py-1.5 sm:px-3 sm:py-2">
+      {icon && (
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-panel2 text-muted sm:size-9">
+          <NavIcon name={icon} />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col justify-between">
+        <div className="label leading-tight">{label}</div>
+        <div
+          className="nums mt-0.5 text-[15px] font-bold tracking-tight text-ink sm:text-xl"
+        >
+          {value}
+        </div>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import type { RegionGroup } from '@/lib/regions';
 import { countryOfRegion } from '@/lib/regions';
 import { CountryPicker } from './CountryPicker';
 import { cx } from './ui';
+import { NavIcon } from './shell/NavIcon';
 
 /**
  * Country, then the region inside it.
@@ -112,6 +113,7 @@ export function RegionCascade({
       {/* The same picker the events page uses: flags, a filter field and the
           size of each country beside its name. */}
       <CountryPicker
+        icon="globe"
         countries={listed.map((group) => group.country)}
         value={active?.country ?? ''}
         label={countryLabel}
@@ -129,7 +131,8 @@ export function RegionCascade({
         {/* На телефоне подписи нет вовсе: даже одно слово забирало треть
             строки, и «All regions» всё равно обрезалось. Список называет себя
             сам, а рядом стоящая страна подписана так же. */}
-        <span className="hidden shrink-0 text-[11.5px] text-dim sm:inline sm:text-[13px]">
+        <span className="hidden shrink-0 items-center gap-1.5 text-[11.5px] text-dim sm:inline-flex sm:text-[13px]">
+          <NavIcon name="pin" />
           {regionLabel}
         </span>
         <select

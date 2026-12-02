@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 import type { RecordSort } from '@/lib/leaderboard';
 import { cx } from './ui';
+import { NavIcon, type NavIconName } from './shell/NavIcon';
 
 /**
  * Which figure the ranking is by, as a segmented control.
@@ -80,7 +81,7 @@ export function MetricSwitch({
 
   return (
     <div className={cx('flex min-w-0 flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-3', pending && 'opacity-60')}>
-      <Group label={label}>
+      <Group label={label} icon="trophy">
         {METRICS.map((metric) => (
           <Pill key={metric.id} active={metric.id === sort} onClick={() => pick(metric.id)}>
             {metric.label}
@@ -91,7 +92,7 @@ export function MetricSwitch({
       {/* Which end of the ranking. It lived above the table, away from the
           figure it applies to; "ranked by auOPR, worst first" is one choice
           made in two halves, so the halves sit together. */}
-      <Group label={orderLabel} fixed>
+      <Group label={orderLabel} icon="sliders" fixed>
         <Pill active={desc} onClick={() => setDesc(true)}>
           {bestLabel}
         </Pill>
@@ -107,11 +108,13 @@ function Group({
   label,
   children,
   fixed,
+  icon,
 }: {
   label: string;
   children: React.ReactNode;
   /** Never shrinks: the order pills are two words and must stay readable. */
   fixed?: boolean;
+  icon?: NavIconName;
 }) {
   return (
     <div className={cx('flex min-w-0 items-center gap-2', fixed && 'shrink-0')}>
@@ -119,7 +122,10 @@ function Group({
           На телефоне «Ranked by» и «Order» занимали больше места, чем сами
           пилюли, и ряд не помещался в строку. Что означает выбор, видно по
           самим кнопкам. */}
-      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
+      <span className="hidden shrink-0 items-center gap-1.5 text-[13px] text-dim sm:flex">
+        {icon && <NavIcon name={icon} />}
+        {label}
+      </span>
       <div
         role="group"
         aria-label={label}
