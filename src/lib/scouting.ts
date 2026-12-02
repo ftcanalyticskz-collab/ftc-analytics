@@ -111,6 +111,104 @@ export interface ScoutPickRow {
   reason: PickReason;
 }
 
+/** Какую фазу партнёр закрывает -- ровно та, где у целевой команды дыра. */
+export type PartnerReason = 'auto' | 'tele' | 'endgame' | 'balanced';
+
+export interface PartnerRow {
+  teamNumber: number;
+  name: string | null;
+  npOpr: number | null;
+  autoOpr: number | null;
+  teleOpr: number | null;
+  endgameOpr: number | null;
+  /** Выше -- лучше; сравнимо только внутри одного события. */
+  compatibility: number;
+  reason: PartnerReason;
+  /** Сколько матчей сыграно -- насколько этим цифрам вообще можно верить. */
+  confidence: 'low' | 'medium' | 'high';
+  matches: number;
+}
+
+const CONFIDENCE_HIGH_MATCHES = 6;
+const CONFIDENCE_MEDIUM_MATCHES = 3;
+
+/** Закрытие дыры в слабой фазе весит больше общей силы, но не отменяет её. */
+const PARTNER_GAP_WEIGHT = 0.7;
+const PARTNER_OVERALL_WEIGHT = 1 - PARTNER_GAP_WEIGHT;
+
+function confidenceFor(matches: number): PartnerRow['confidence'] {
+  if (matches >= CONFIDENCE_HIGH_MATCHES) return 'high';
+  if (matches >= CONFIDENCE_MEDIUM_MATCHES) return 'medium';
+  return 'low';
+}
+
+/**
+ * С кем стыковаться: для данной команды -- остальные участники события,
+ * ранжированные по тому, насколько они закрывают её слабую фазу.
+ *
+ * Слабость ищется не в абсолютных цифрах, а в разрыве со средним по полю:
+ * команда с низким OPR вообще может быть ровной по фазам, и ей нужен просто
+ * сильный напарник, а не "специалист". Поэтому разрыв считается для каждой
+ * фазы отдельно, худшая и становится тем, что ищем в кандидатах.
+ *
+ * Уже разобранные по альянсам команды из списка убираются -- капитану нужны
+ * свободные, а не рейтинг турнира целиком.
+ */
+export function findPartners({
+  teamNumber,
+  teams,
+  alliances,
+}: {
+  teamNumber: number;
+  teams: EventTeamRow[];
+  alliances: AllianceSelectionRow[];
+}): PartnerRow[] {
+  const target = teams.find((row) => row.teamNumber === teamNumber);
+  if (!target) return [];
+
+  const taken = new Set<number>();
+  for (const alliance of alliances) {
+    if (alliance.captain !== null) taken.add(alliance.captain);
+    for (const pick of alliance.picks) taken.add(pick);
+    if (alliance.backup !== null) taken.add(alliance.backup);
+  }
+
+  const PHASES = ['autoOpr', 'teleOpr', 'endgameOpr'] as const;
+  const fieldMean: Record<(typeof PHASES)[number], number> = {
+    autoOpr: mean(teams.map((row) => row.autoOpr).filter((v): v is number => v !== null)) ?? 0,
+    teleOpr: mean(teams.map((row) => row.teleOpr).filter((v): v is number => v !== null)) ?? 0,
+    endgameOpr: mean(teams.map((row) => row.endgameOpr).filter((v): v is number => v !== null)) ?? 0,
+  };
+  const fieldOprSum = fieldMean.autoOpr + fieldMean.teleOpr + fieldMean.endgameOpr;
+
+  const gap = (phase: (typeof PHASES)[number]) => (target[phase] ?? fieldMean[phase]) - fieldMean[phase];
+  const weakPhase = PHASES.reduce((worst, phase) => (gap(phase) < gap(worst) ? phase : worst), PHASES[0]);
+  const hasGap = gap(weakPhase) < 0;
+
+  return teams
+    .filter((row) => row.teamNumber !== teamNumber && !taken.has(row.teamNumber))
+    .map((row) => {
+      // Насколько кандидат в этой же фазе обгоняет среднее по полю.
+      const coverage = hasGap ? (row[weakPhase] ?? fieldMean[weakPhase]) - fieldMean[weakPhase] : 0;
+      const overall = (row.opr ?? fieldOprSum) - fieldOprSum;
+      const compatibility = coverage * PARTNER_GAP_WEIGHT + overall * PARTNER_OVERALL_WEIGHT;
+
+      return {
+        teamNumber: row.teamNumber,
+        name: row.name,
+        npOpr: row.opr,
+        autoOpr: row.autoOpr,
+        teleOpr: row.teleOpr,
+        endgameOpr: row.endgameOpr,
+        compatibility,
+        reason: hasGap && coverage > 0 ? (weakPhase.replace('Opr', '') as PartnerReason) : 'balanced',
+        confidence: confidenceFor(row.matchesPlayed),
+        matches: row.matchesPlayed,
+      };
+    })
+    .sort((a, b) => b.compatibility - a.compatibility || a.teamNumber - b.teamNumber);
+}
+
 export interface EventScoutingData {
   pre: ScoutTeamRow[];
   qual: ScoutTeamRow[];

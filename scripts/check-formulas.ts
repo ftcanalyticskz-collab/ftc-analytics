@@ -9,6 +9,8 @@
  * Запуск: `npm run check:formulas`
  */
 import { computeOpr, type OprMatch } from '../src/lib/opr.ts';
+import { advancePoints, qualificationPoints } from '../src/lib/advancePoints.ts';
+import { findPartners } from '../src/lib/scouting.ts';
 
 const TEAMS = [101, 102, 103, 104, 105, 106];
 /** Сколько очков «на самом деле» приносит каждая команда. */
@@ -87,6 +89,128 @@ if (computeOpr([]).size !== 0) {
   failures += 1;
   console.log('FAIL пустой список матчей дал непустой результат');
 }
+
+
+/**
+ * Очки продвижения -- раздел 4 мануала BIOBUZZ (TU11).
+ *
+ * Сначала таблица 4-3: турнир на 28 команд, числа выписаны в самом мануале.
+ */
+const SAMPLE_28: Record<number, number> = {
+  1: 16, 2: 15, 3: 14, 4: 14, 12: 10, 13: 10, 14: 10, 25: 6, 26: 5, 27: 5, 28: 4,
+};
+for (const [rank, want] of Object.entries(SAMPLE_28)) {
+  near(`квалификация, 28 команд, место ${rank}`, qualificationPoints(Number(rank), 28), want);
+}
+
+/**
+ * Турнир на четыре альянса с именами наград ровно в том виде, в каком их
+ * отдаёт FIRST: со спонсором, с местом и с разметкой.
+ *
+ * Здесь ловятся три расхождения, из-за которых таблица выдавала не тех:
+ * Inspire за второе и третье место шёл по шкале обычной награды, награда за
+ * победу в плей-офф принималась за судейскую, а FIRST Leadership Award --
+ * за командную.
+ */
+const advance = advancePoints({
+  awards: [
+    { name: 'Inspire Award', teamNumber: 1, series: 1, person: null, source: 'first' },
+    { name: 'Inspire Award 2nd Place', teamNumber: 2, series: 2, person: null, source: 'first' },
+    { name: 'Inspire Award 3rd Place', teamNumber: 3, series: 3, person: null, source: 'first' },
+    { name: 'Innovate Award sponsored by RTX', teamNumber: 4, series: 1, person: null, source: 'first' },
+    { name: 'Winning Alliance - Captain', teamNumber: 1, series: 1, person: null, source: 'first' },
+    { name: 'Finalist Alliance - Captain', teamNumber: 2, series: 1, person: null, source: 'first' },
+    { name: '<i>FIRST</i> Leadership Award Semi-Finalists', teamNumber: 5, series: 1, person: null, source: 'first' },
+    { name: 'Safety Animation Award', teamNumber: 6, series: 1, person: null, source: 'first' },
+  ],
+  alliances: [
+    { number: 1, captain: 1, picks: [5], backup: null },
+    { number: 2, captain: 2, picks: [6], backup: null },
+    { number: 3, captain: 3, picks: [7], backup: null },
+    { number: 4, captain: 4, picks: [8], backup: null },
+  ],
+  matches: [],
+  ranking: [1, 2, 3, 4, 5, 6, 7, 8].map((teamNumber, index) => ({ teamNumber, rank: index + 1 })),
+});
+
+const got = new Map(advance.map((row) => [row.teamNumber, row]));
+// Inspire: 60 / 30 / 15, а не 12 / 6 / 3. За победу в плей-офф судейских очков нет.
+near('Inspire 1 место', got.get(1)?.award, 60);
+near('Inspire 2 место', got.get(2)?.award, 30);
+near('Inspire 3 место', got.get(3)?.award, 15);
+near('Innovate со спонсором в имени', got.get(4)?.award, 12);
+near('FIRST Leadership -- не командная', got.get(5)?.award, 0);
+near('Safety Animation -- не судится на турнире', got.get(6)?.award, 0);
+// Приглашённый получает столько же, сколько позвавший его капитан (4.1.2).
+for (const [captain, pick, seed] of [[1, 5, 1], [2, 6, 2], [3, 7, 3], [4, 8, 4]]) {
+  near(`капитан альянса ${seed}`, got.get(captain)?.alliance, 21 - seed);
+  near(`приглашённый альянса ${seed}`, got.get(pick)?.alliance, 21 - seed);
+}
+
+/**
+ * Partner Finder: придуманное поле из пяти команд, где известно заранее, кто
+ * кому нужен.
+ *
+ * Команда 1 (целевая) сильна в теле и слаба в авто -- 2 должна закрыть именно
+ * авто. Команда 5 сильнее всех везде, но уже разобрана по альянсам, и должна
+ * пропасть из списка несмотря на это.
+ */
+function team(
+  teamNumber: number,
+  opr: number,
+  autoOpr: number,
+  teleOpr: number,
+  endgameOpr: number,
+  matchesPlayed: number,
+) {
+  return {
+    teamNumber,
+    name: `Team ${teamNumber}`,
+    city: null,
+    country: null,
+    rank: null,
+    rankingPoints: 0,
+    wins: 0,
+    losses: 0,
+    ties: 0,
+    matchesPlayed,
+    avgScore: null,
+    maxScore: null,
+    opr,
+    autoOpr,
+    teleOpr,
+    endgameOpr,
+  };
+}
+
+const partnerField = [
+  team(1, 65, 5, 50, 10, 6), // целевая: слабый авто, сильное теле
+  team(2, 55, 40, 10, 5, 6), // закрывает авто -- должна быть первой
+  team(3, 50, 20, 20, 10, 3), // ровная, тоже выше среднего по авто, но слабее
+  team(4, 12, 5, 5, 2, 1), // слабая везде
+  team(5, 300, 100, 100, 100, 6), // сильнее всех, но уже в альянсе
+];
+
+const partners = findPartners({
+  teamNumber: 1,
+  teams: partnerField,
+  alliances: [{ number: 1, captain: 5, picks: [], backup: null }],
+});
+
+function equal(what: string, got: unknown, want: unknown): void {
+  const ok = got === want;
+  if (!ok) failures += 1;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}: ${JSON.stringify(got)} (ждали ${JSON.stringify(want)})`);
+}
+
+equal('partner finder: разобранная команда 5 исключена', partners.some((row) => row.teamNumber === 5), false);
+equal('partner finder: нашлись все свободные кандидаты', partners.length, 3);
+equal('partner finder: первый по совместимости -- 2', partners[0]?.teamNumber, 2);
+equal('partner finder: 2 закрывает именно авто', partners[0]?.reason, 'auto');
+equal('partner finder: 2 на высокой уверенности', partners[0]?.confidence, 'high');
+equal('partner finder: 3 на средней уверенности', partners.find((row) => row.teamNumber === 3)?.confidence, 'medium');
+equal('partner finder: 4 на низкой уверенности и без покрытия дыры', partners.find((row) => row.teamNumber === 4)?.reason, 'balanced');
+equal('partner finder: порядок -- 2 затем 3 затем 4', partners.map((row) => row.teamNumber).join(','), '2,3,4');
 
 console.log(failures === 0 ? '\nВсе формулы сошлись.' : `\nРасхождений: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);
