@@ -167,6 +167,16 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
         subtitle={`${counted.counts.all.toLocaleString(locale)} ${t.landing.eventsSub}`}
       />
 
+      {/* Поиск -- первым на странице, над счётчиками сезона и вкладками:
+          искать конкретный турнир приходят чаще, чем перебирать счётчики. */}
+      <div className="mb-4">
+        <EventSearch
+          initial={filters.q}
+          placeholder={t.events.searchPlaceholder}
+          clearLabel={t.events.searchClear}
+        />
+      </div>
+
       {/* Счётчики сезона строкой. Состояния берутся по всему сезону, а не по
           окну вкладок: «сыгранные» плюс «впереди» плюс «идут сейчас» должны
           давать ровно столько, сколько стоит в «всего». */}
@@ -192,14 +202,6 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
       {/* Page-level filters sit above the tabs: they narrow the season, not
           whichever tab happens to be open. */}
       <Panel className="mb-4" bodyClassName="space-y-2.5 py-2.5 sm:space-y-3 sm:py-3">
-        {/* Поиск первым: искать конкретный турнир приходят чаще, чем
-            перебирать страну и тип. */}
-        <EventSearch
-          initial={filters.q}
-          placeholder={t.events.searchPlaceholder}
-          clearLabel={t.events.searchClear}
-        />
-
         <EventFilters
           countries={data.countries}
           countryCounts={data.countryCounts}
