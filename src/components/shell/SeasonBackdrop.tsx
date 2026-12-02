@@ -43,6 +43,16 @@ const STARS_NEAR = [
   'radial-gradient(1.2px 1.2px at 240px 60px, var(--star) 50%, transparent)',
 ].join(', ');
 
+/**
+ * Большая Медведица: один рисунок, не плитка -- созвездие в небе одно, а не
+ * обои. Линия тоньше волоса и прозрачнее самих звёзд, потому что соединённые
+ * точки тянут взгляд сильнее, чем россыпь, а фону тянуть взгляд нельзя (см.
+ * комментарий в шапке файла). Сама svg -- обычный элемент DOM, а не
+ * data-URI, поэтому `var(--star)` в ней меняется вместе с темой как у любого
+ * другого узла на странице.
+ */
+const DIPPER_POINTS = '60,40 180,70 300,55 420,140 520,180 640,120 760,90';
+
 export function SeasonBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
@@ -53,6 +63,31 @@ export function SeasonBackdrop() {
         className="starfield starfield-near"
         style={{ backgroundImage: STARS_NEAR, backgroundSize: '260px 260px' }}
       />
+      <svg
+        style={{
+          position: 'absolute',
+          top: '4%',
+          right: '6%',
+          width: 380,
+          height: 220,
+          opacity: 0.55,
+          animation: 'star-drift 420s linear infinite',
+        }}
+        viewBox="0 0 800 220"
+      >
+        <polyline
+          points={DIPPER_POINTS}
+          fill="none"
+          stroke="var(--star)"
+          strokeWidth="1"
+          strokeLinecap="round"
+          opacity="0.22"
+        />
+        {DIPPER_POINTS.split(' ').map((point) => {
+          const [x, y] = point.split(',');
+          return <circle key={point} cx={x} cy={y} r="1.6" fill="var(--star)" />;
+        })}
+      </svg>
     </div>
   );
 }
