@@ -86,7 +86,11 @@ export default async function AboutPage({ params }: PageProps) {
             platform does not show them rather than inventing them.
           </p>
           <p>
-            What this site stores, and what it does not claim, is set out on the{' '}
+            How every computed figure on this site is calculated, and where it can mislead, is on the{' '}
+            <LocaleLink href="/methodology" className="text-crimsonText underline decoration-dotted">
+              Methodology
+            </LocaleLink>{' '}
+            page. What this site stores, and what it does not claim, is set out on the{' '}
             <LocaleLink href="/legal" className="text-crimsonText underline decoration-dotted">
               Legal &amp; Privacy
             </LocaleLink>{' '}

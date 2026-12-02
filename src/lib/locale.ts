@@ -7,7 +7,7 @@ import { CURRENT_SEASON, isKnownSeason } from './seasons';
  * Им сезон в адресе не нужен и был бы вреден: он обещал бы, что страница от
  * него зависит, и плодил бы для поисковика одинаковые копии под каждый год.
  */
-const SEASONLESS = ['/about', '/legal', '/api-docs', '/admin'];
+const SEASONLESS = ['/about', '/methodology', '/legal', '/api-docs', '/admin'];
 
 /**
  * Внутренняя ссылка с языком и сезоном в начале.

@@ -2,7 +2,7 @@ import { CURRENT_SEASON, isKnownSeason } from './seasons';
 import { DEFAULT_LANG, LANGS } from './i18n';
 
 /** Страницы, которым сезон в адресе не нужен. */
-const SEASONLESS = new Set(['about', 'legal', 'api-docs', 'admin']);
+const SEASONLESS = new Set(['about', 'methodology', 'legal', 'api-docs', 'admin']);
 
 /**
  * Окончательный вид адреса: `/{язык}/{сезон}/{раздел}`.

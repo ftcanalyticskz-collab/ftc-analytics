@@ -26,6 +26,7 @@ export type SectionId =
   | 'hub'
   | 'scouting'
   | 'about'
+  | 'methodology'
   | 'api';
 
 export interface NavSection {
@@ -179,6 +180,16 @@ export const NAV_SECTIONS: NavSection[] = [
     inSidebar: false,
     // What this site is, where its data comes from, and the legal page with it.
     owns: (pathname) => startsWith(pathname, '/about', '/legal'),
+  },
+  {
+    id: 'methodology',
+    href: '/methodology',
+    icon: 'book',
+    key: 'methodology',
+    accent: 'muted',
+    // Reference page, visited once -- same shelf as About, not the daily list.
+    inSidebar: false,
+    owns: (pathname) => startsWith(pathname, '/methodology'),
   },
   {
     id: 'api',

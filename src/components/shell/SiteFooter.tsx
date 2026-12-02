@@ -55,6 +55,9 @@ export function SiteFooter({ t }: { t: Dict }) {
           <LocaleLink href="/about" className="text-muted transition hover:text-ink">
             {t.nav.about}
           </LocaleLink>
+          <LocaleLink href="/methodology" className="text-muted transition hover:text-ink">
+            {t.nav.methodology}
+          </LocaleLink>
           <LocaleLink href="/api-docs" className="text-muted transition hover:text-ink">
             {t.nav.api}
           </LocaleLink>

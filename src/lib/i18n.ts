@@ -372,6 +372,7 @@ interface Dict {
     week: string;
     scouting: string;
     about: string;
+    methodology: string;
     api: string;
     reportIssue: string;
     discord: string;
@@ -1471,6 +1472,7 @@ const en: Dict = {
       'FIRST publishes no avatar for this team, so the tile shows the FIRST mark. Send a square PNG or SVG, at least 200×200, from the team’s own account and it goes up.',
     scouting: 'Scouting',
     about: 'About',
+    methodology: 'Methodology',
     api: 'API',
     reportIssue: 'Report Issue',
     discord: 'Discord',
@@ -1915,27 +1917,45 @@ const en: Dict = {
     derived: 'computed',
     derivedNote: 'calculated by this application',
     footer:
-      'Official results are never replaced by analytics: they live in separate fields and come from separate providers. A panel badged “computed” is an estimate, not a figure from the scoring system.',
+      'Official results are never replaced by analytics: they live in separate fields and come from separate providers. A panel badged “computed” is an estimate, not a figure from the scoring system. The ranking itself only offers the OPR family (npOPR/auOPR/teOPR/npAVG) — EPA, CCWM and DPR are kept out of it on purpose, since that exact set is another FTC site’s own signature metric, not something FIRST defines.',
     terms: [
       { term: 'Rank', source: 'official', what: 'Position in qualification. The top 4 become alliance captains.' },
       { term: 'RP', source: 'official', what: 'Ranking Points per match. A win is 3, a tie 1, plus bonuses for game objectives.' },
       { term: 'W-L-T', source: 'official', what: 'Wins-losses-ties. Always qualification only — that is what the standings rank on.' },
-      { term: 'OPR', source: 'scout', what: 'Points this team adds to its alliance on average — the headline strength metric.' },
-      { term: 'Auto / TeleOp / Endgame', source: 'scout', what: 'OPR split by match phase: autonomous, driver-controlled, and the final actions.' },
-      { term: 'EPA', source: 'derived', what: 'Points above the season median, computed here from OPR.' },
       {
-        term: 'Power Score',
-        source: 'derived',
-        what: '0–100: 30% EPA, 25% win rate, 20% average score, 15% reliability, 10% recent form. 90+ Elite, 80+ Strong, 70+ Competitive, 60+ Average, below that Developing.',
+        term: 'OPR (npOPR / auOPR / teOPR)',
+        source: 'scout',
+        what: 'Points this team adds to its alliance on average, solved by least squares from every qualification match it played — split by total, autonomous and tele-op. npOPR excludes points the opponent gave away by committing fouls, which is why it is the figure used for ranking.',
       },
-      { term: 'Reliability', source: 'derived', what: 'How repeatable the output is: 100% means the same score every match.' },
-      { term: 'Recent form', source: 'derived', what: 'The last 5 matches, weighted toward the newest, adjusted for opponent strength.' },
-      { term: 'Threat', source: 'derived', what: 'Opponent danger by Power Score: Critical, High, Moderate, Low, Minimal.' },
-      { term: 'Synergy', source: 'derived', what: '0–100: whether the robots cover different phases or duplicate one role.' },
       {
-        term: 'Win chance',
+        term: 'npAVG',
+        source: 'scout',
+        what: "The team's average penalty-free alliance score across its matches — simpler than OPR, and a useful check against it when OPR looks skewed by a small sample.",
+      },
+      {
+        term: 'DPR / CCWM',
+        source: 'scout',
+        what: 'DPR is what opponents scored, on average, with this team on the field — lower is better defense, though FTC fields are divided so it reads more as "strength of schedule" than direct interference. CCWM is OPR minus DPR: contribution to the scoring margin rather than to the score itself. Both are computed but kept out of the public ranking (see note below).',
+      },
+      {
+        term: 'Event / field strength',
         source: 'derived',
-        what: 'Probability of winning: summed OPR gives the expected score, reliability gives the spread. Confidence says how much to trust the prediction itself.',
+        what: 'A 1–5 star rating of how strong the field at an event was, from the average npOPR of teams that actually competed there — measured against every other event of the season, not an absolute score. Needs at least 10 events played and 4 teams at the event to rate at all; shown as provisional when most teams have no current-season OPR yet.',
+      },
+      {
+        term: 'Advancement points',
+        source: 'derived',
+        what: 'Qualification + alliance-selection + playoff + award points, by FIRST’s own Table 4-1 formula for this season’s game manual — the same points that decide who actually advances to the next event. This is arithmetic on official results, not an opinion of ours.',
+      },
+      {
+        term: 'Partner Finder compatibility',
+        source: 'derived',
+        what: 'Ranks an event’s unpicked teams for a given captain by how much each covers that team’s weakest scoring phase against the field average, plus a share of overall strength. The confidence label (low/medium/high) is just how many matches the candidate has played — few matches, don’t trust the number yet.',
+      },
+      {
+        term: 'Alliance Simulator / prediction confidence',
+        source: 'derived',
+        what: 'A forecast alliance score is the sum of each side’s npOPR; the win margin is checked against how far real alliance scores at that event (or season-wide, for hand-picked pairings) actually spread. Confidence combines how far apart the two sides are relative to that spread, how many matches the model has to learn from, and how much the thinner side has played — never a bare coin-flip number.',
       },
     ],
   },
