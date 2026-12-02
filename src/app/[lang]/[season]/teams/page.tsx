@@ -81,6 +81,9 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
         }
       : records;
 
+  /** No region filter and no event roster -- "world" and "here" are the same number. */
+  const globalView = registered.length === 0 && region === 'All';
+
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
@@ -136,18 +139,20 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
             />
             <Stat
               label={t.predict.sumShare}
-              value={summary.share !== null && registered.length === 0 ? pct(summary.share, 1) : '--'}
+              value={summary.share !== null && !globalView ? pct(summary.share, 1) : '--'}
             />
-            {/* На телефоне плиток три, на широком экране четыре.
-                В три ряда они читаются с одного взгляда; четвёртая, «сколько
-                команд в мировом рейтинге», на телефоне уводила строку во
-                второй ряд и повторяла первую плитку при общем фильтре. */}
-            <div className="hidden sm:block [&>div]:h-full">
-              <Stat
-                label={t.predict.sumWorldRanked}
-                value={summary.rankedWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
-              />
-            </div>
+            {/* «Сколько команд в мировом рейтинге» -- то же число, что первая
+                плитка, пока нет своего фильтра региона: показывать его рядом
+                значит повторяться. Прежде это прятали только на телефоне;
+                на широком экране плитка всё равно дублировала первую. */}
+            {!globalView && (
+              <div className="hidden sm:block [&>div]:h-full">
+                <Stat
+                  label={t.predict.sumWorldRanked}
+                  value={summary.rankedWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
+                />
+              </div>
+            )}
 
             {/* Числа «активных команд в мире» у FIRST нет -- плитки просто
                 не будет, вместо прочерка или выдуманного числа. */}
