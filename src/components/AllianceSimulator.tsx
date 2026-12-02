@@ -3,9 +3,11 @@
 import { LocaleLink } from '@/components/LocaleLink';
 import { SearchIcon, SearchWrap, searchFieldClass } from './SearchField';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import type { SimAlliance, SimReason, Simulation } from '@/lib/simulator';
 import {
   clearPast,
+  parseTeamList,
   readPast,
   readRecentTeams,
   rememberPast,
@@ -59,6 +61,8 @@ export interface SimulatorLabels {
   historyEmpty: string;
   historyOpen: string;
   historyClear: string;
+  share: string;
+  shared: string;
   winChance: string;
   expected: string;
   rows: { opr: string; auto: string; teleop: string; endgame: string; form: string; schedule: string };
@@ -156,6 +160,45 @@ export function AllianceSimulator({
     };
   }, [season]);
 
+  /**
+   * A shared pairing, read once from `?red=1,2&blue=3,4` on the URL a
+   * teammate sent.
+   *
+   * Only numbers travel in the link; names come back from the same search
+   * endpoint the favourites lookup above already uses, so a shared link still
+   * reads as team names rather than bare numbers once it loads.
+   */
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const redShared = parseTeamList(searchParams.get('red'));
+    const blueShared = parseTeamList(searchParams.get('blue'));
+    if (redShared.length === 0 && blueShared.length === 0) return;
+
+    let cancelled = false;
+
+    Promise.all(
+      [...redShared, ...blueShared].map((number) =>
+        fetch(`/api/search?q=${number}&season=${season}`)
+          .then((response) => (response.ok ? response.json() : null))
+          .then((hits: { teams?: SimTeam[] } | null) => hits?.teams?.find((team) => team.number === number))
+          .then((found) => found ?? { number, name: null, country: null })
+          .catch(() => ({ number, name: null, country: null }) as SimTeam),
+      ),
+    ).then((teams) => {
+      if (cancelled) return;
+      const byNumber = new Map(teams.map((team) => [team.number, team]));
+      const seats = (numbers: number[]) => [0, 1].map((index) => (numbers[index] !== undefined ? (byNumber.get(numbers[index]) ?? null) : null));
+      if (redShared.length > 0) setRed(seats(redShared));
+      if (blueShared.length > 0) setBlue(seats(blueShared));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+    // Read once, from the link that opened the page -- not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const redNumbers = red.filter(Boolean).map((team) => team!.number);
   const blueNumbers = blue.filter(Boolean).map((team) => team!.number);
   const ready = redNumbers.length > 0 && blueNumbers.length > 0;
@@ -252,22 +295,35 @@ export function AllianceSimulator({
           {labels.intro}
         </p>
 
-        {/* The history is a button rather than a list: it is worth having, and
-            it is not worth the space it would take open by default. */}
-        <button
-          type="button"
-          onClick={() => setShowPast((open) => !open)}
-          aria-expanded={showPast}
-          className={cx(
-            'shrink-0 rounded-lg border px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.08em] transition',
-            showPast
-              ? 'border-crimson bg-crimsonDeep text-white'
-              : 'border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Only worth offering once there is a pairing to send -- an empty
+              link would just ask the other end to fill in what this one has. */}
+          {ready && (
+            <ShareLink
+              red={redNumbers}
+              blue={blueNumbers}
+              label={labels.share}
+              done={labels.shared}
+            />
           )}
-        >
-          {labels.history}
-          {past.length > 0 && <span className="nums ml-1.5 opacity-70">{past.length}</span>}
-        </button>
+
+          {/* The history is a button rather than a list: it is worth having, and
+              it is not worth the space it would take open by default. */}
+          <button
+            type="button"
+            onClick={() => setShowPast((open) => !open)}
+            aria-expanded={showPast}
+            className={cx(
+              'shrink-0 rounded-lg border px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.08em] transition',
+              showPast
+                ? 'border-crimson bg-crimsonDeep text-white'
+                : 'border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
+            )}
+          >
+            {labels.history}
+            {past.length > 0 && <span className="nums ml-1.5 opacity-70">{past.length}</span>}
+          </button>
+        </div>
       </div>
 
       {showPast && (
@@ -599,6 +655,45 @@ function explain(result: Simulation, labels: SimulatorLabels): string {
 /** Only the three fields the history needs, off whatever the API returned. */
 function strip(team: { number: number; name: string | null; country: string | null }): SimTeam {
   return { number: team.number, name: team.name, country: team.country };
+}
+
+/**
+ * "Share": puts the current pairing on the page's own URL and copies that to
+ * the clipboard, so a teammate who opens it sees these four teams already
+ * seated. The scenario never leaves the URL -- no server record is created --
+ * matching the rest of this panel's history, which also never leaves the
+ * device unless someone chooses to send it.
+ */
+function ShareLink({
+  red,
+  blue,
+  label,
+  done,
+}: {
+  red: number[];
+  blue: number[];
+  label: string;
+  done: string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('red', red.join(','));
+        url.searchParams.set('blue', blue.join(','));
+        void navigator.clipboard?.writeText(url.toString()).then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        });
+      }}
+      className="rounded-lg border border-hairline px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
+    >
+      {copied ? done : label}
+    </button>
+  );
 }
 
 /**

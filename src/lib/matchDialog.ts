@@ -111,6 +111,8 @@ export function simulatorLabels(t: Dict): SimulatorLabels {
     historyEmpty: t.predict.simHistoryEmpty,
     historyOpen: t.predict.simHistoryOpen,
     historyClear: t.predict.simHistoryClear,
+    share: t.predict.simShare,
+    shared: t.predict.simShared,
     winChance: t.predict.winChance,
     expected: t.predict.expected,
     rows: {

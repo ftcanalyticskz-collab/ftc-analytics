@@ -11,6 +11,7 @@
 import { computeOpr, type OprMatch } from '../src/lib/opr.ts';
 import { advancePoints, qualificationPoints } from '../src/lib/advancePoints.ts';
 import { findPartners } from '../src/lib/scouting.ts';
+import { parseTeamList } from '../src/lib/simMemory.ts';
 
 const TEAMS = [101, 102, 103, 104, 105, 106];
 /** Сколько очков «на самом деле» приносит каждая команда. */
@@ -211,6 +212,18 @@ equal('partner finder: 2 на высокой уверенности', partners[0
 equal('partner finder: 3 на средней уверенности', partners.find((row) => row.teamNumber === 3)?.confidence, 'medium');
 equal('partner finder: 4 на низкой уверенности и без покрытия дыры', partners.find((row) => row.teamNumber === 4)?.reason, 'balanced');
 equal('partner finder: порядок -- 2 затем 3 затем 4', partners.map((row) => row.teamNumber).join(','), '2,3,4');
+
+/**
+ * Shared-link team list: what a `?red=` or `?blue=` value decodes to.
+ *
+ * The only input here is a URL someone pasted in, so the edge cases are
+ * tampering and typos, not the app's own output.
+ */
+equal('shared link: обычный список', parseTeamList('30030,19163').join(','), '30030,19163');
+equal('shared link: пусто -- пустой список', parseTeamList('').length, 0);
+equal('shared link: null -- пустой список', parseTeamList(null).length, 0);
+equal('shared link: мусор отфильтрован', parseTeamList('30030,abc,,19163').join(','), '30030,19163');
+equal('shared link: ноль и отрицательные отфильтрованы', parseTeamList('0,-5,19163').join(','), '19163');
 
 console.log(failures === 0 ? '\nВсе формулы сошлись.' : `\nРасхождений: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

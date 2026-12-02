@@ -110,6 +110,21 @@ export function rememberPast(entry: SimPast): SimPast[] {
   return next;
 }
 
+/**
+ * Team numbers out of a shared link's `?red=1,2` style query value.
+ *
+ * Pure so it can be tested without a browser: the one way this parsing goes
+ * wrong is a malformed or tampered-with link, not anything the app itself
+ * writes, so it is worth a fixed-input check same as a scoring formula.
+ */
+export function parseTeamList(value: string | null | undefined): number[] {
+  if (!value) return [];
+  return value
+    .split(',')
+    .map((entry) => Number.parseInt(entry, 10))
+    .filter((entry) => Number.isInteger(entry) && entry > 0);
+}
+
 export function clearPast(): SimPast[] {
   try {
     window.localStorage.removeItem(PAST_KEY);

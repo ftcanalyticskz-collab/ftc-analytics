@@ -543,6 +543,8 @@ interface Dict {
     simHistoryEmpty: string;
     simHistoryOpen: string;
     simHistoryClear: string;
+    simShare: string;
+    simShared: string;
     paTitle: string;
     paConfidence: string;
     paConfidenceNote: string;
@@ -1696,6 +1698,8 @@ const en: Dict = {
     simHistoryEmpty: 'Nothing predicted yet.',
     simHistoryOpen: 'Open again',
     simHistoryClear: 'Clear history',
+    simShare: 'Share',
+    simShared: 'Link copied',
     paTitle: 'Prediction analysis',
     paConfidence: 'Prediction confidence',
     paConfidenceNote:
