@@ -3,6 +3,7 @@ import { config } from './config';
 import { oprFromMatches } from './eventAnalytics';
 import { loadSeasonEvents, type SeasonEvent } from './eventList';
 import * as events from './providers/ftcEvents';
+import { COUNTRY_SENTINEL } from './regions';
 import { loadMatches, loadRankings, newSyncStats } from './sync';
 import type { MatchRecord } from './types';
 
@@ -272,8 +273,12 @@ export async function scanSeason(season: number, region: string): Promise<Season
 
   return cached(`seasonScan:${season}:${region}`, config.ttl.static, async () => {
     const all = await loadSeasonEvents(season);
+    // Whole-country picks (`UnitedStates`, `Canada`) are not a provider region
+    // code -- no event carries one literally, same reasoning as
+    // `regionWhere` in seasonStore.ts.
+    const country = COUNTRY_SENTINEL[region];
     const list = all
-      .filter((event) => event.region === region && event.activity !== 'upcoming')
+      .filter((event) => (country ? event.country === country : event.region === region) && event.activity !== 'upcoming')
       .sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))
       .slice(0, MAX_EVENTS);
 

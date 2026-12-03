@@ -192,9 +192,11 @@ export function groupRegions(codes: string[]): RegionGroup[] {
     }
 
     if (CANADA.has(code)) {
-      // Canada has no country-wide code in the enum, so its own first
-      // subdivision stands in when the whole country is chosen.
-      const group = ensure(code, 'Canada');
+      // Canada has no country-wide region code from the provider either, same
+      // as the US -- its own sentinel, not a borrowed province code (that
+      // resolved "Canada" to whichever province happened to sort first, see
+      // COUNTRY_SENTINEL below for how the sentinel is actually filtered by).
+      const group = ensure('Canada', 'Canada');
       group.subdivisions.push({ code, name: regionName(code) });
       continue;
     }
@@ -217,3 +219,13 @@ export function countryOfRegion(groups: RegionGroup[], code: string): RegionGrou
     groups.find((group) => group.code === code || group.subdivisions.some((entry) => entry.code === code)) ?? null
   );
 }
+
+/**
+ * Whole-country picks (`UnitedStates`, `Canada`) are not a provider region
+ * code at all -- no row has `region` set to either string. `storedTeamRows`
+ * filters by the row's own `country` field instead when it sees one of these.
+ */
+export const COUNTRY_SENTINEL: Record<string, string> = {
+  UnitedStates: 'USA',
+  Canada: 'Canada',
+};

@@ -3,6 +3,7 @@ import { config } from './config';
 import { liveDb } from './db';
 import { createEpa } from './epa';
 import { loadSeasonEvents, type SeasonEvent } from './eventList';
+import { COUNTRY_SENTINEL } from './regions';
 import { scanEvent, scanSeason, type ScanAllianceRow, type ScanTeamRow } from './seasonScan';
 
 /**
@@ -318,6 +319,19 @@ export async function refreshEpa(season: number): Promise<number> {
  * пачки, что попала на экран. Весь сезон мира -- это около двадцати тысяч
  * строк, один запрос раз в четверть часа.
  */
+/**
+ * A region filter for a stored-row query, the one place both tables need it.
+ *
+ * `region` is the provider's own per-event code (`USTXCE`, `CAAB`...) -- rows
+ * never carry `UnitedStates` or `Canada` literally, so those whole-country
+ * sentinels have to go through the row's own `country` field instead.
+ */
+function regionWhere(region: string): { region: string } | { country: string } | Record<string, never> {
+  if (!region || region === 'All') return {};
+  const country = COUNTRY_SENTINEL[region];
+  return country ? { country } : { region };
+}
+
 export async function storedTeamRows(season: number, region: string): Promise<ScanTeamRow[] | null> {
   const db = await liveDb();
   if (!db) return null;
@@ -325,7 +339,7 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
   return cached(`storedTeams:${season}:${region}`, config.ttl.static, async () => {
     try {
       const rows = await db.seasonTeamStat.findMany({
-        where: { season, ...(region && region !== 'All' ? { region } : {}) },
+        where: { season, ...regionWhere(region) },
       });
       if (rows.length === 0) return null;
 
@@ -392,7 +406,7 @@ export async function storedMatchPage(
 
   const where = {
     season,
-    ...(region && region !== 'All' ? { region } : {}),
+    ...regionWhere(region),
     // Фильтр по типу турнира: своего поля для типа здесь нет, поэтому он
     // приходит списком кодов. Турниров в сезоне тысячи, а не сотни тысяч,
     // так что список целиком уходит в запрос.
