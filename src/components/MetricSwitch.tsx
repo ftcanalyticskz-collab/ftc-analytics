@@ -129,7 +129,7 @@ function Group({
       <div
         role="group"
         aria-label={label}
-        className="scroll-thin flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-xl border border-hairline bg-panel2 p-0.5"
+        className="scroll-thin flex min-w-0 w-fit max-w-full gap-0.5 overflow-x-auto rounded-xl border border-hairline bg-panel2 p-0.5"
       >
         {children}
       </div>
