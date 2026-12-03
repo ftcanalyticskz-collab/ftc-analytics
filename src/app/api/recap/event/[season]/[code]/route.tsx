@@ -9,11 +9,14 @@ import { teamTag } from '@/components/ui';
 import {
   Avatar,
   C,
+  Eyebrow,
+  Place,
   POST_H,
   POST_W,
   PostFooter,
   PostFrame,
   PostHeader,
+  Score,
   cleanName,
   dateRange,
   num,
@@ -22,13 +25,13 @@ import {
 /**
  * Итоги турнира картинкой, 1080x1350.
  *
- * Отвечает на три вопроса, которые задают после турнира, и ровно в том
- * порядке, в каком их задают: кто выиграл, кто выходит дальше, кто был
- * сильнее всех по игре.
- *
- * Вёрстка повторяет формат, который в этой нише уже вылежан: порядок блоков
- * совпадает с порядком вопросов, и выдумывать свой ради непохожести значило
- * бы ухудшить ради непохожести. Знак, домен и палитра -- наши.
+ * Отвечает на три вопроса, которые задают после турнира: кто выиграл, кто
+ * выходит дальше, кто был сильнее всех по игре. Финал -- одна карточка,
+ * победитель над финалистом, а не два одинаковых блока рядом: это разные
+ * по важности места, и бланк должен это читаться без подписи. Обе таблицы
+ * ниже -- не сетка одинаковых клеток с числом и подписью под ним, а ранг:
+ * большая цифра на полосе (видно сразу, у кого сколько) и одна строка
+ * разбора под именем вместо шести подписанных ячеек.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,143 +39,100 @@ export const dynamic = 'force-dynamic';
 /**
  * Сколько строк в каждой таблице.
  *
- * Семь -- это обычный размер списка проходящих с квалификационного турнира, и
+ * Семь -- обычный размер списка проходящих с квалификационного турнира, и
  * обрезать его на четырёх значило бы оставить за кадром три команды, которые
- * на самом деле прошли. Под верхний OPR тогда остаётся четыре строки: на
- * высоте 1350 эти две таблицы делят один и тот же остаток.
+ * на самом деле прошли. Три строки под верхний OPR -- то, что остаётся на
+ * высоте 1350, когда под каждой строкой продвижения есть ещё и строка
+ * разбора (крупный шрифт числа «геройской» строки Score там не нужен --
+ * компактный вариант и держит три строки без наезда на подпись внизу).
  */
 const ADVANCE_ROWS = 7;
-const TOP_OPR_ROWS = 4;
+const TOP_OPR_ROWS = 3;
 /** Столько же строк, но когда таблица продвижения не рисуется вовсе. */
 const TOP_OPR_ROWS_ALONE = 13;
 
-/** Колонки таблицы продвижения: шапка и строки берут ширины отсюда. */
-const ADV = [
-  { label: 'npOPR', width: 96 },
-  { label: 'QUAL', width: 86 },
-  { label: 'ALLIANCE', width: 100 },
-  { label: 'PLAYOFF', width: 88 },
-  { label: 'AWARD', width: 132 },
-  { label: 'TOTAL', width: 88 },
-] as const;
-
-/** Колонки таблицы OPR. */
-const OPR = [
-  { label: 'npOPR', width: 96 },
-  { label: 'auOPR', width: 92 },
-  { label: 'teOPR', width: 92 },
-  { label: 'RECORD', width: 104 },
-  { label: 'QUAL RANK', width: 118 },
-] as const;
-
-function Head({ title, note, cols }: { title: string; note?: string; cols: readonly { label: string; width: number }[] }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', padding: '0 14px 7px' }}>
-      <span style={{ fontSize: 21, fontFamily: 'Archivo', color: C.onDark, letterSpacing: 1 }}>{title}</span>
-      {note && (
-        <span style={{ fontSize: 18, fontFamily: 'Archivo', color: C.red, marginLeft: 11 }}>{note}</span>
-      )}
-      <span style={{ display: 'flex', marginLeft: 'auto', gap: 0 }}>
-        {cols.map((col) => (
-          <span
-            key={col.label}
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              width: col.width,
-              fontSize: 15,
-              fontFamily: 'Archivo',
-              color: C.onDarkMuted,
-              letterSpacing: 0.8,
-            }}
-          >
-            {col.label}
-          </span>
-        ))}
-      </span>
-    </div>
-  );
+/** Разбор очков продвижения в одну строку вместо отдельной ячейки на каждое. */
+function advanceBreakdown(
+  row: { qual: number; qualRank: number | null; alliance: number | null; playoff: number; award: number },
+  seed: number | null,
+  playoffResult: string | null,
+  awardLabel: string | null,
+): string {
+  const parts: string[] = [`Qual ${row.qualRank === null ? row.qual : `#${row.qualRank}`}`];
+  if (seed !== null) parts.push(`Alliance ${seed}`);
+  if (playoffResult) parts.push(playoffResult);
+  if (awardLabel) parts.push(awardLabel);
+  return parts.join('  ·  ');
 }
 
-/** Ячейка с числом и мелкой подписью под ним -- как на бланке. */
-function Cell({
-  width,
-  value,
-  note,
-  lead,
-}: {
-  width: number;
-  value: string;
-  note?: string | null;
-  lead?: boolean;
-}) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', width }}>
-      <span
-        style={{
-          fontSize: lead ? 27 : 24,
-          fontFamily: 'Archivo',
-          color: lead ? C.red : C.ink,
-          lineHeight: 1.05,
-        }}
-      >
-        {value}
-      </span>
-      {note && <span style={{ fontSize: 14, color: C.muted, lineHeight: 1.2 }}>{note}</span>}
-    </div>
-  );
+function oprBreakdown(row: {
+  autoOpr: number | null;
+  teleOpr: number | null;
+  endgameOpr: number | null;
+  wins: number;
+  losses: number;
+  rank: number | null;
+}): string {
+  const parts = [
+    `Auto ${num(row.autoOpr, 1)}`,
+    `Tele ${num(row.teleOpr === null ? null : row.teleOpr + (row.endgameOpr ?? 0), 1)}`,
+    `${row.wins}-${row.losses}`,
+  ];
+  if (row.rank !== null) parts.push(`Rank #${row.rank}`);
+  return parts.join('  ·  ');
 }
 
-function Row({
+/** Строка ранга: место, аватар, имя, разбор под ним, большое число на полосе справа. */
+function RankRow({
   place,
   teamNumber,
   name,
   avatar,
-  children,
+  breakdown,
+  value,
+  unit,
+  share,
+  hero,
 }: {
   place: number;
   teamNumber: number;
   name: string;
   avatar: string | undefined;
-  children: React.ReactNode;
+  breakdown: string;
+  value: string;
+  unit: string;
+  share: number;
+  /** Первая строка таблицы -- чуть крупнее, как первая полоса на бланке. */
+  hero?: boolean;
 }) {
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 11,
-        padding: '7px 14px 7px 8px',
+        gap: 12,
+        padding: '8px 16px 8px 10px',
         borderRadius: 14,
-        background: C.card,
-        border: '1px solid #ece6d0',
-        boxShadow: '0 2px 4px rgba(0,0,0,0.09)',
+        background: hero ? C.cardHi : C.card,
+        border: `1px solid ${hero ? C.heroEdge : C.line}`,
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          background: place === 1 ? C.red : C.ink,
-          color: '#ffffff',
-          fontSize: 20,
-          fontFamily: 'Archivo',
-        }}
-      >
-        {place}
-      </div>
-      <Avatar src={avatar} tag={teamTag(name, teamNumber)} size={38} />
+      <Place n={place} size={hero ? 38 : 34} />
+      <Avatar src={avatar} tag={teamTag(name, teamNumber)} size={hero ? 40 : 36} />
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-        <span style={{ fontSize: 25, fontFamily: 'Archivo', color: C.red, lineHeight: 1.1 }}>
-          {teamNumber}
+        <span style={{ fontSize: hero ? 24 : 22, fontFamily: 'Archivo', color: C.ink, lineHeight: 1.1 }}>
+          {teamNumber} <span style={{ color: C.muted, fontSize: 16 }}>{name}</span>
         </span>
-        <span style={{ fontSize: 16, color: C.muted, lineHeight: 1.2 }}>{name}</span>
+        <span style={{ fontSize: 14, color: C.faint, lineHeight: 1.2 }}>{breakdown}</span>
       </div>
-      <span style={{ display: 'flex', marginLeft: 'auto', alignItems: 'center', gap: 0 }}>{children}</span>
+      <Score
+        value={value}
+        unit={unit}
+        share={share}
+        width={200}
+        numberWidth={hero ? 110 : 95}
+        compact={!hero}
+      />
     </div>
   );
 }
@@ -264,7 +224,9 @@ export async function GET(
     .sort((a, b) => (b.opr ?? 0) - (a.opr ?? 0))
     .slice(0, hasPlayoff ? TOP_OPR_ROWS : TOP_OPR_ROWS_ALONE);
 
-  const statOf = new Map(page.teams.map((row) => [row.teamNumber, row]));
+  const maxTotal = Math.max(1, ...queue.map((row) => row.total));
+  const maxOpr = Math.max(1, ...topOpr.map((row) => row.opr ?? 0));
+
   const allianceOf = new Map<number, number>();
   for (const alliance of page.alliances) {
     for (const team of [alliance.captain, ...alliance.picks, alliance.backup]) {
@@ -297,37 +259,44 @@ export async function GET(
   const where = [page.event.city, page.event.country].filter(Boolean).join(', ');
   const dates = dateRange(page.event.startDate ?? null, page.event.endDate ?? null);
 
-  const AlliancePill = ({ label, seed, teams }: { label: string; seed: number | null; teams: { number: number; name: string }[] }) => (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        flex: 1,
-        padding: '11px 14px',
-        borderRadius: 16,
-        background: C.card,
-        border: '1px solid #ece6d0',
-        boxShadow: '0 2px 5px rgba(0,0,0,0.10)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 19, fontFamily: 'Archivo', color: C.muted, letterSpacing: 1 }}>
-          {label}
-        </span>
-        {seed !== null && (
-          <span style={{ fontSize: 19, fontFamily: 'Archivo', color: C.red }}>{`Alliance ${seed}`}</span>
-        )}
-      </div>
-      <div style={{ display: 'flex', gap: 14, marginTop: 9 }}>
-        {teams.length === 0 && <span style={{ fontSize: 20, color: C.faint }}>not published</span>}
+  /**
+   * Финал одной карточкой: победитель над финалистом, а не два блока
+   * рядом -- так видно, кто кого обошёл, без двух одинаковых рамок.
+   */
+  const FinalsSeat = ({
+    label,
+    seed,
+    teams,
+    hero,
+  }: {
+    label: string;
+    seed: number | null;
+    teams: { number: number; name: string }[];
+    hero: boolean;
+  }) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: hero ? '4px 0 10px' : '10px 0 0' }}>
+      <span
+        style={{
+          fontSize: 17,
+          fontFamily: 'Archivo',
+          color: hero ? C.gold : C.faint,
+          letterSpacing: 1,
+          width: 118,
+        }}
+      >
+        {label}
+      </span>
+      {seed !== null && <span style={{ fontSize: 15, color: C.faint, width: 90 }}>{`Alliance ${seed}`}</span>}
+      <div style={{ display: 'flex', gap: 14, flex: 1 }}>
+        {teams.length === 0 && <span style={{ fontSize: 18, color: C.faint }}>not published</span>}
         {teams.map((team) => (
           <div key={team.number} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Avatar src={avatars.get(team.number)} tag={teamTag(team.name, team.number)} size={38} />
+            <Avatar src={avatars.get(team.number)} tag={teamTag(team.name, team.number)} size={hero ? 38 : 32} />
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: 24, fontFamily: 'Archivo', color: C.ink, lineHeight: 1.1 }}>
+              <span style={{ fontSize: hero ? 24 : 20, fontFamily: 'Archivo', color: C.ink, lineHeight: 1.1 }}>
                 {team.number}
               </span>
-              <span style={{ fontSize: 14, color: C.muted, lineHeight: 1.2 }}>{team.name}</span>
+              <span style={{ fontSize: 13, color: C.muted, lineHeight: 1.2 }}>{team.name}</span>
             </div>
           </div>
         ))}
@@ -366,9 +335,19 @@ export async function GET(
           </div>
 
           {hasPlayoff && (
-            <div style={{ display: 'flex', gap: 12, marginTop: 14 }}>
-              <AlliancePill label="WINNING ALLIANCE" seed={seedOf(winners)} teams={winners} />
-              <AlliancePill label="FINALIST ALLIANCE" seed={seedOf(finalists)} teams={finalists} />
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                marginTop: 14,
+                padding: '2px 16px',
+                borderRadius: 16,
+                background: C.cardHi,
+                border: `1px solid ${C.heroEdge}`,
+              }}
+            >
+              <FinalsSeat label="WINNER" seed={seedOf(winners)} teams={winners} hero />
+              <FinalsSeat label="FINALIST" seed={seedOf(finalists)} teams={finalists} hero={false} />
             </div>
           )}
 
@@ -419,72 +398,49 @@ export async function GET(
           )}
 
           {hasPlayoff && queue.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', marginTop: 14 }}>
-              <Head title="ADVANCEMENT RANK" note="provisional" cols={ADV} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+              <Eyebrow>{'Advancement rank  ·  provisional'}</Eyebrow>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {queue.map((row, index) => {
-                  const stat = statOf.get(row.teamNumber);
-                  const seed = allianceOf.get(row.teamNumber) ?? null;
-                  const playoff = won.has(row.teamNumber)
-                    ? 'Winner'
-                    : lost.has(row.teamNumber)
-                      ? 'Finalist'
-                      : null;
-
-                  return (
-                    <Row
-                      key={row.teamNumber}
-                      place={index + 1}
-                      teamNumber={row.teamNumber}
-                      name={named(row.teamNumber, 18)}
-                      avatar={avatars.get(row.teamNumber)}
-                    >
-                      <Cell width={ADV[0].width} value={num(stat?.opr ?? null, 1)} />
-                      <Cell
-                        width={ADV[1].width}
-                        value={String(row.qual)}
-                        note={row.qualRank === null ? null : `Rank ${row.qualRank}`}
-                      />
-                      <Cell
-                        width={ADV[2].width}
-                        value={row.alliance === null ? '--' : String(row.alliance)}
-                        note={seed === null ? null : `Alliance ${seed}`}
-                      />
-                      <Cell width={ADV[3].width} value={String(row.playoff)} note={playoff} />
-                      <Cell
-                        width={ADV[4].width}
-                        value={String(row.award)}
-                        note={awardOf.get(row.teamNumber) ?? null}
-                      />
-                      <Cell width={ADV[5].width} value={String(row.total)} lead />
-                    </Row>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {topOpr.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', marginTop: 12 }}>
-              <Head title="TOP OPR AT THIS EVENT" cols={OPR} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {topOpr.map((row, index) => (
-                  <Row
+                {queue.map((row, index) => (
+                  <RankRow
                     key={row.teamNumber}
                     place={index + 1}
                     teamNumber={row.teamNumber}
                     name={named(row.teamNumber, 18)}
                     avatar={avatars.get(row.teamNumber)}
-                  >
-                    <Cell width={OPR[0].width} value={num(row.opr, 1)} lead />
-                    <Cell width={OPR[1].width} value={num(row.autoOpr, 1)} />
-                    <Cell
-                      width={OPR[2].width}
-                      value={num(row.teleOpr === null ? null : row.teleOpr + (row.endgameOpr ?? 0), 1)}
-                    />
-                    <Cell width={OPR[3].width} value={`${row.wins}-${row.losses}`} />
-                    <Cell width={OPR[4].width} value={row.rank === null ? '--' : `#${row.rank}`} />
-                  </Row>
+                    breakdown={advanceBreakdown(
+                      row,
+                      allianceOf.get(row.teamNumber) ?? null,
+                      won.has(row.teamNumber) ? 'Winner' : lost.has(row.teamNumber) ? 'Finalist' : null,
+                      awardOf.get(row.teamNumber) ?? null,
+                    )}
+                    value={String(row.total)}
+                    unit="pts"
+                    share={row.total / maxTotal}
+                    hero={index === 0}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {topOpr.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+              <Eyebrow>{'Top npOPR at this event'}</Eyebrow>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {topOpr.map((row, index) => (
+                  <RankRow
+                    key={row.teamNumber}
+                    place={index + 1}
+                    teamNumber={row.teamNumber}
+                    name={named(row.teamNumber, 18)}
+                    avatar={avatars.get(row.teamNumber)}
+                    breakdown={oprBreakdown(row)}
+                    value={num(row.opr, 1)}
+                    unit="npOPR"
+                    share={(row.opr ?? 0) / maxOpr}
+                    hero={index === 0}
+                  />
                 ))}
               </div>
             </div>

@@ -466,6 +466,8 @@ export function Score({
    * ложилось поверх полосы -- ровно то, что на картинке и было видно.
    */
   numberWidth = 150,
+  /** Меньший размер числа и полосы -- для длинных списков строк, не для героя. */
+  compact = false,
 }: {
   value: string;
   unit: string;
@@ -473,6 +475,7 @@ export function Score({
   share: number;
   width?: number;
   numberWidth?: number;
+  compact?: boolean;
 }) {
   const GAP = 12;
   // Полоса занимает то, что осталось: её максимум считается от ширины блока
@@ -485,7 +488,7 @@ export function Score({
       <div
         style={{
           display: 'flex',
-          height: 36,
+          height: compact ? 26 : 36,
           width: bar,
           borderRadius: 7,
           background: C.redBar,
@@ -500,10 +503,12 @@ export function Score({
           width: numberWidth,
         }}
       >
-        <span style={{ fontSize: 46, fontFamily: 'Archivo', color: C.red, lineHeight: 0.95 }}>
+        <span
+          style={{ fontSize: compact ? 28 : 46, fontFamily: 'Archivo', color: C.red, lineHeight: 0.95 }}
+        >
           {value}
         </span>
-        <span style={{ fontSize: 19, fontFamily: 'Archivo', color: C.ink, lineHeight: 1.2 }}>
+        <span style={{ fontSize: compact ? 14 : 19, fontFamily: 'Archivo', color: C.ink, lineHeight: 1.2 }}>
           {unit}
         </span>
       </div>
