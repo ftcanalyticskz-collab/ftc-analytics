@@ -13,10 +13,9 @@ import { WorldsMark } from '../TeamMarks';
  * rest legible: what each section holds, what the marks mean, and where the
  * numbers come from.
  *
- * It opens on every visit, because that is what was asked for -- someone who
- * has read it once and wants it gone presses "Do not show again", and the
- * choice is kept in this browser. Escape and the backdrop also close it, but
- * only for this visit.
+ * Shown once, the first time this browser opens the site. Closing it any
+ * way -- the Start button, Escape, the backdrop, "Do not show again" -- marks
+ * it seen, so going back or refreshing afterward does not bring it back.
  */
 const KEY = 'ftc_tour_dismissed';
 
@@ -52,11 +51,20 @@ export function WelcomeTour({ t }: { t: Dict }) {
     setOpen(true);
   }, []);
 
+  function dismiss() {
+    try {
+      window.localStorage.setItem(KEY, 'yes');
+    } catch {
+      // Then it is shown again next time, which is no great harm.
+    }
+    setOpen(false);
+  }
+
   useEffect(() => {
     if (!open) return;
 
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') dismiss();
     }
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -68,15 +76,6 @@ export function WelcomeTour({ t }: { t: Dict }) {
     };
   }, [open]);
 
-  function never() {
-    try {
-      window.localStorage.setItem(KEY, 'yes');
-    } catch {
-      // Then it is shown again next time, which is no great harm.
-    }
-    setOpen(false);
-  }
-
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
@@ -84,7 +83,7 @@ export function WelcomeTour({ t }: { t: Dict }) {
       role="dialog"
       aria-modal="true"
       aria-label={t.tour.title}
-      onClick={() => setOpen(false)}
+      onClick={dismiss}
       // A portal to the body: every panel here has a backdrop-filter, and that
       // makes a containing block for position: fixed, so a dialog rendered in
       // place would be clipped to whatever card it came from.
@@ -143,14 +142,7 @@ export function WelcomeTour({ t }: { t: Dict }) {
         <footer className="flex shrink-0 items-center gap-2 border-t border-hairline px-4 pt-3 pb-[4.75rem] sm:px-5 sm:py-3">
           <button
             type="button"
-            onClick={never}
-            className="text-[13px] font-semibold text-dim transition hover:text-crimsonText"
-          >
-            {t.tour.never}
-          </button>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
+            onClick={dismiss}
             className="ml-auto rounded-lg bg-crimsonDeep px-5 py-2 text-[13px] font-bold uppercase tracking-[0.1em] text-white transition hover:opacity-90"
           >
             {t.tour.close}

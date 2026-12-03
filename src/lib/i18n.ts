@@ -888,7 +888,6 @@ interface Dict {
     marksBody: string;
     honest: string;
     close: string;
-    never: string;
   };
   compare: {
     title: string;
@@ -2079,7 +2078,6 @@ const en: Dict = {
     marksBody: 'A globe means the team reached the World Championship. A glowing number means the world top ten: gold is #1, blue the top five, white the top ten.',
     honest: 'Results come from FIRST. Anything computed here is labelled an estimate and never replaces an official figure.',
     close: 'Start',
-    never: 'Do not show again',
   },
   compare: {
     title: 'Team comparison',
