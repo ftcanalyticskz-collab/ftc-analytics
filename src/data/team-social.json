@@ -1,5 +1,5 @@
 {
-  "takenAt": "2026-12-01",
+  "takenAt": "2026-12-03",
   "note": "Источник всех записей -- официальный реестр команд FIRST (/{season}/teams), поле website, которое команда заполняет сама при регистрации; хэндл берётся только из ссылки на instagram.com. Собирается scripts/fetch-team-social.mjs. Прежний снимок (3663 хэндла и 7502 фотографии) пришёл со ftsee.app и удалён 26 ноября 2026 по требованию их автора; копия лежит в .backup/ вне гита как доказательство, а не как источник. Оттуда сюда не возвращается ничего. verified остаётся false, пока запись не сверил человек. photos -- официальные аватарки команд с портала FIRST: полный список сезона публикует сам FIRST одним CSS-спрайтом (ftc-scoring.firstinspires.org/avatars/composed/{сезон+1}.css), который подключён к каждой странице команды на ftc-events.firstinspires.org. Собирает scripts/fetch-team-avatars.mjs. Ссылок на ftsee.app здесь нет.",
   "handles": {
     "1": {
@@ -13346,6 +13346,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "12754": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/12754_71ca6bbe-ea48-40dd-bcb6-6aa22c9c585d",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "12765": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/12765_38877649-b3b8-48da-9603-36d36e2cb2a6",
       "source": "official FIRST",
@@ -15467,6 +15474,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "16247": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/16247_4c8e0740-9275-4b8b-80f8-6b3799024cb0",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "16249": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/16249_8a094a35-b5de-43c0-a616-73ca7dbb9fec",
       "source": "official FIRST",
@@ -15888,10 +15902,10 @@
       "verified": false
     },
     "16818": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/16818_3e5ef89c-6dab-4029-b36a-9bfb69a121f1",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/16818_b702e844-9945-4c65-a190-052eb7d59fb2",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "16854": {
@@ -16160,6 +16174,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "17239": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/17239_5a697c9d-39b9-4910-b6fb-fbf2b5791e19",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "17240": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/17240_02c82070-9d3f-40ce-a911-2efd9f23615f",
       "source": "official FIRST",
@@ -16224,10 +16245,10 @@
       "verified": false
     },
     "17346": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/17346_f8b831b1-6377-44ab-8d0d-dac0d204ad49",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/17346_b12e4ae5-c5a1-4bcb-a5f9-4e2367ca91b3",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "17384": {
@@ -16322,10 +16343,10 @@
       "verified": false
     },
     "17517": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/17517_7d7d645b-a101-4c46-abf2-8cecd8a1f4b5",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/17517_d150918f-49e1-437d-a3e3-a049d5692597",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "17556": {
@@ -17078,10 +17099,10 @@
       "verified": false
     },
     "18502": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/18502_7b8500c4-5017-470c-b30e-9ce392a069f0",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/18502_1685979e-1cbd-4e53-a50f-9dcb2ab93904",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "18505": {
@@ -18617,6 +18638,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "19990": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/19990_aeb434f8-1929-44b5-881c-5312cbdb34bb",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "20025": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/20025_ee93b84e-dea2-418e-9783-d6f93065f27e",
       "source": "official FIRST",
@@ -18629,6 +18657,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "20042": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/20042_da587104-b70b-4a8f-a270-af7b534451db",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "20043": {
@@ -19324,6 +19359,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "21019": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/21019_420c3648-87ae-42d1-bbf0-16713539e050",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "21028": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/21028_67948078-6de0-4f80-ab82-d0abb645d770",
       "source": "official FIRST",
@@ -19745,10 +19787,10 @@
       "verified": false
     },
     "21491": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/21491_6ef558a6-f0c2-4611-98b7-676eae39006d",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/21491_a3413a61-9230-4f46-82ba-eea5ddec8663",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "21501": {
@@ -21291,6 +21333,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "23085": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/23085_1612be3d-cd0b-44b9-8c75-3c03f3cc3761",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "23095": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/23095_1d8edc05-cced-42f1-b394-f9e5db73dd99",
       "source": "official FIRST",
@@ -22663,6 +22712,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "23977": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/23977_98fd7b90-3027-4e59-bb00-da7d397a0e7d",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "23982": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/23982_148942c2-2808-4908-8ab1-bbb1dccb187a",
       "source": "official FIRST",
@@ -22685,10 +22741,10 @@
       "verified": false
     },
     "23999": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/23999_1b69959f-0f3b-4c80-a493-c4a33207ef3c",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/23999_4012c8a7-914c-49c8-8cc6-7f4ea803b869",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "24000": {
@@ -22717,6 +22773,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "24022": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/24022_7b265268-2188-40b9-ba6f-a9ad59e6291f",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "24026": {
@@ -22797,10 +22860,10 @@
       "verified": false
     },
     "24070": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/24070_1320e30d-5e4e-4528-9368-bc0f980eb75e",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/24070_ccd657e0-a94b-4440-bb62-0b6d50058f69",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "24078": {
@@ -23004,6 +23067,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "24202": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/24202_72148b0f-353d-48dd-b69a-6cb269c242f3",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "24214": {
@@ -23454,6 +23524,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "24501": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/24501_c749d35e-d578-4981-8acc-48591c0fd208",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "24511": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/24511_d630faf8-6e14-4c5c-aec5-e04789186403",
       "source": "official FIRST",
@@ -23480,6 +23557,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "24549": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/24549_4c5a15ed-16d2-44f0-b4d0-a17df5566c58",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "24557": {
@@ -23928,6 +24012,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "25039": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/25039_a1a8a49d-6e67-4621-aa3b-a43eeb273417",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "25042": {
@@ -24425,6 +24516,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "25626": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/25626_97631505-97e1-4fee-ac74-6033cd98d9c8",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "25631": {
@@ -25030,10 +25128,10 @@
       "verified": false
     },
     "26008": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26008_12fec4e4-0e23-449e-ba29-3cbac9ed17c0",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26008_b73e1b46-8c8a-41f3-a4b4-58a3c64b64a3",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "26019": {
@@ -25132,6 +25230,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "26076": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26076_54d90173-eddc-4198-9577-ebebfc61ec7b",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "26079": {
@@ -25407,6 +25512,20 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "26284": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26284_edf6b9cb-53cd-4e3c-b743-160b4a80e0b5",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "26285": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26285_ee956a8e-90e6-4c01-a4d4-c002521a18c7",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "26287": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26287_a317d7de-d965-495d-92b9-fce83571eb87",
       "source": "official FIRST",
@@ -25461,6 +25580,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "26363": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26363_9ced527c-dcd8-4f62-8682-e0845b9d9257",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "26394": {
@@ -25713,6 +25839,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "26607": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26607_294ad138-81dd-44b3-9d4a-39bcb60e6843",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "26616": {
@@ -26037,6 +26170,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "26956": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26956_c6bc674a-94e8-4227-af8b-f3ff5a0da593",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "26960": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26960_153845e2-2503-46e7-b71a-8a791194425e",
       "source": "official FIRST",
@@ -26063,6 +26203,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "26969": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/26969_05064650-b032-4673-9897-9ccb50616e09",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "26977": {
@@ -26539,6 +26686,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "27417": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/27417_61d77a6e-c489-478b-9693-720275828dc8",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "27421": {
@@ -27584,6 +27738,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "28612": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/28612_67f4c1d7-9e2b-46d2-a7aa-2f19182fea76",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "28651": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/28651_dd4e2342-6493-4a8d-ab6a-3c51400d5e6a",
       "source": "official FIRST",
@@ -27627,10 +27788,17 @@
       "verified": false
     },
     "28685": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/28685_e6880e53-65df-4b7c-b1fb-1bec560771ff",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/28685_6f6ff81c-ac70-4683-ac66-c545b26e05e9",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "28689": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/28689_b75b03a7-5d64-49fd-807f-add903b69b0b",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "28735": {
@@ -28620,6 +28788,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "30761": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/30761_74419451-8630-48d7-9431-186dfc1667a4",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "30764": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/30764_16fc483a-ae0f-4d3e-a9f7-9f11514671c2",
       "source": "official FIRST",
@@ -28884,6 +29059,20 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "31180": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/31180_303fc3bc-49e6-47d6-ac06-71d9a29b0d1d",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "31181": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/31181_d4e6195f-048b-4d27-8fea-de3a9d0fc88f",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "31190": {
@@ -29248,6 +29437,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "31797": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/31797_e1106328-3bde-45e3-bfe2-45e908cb6773",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "31799": {
@@ -29881,10 +30077,10 @@
       "verified": false
     },
     "32420": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/32420_bae3b199-9fab-4000-8e95-e3d044f21bfd",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/32420_7ac19029-57ae-46be-8b73-77c8d443bd9d",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "32423": {
@@ -30013,6 +30209,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "32606": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/32606_08336479-ef6c-4753-9b67-0dcbfd6aba37",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "32610": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/32610_74750ecd-95e4-408d-8b4f-172940aa9e3a",
       "source": "official FIRST",
@@ -30112,10 +30315,10 @@
       "verified": false
     },
     "32713": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/32713_a4391f4b-2621-43f1-8db2-61bee11577ab",
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/32713_c746d2e7-9dbf-4110-bcaf-8c540510f723",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "32717": {
@@ -30370,11 +30573,18 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
-    "33333": {
-      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/33333_1979c37b-46e4-4dac-9f3e-8bad8a613d67",
+    "33165": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/33165_c841eeac-753b-46a3-94d7-9270f77eb679",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
-      "takenAt": "2026-12-01",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "33333": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/33333_35aa4845-f2ad-4a9b-a135-c5a9b4c1569b",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "33339": {
@@ -30585,6 +30795,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "33650": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/33650_193d657c-2d8c-4c4b-92c5-97508f879d67",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "33680": {
@@ -30818,6 +31035,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "34243": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/34243_53a97b0b-8b18-4200-8c93-b32d2cd90d5e",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "34257": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/34257_c463e86a-393f-4b50-b403-bde1bda5589c",
       "source": "official FIRST",
@@ -31035,6 +31259,20 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "36089": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36089_1dd267c7-960a-4687-bc59-9198df601fa7",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "36090": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36090_db78cf7e-e5fa-456b-810d-207534e1a4e5",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "36095": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36095_75f749ee-b185-4b24-80ad-c02141675e9c",
       "source": "official FIRST",
@@ -31145,6 +31383,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "36406": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36406_f7c23233-b006-48d0-9f61-83f4aba7f276",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "36417": {
@@ -31266,6 +31511,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "36577": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36577_8f8a2502-0518-4fbc-9a9e-d512354fdec9",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "36596": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36596_58ab4a17-9595-4ec7-9cb4-4a10589810ef",
       "source": "official FIRST",
@@ -31292,6 +31544,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "36685": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36685_58d2374f-ef7a-4bd6-abd5-d542491473e2",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "36703": {
@@ -31329,11 +31588,32 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "36831": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36831_422ef95a-889c-478a-a47f-6b08a979ef62",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "36832": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36832_3516c746-67cd-4de1-84c0-3d68c38c1ddd",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "36853": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36853_a2e545d8-b546-4be9-88eb-34795da0c50f",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "36863": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/36863_c315a2be-8d45-4e84-a629-3dee8557f1c1",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "36912": {
@@ -31418,6 +31698,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "37152": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/37152_df5d8d5b-88fc-406c-8e12-b8580afa0804",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "37250": {
@@ -31525,6 +31812,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "37468": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/37468_f1d4b3dd-2952-42a1-b4ea-22779e181d1d",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "37510": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/37510_53b0551c-9e8d-49e8-903b-d5c1f1cc48ae",
       "source": "official FIRST",
@@ -31572,6 +31866,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "37613": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/37613_7cb722ca-99f2-4836-872d-a7a9121fdc8e",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "37626": {
@@ -31679,6 +31980,20 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "38128": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38128_473322bd-2132-4e15-9d74-2acfdb4a533c",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "38136": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38136_c977e482-ecf3-4f58-b94f-f24c3c8dd875",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "38148": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38148_2fd8b27f-b6b0-4af8-9f4c-c6acfc13b86f",
       "source": "official FIRST",
@@ -31705,6 +32020,20 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "38217": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38217_552ab428-554a-43ba-95a2-de35e698229a",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "38242": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38242_f8e90cd9-24b2-4518-93b4-4f9db5b9f20a",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "38246": {
@@ -31784,6 +32113,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "38476": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38476_552c97d6-1217-4d7c-a053-e11fb4cc1a76",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "38491": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38491_024b4bb3-ac5b-443d-8db6-8d797c7629a0",
       "source": "official FIRST",
@@ -31847,11 +32183,25 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "38629": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38629_f33faae1-d0d7-4c36-a454-f283a41a51f5",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "38650": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38650_de7a4fcf-67db-49fd-9c09-34d888fae72a",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "38689": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38689_d1656551-8994-4482-bee1-5a8d4cc3b719",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "38765": {
@@ -31866,6 +32216,13 @@
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "38927": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/38927_9a1312f0-6bcb-4d49-a4cd-0c76e5630cbd",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     },
     "39013": {
@@ -31924,6 +32281,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "39201": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/39201_a9737bc0-4b9a-475f-8381-6993a4c0f05f",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "39247": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/39247_3d0720a3-bf8e-46de-a139-83ba065f4628",
       "source": "official FIRST",
@@ -31931,11 +32295,32 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "39249": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/39249_e32f53b5-5ebf-49e2-a0b8-a590dafb05de",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
+    "39362": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/39362_8326646e-821f-431b-abaf-244f4bcdc37d",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
+      "verified": false
+    },
     "39602": {
       "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/39602_8797790c-2ae8-4a30-b77f-35f08f6203d5",
       "source": "official FIRST",
       "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
       "takenAt": "2026-12-01",
+      "verified": false
+    },
+    "39607": {
+      "value": "https://event-portal.firstinspires.org/ftc/2027/avatars/composed/39607_794c1cd1-f73a-47c4-9a73-98e10ef1124f",
+      "source": "official FIRST",
+      "url": "https://ftc-scoring.firstinspires.org/avatars/composed/2027.css",
+      "takenAt": "2026-12-03",
       "verified": false
     }
   }
