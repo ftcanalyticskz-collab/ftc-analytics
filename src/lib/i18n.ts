@@ -902,6 +902,7 @@ interface Dict {
     note: string;
     legend: string;
     derived: string;
+    exportCsv: string;
   };
   matchCalc: {
     title: string;
@@ -2085,6 +2086,7 @@ const en: Dict = {
     empty: 'Add a team to start the comparison.',
     note: 'Every figure here comes from the same place as the ranking —',
     legend: 'The strongest value in each row is highlighted. A row marked ƒ is calculated here, not published by a provider.',
+    exportCsv: 'Export CSV',
     derived: 'Calculated by FTC Analytics',
   },
   bracket: {

@@ -4,6 +4,7 @@ import type { TeamPage } from '@/lib/team';
 import { TeamAvatar } from './TeamAvatar';
 import { Flag } from './Flag';
 import { countryCode } from '@/lib/flags';
+import { CsvExportButton } from './CsvExportButton';
 import { Panel, cx, fmt, pct } from './ui';
 
 /**
@@ -206,9 +207,19 @@ export function CompareBoard({
         </table>
       </div>
 
-      <p className="border-t border-hairline px-2.5 py-2 text-[12.5px] leading-relaxed text-dim sm:px-3">
-        {t.compare.legend.replace('{locale}', locale === 'ru-RU' ? '' : '')}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-2.5 py-2 sm:px-3">
+        <p className="text-[12.5px] leading-relaxed text-dim">
+          {t.compare.legend.replace('{locale}', locale === 'ru-RU' ? '' : '')}
+        </p>
+        <CsvExportButton
+          filename={`team-comparison-${season}.csv`}
+          label={t.compare.exportCsv}
+          rows={[
+            ['Metric', ...teams.map((page) => `${page.profile.number} ${page.profile.name}`)],
+            ...metrics.map((metric) => [metric.label, ...teams.map((page) => metric.value(page))]),
+          ]}
+        />
+      </div>
     </Panel>
   );
 }

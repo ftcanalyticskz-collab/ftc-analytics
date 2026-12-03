@@ -5,6 +5,7 @@ import { regionName } from '@/lib/regions';
 import { countryCode, stateCode } from '@/lib/flags';
 import { Flag } from './Flag';
 import { TeamAvatar } from './TeamAvatar';
+import { CsvExportButton } from './CsvExportButton';
 import { Empty, Panel, cx, fmt, pct } from './ui';
 import { eliteGlow, isEliteRank, type EliteHistory } from '@/lib/eliteTeams';
 import { WorldsMark } from './TeamMarks';
@@ -190,6 +191,23 @@ export function TeamRecordsTable({
           <span className="nums text-[13px] text-dim">
             {fill(t.teams.showing, { from, to, total: data.total.toLocaleString(locale) })}
           </span>
+          <CsvExportButton
+            filename={`team-rating-${season}-page${data.page}.csv`}
+            label={t.compare.exportCsv}
+            rows={[
+              ['Rank', 'Team', 'Name', 'Country', 'State', METRIC_LABEL[metric], 'Event', 'Record'],
+              ...rows.map((row) => [
+                row.place,
+                row.teamNumber,
+                row.name,
+                row.country,
+                row.state,
+                valueOf(row),
+                row.eventName,
+                `${row.wins}-${row.losses}-${row.ties}`,
+              ]),
+            ]}
+          />
         </span>
       }
       bodyClassName="p-0"

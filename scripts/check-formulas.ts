@@ -12,6 +12,7 @@ import { computeOpr, type OprMatch } from '../src/lib/opr.ts';
 import { advancePoints, qualificationPoints } from '../src/lib/advancePoints.ts';
 import { findPartners } from '../src/lib/scouting.ts';
 import { parseTeamList } from '../src/lib/simMemory.ts';
+import { toCsv } from '../src/lib/csv.ts';
 
 const TEAMS = [101, 102, 103, 104, 105, 106];
 /** Сколько очков «на самом деле» приносит каждая команда. */
@@ -224,6 +225,16 @@ equal('shared link: пусто -- пустой список', parseTeamList('').
 equal('shared link: null -- пустой список', parseTeamList(null).length, 0);
 equal('shared link: мусор отфильтрован', parseTeamList('30030,abc,,19163').join(','), '30030,19163');
 equal('shared link: ноль и отрицательные отфильтрованы', parseTeamList('0,-5,19163').join(','), '19163');
+
+/**
+ * CSV export: a cell with a comma, a quote or a newline is the only case
+ * that needs escaping -- everything else must pass through untouched.
+ */
+equal('csv: plain cells join with commas', toCsv([['a', 1, 'b']]), 'a,1,b');
+equal('csv: a comma gets quoted', toCsv([['a,b', 'c']]), '"a,b",c');
+equal('csv: a quote gets doubled and the cell quoted', toCsv([['say "hi"']]), '"say ""hi"""');
+equal('csv: null/undefined become an empty cell', toCsv([[null, undefined, 'x']]), ',,x');
+equal('csv: rows join with newlines', toCsv([['a'], ['b']]), 'a\nb');
 
 console.log(failures === 0 ? '\nВсе формулы сошлись.' : `\nРасхождений: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);
