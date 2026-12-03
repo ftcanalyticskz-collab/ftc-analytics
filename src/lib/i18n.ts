@@ -170,8 +170,10 @@ interface Dict {
     region: string;
     allRegions: string;
     page: string;
+    firstPage: string;
     prev: string;
     next: string;
+    lastPage: string;
     showing: string;
     regionTitle: string;
     repeatRow: string;
@@ -631,6 +633,7 @@ interface Dict {
     recapProgression: string;
     recapPoints: string;
     recapBestMatch: string;
+    recapVersus: string;
     recapNoSeason: string;
     recapCopied: string;
     recapMatches: string;
@@ -1279,8 +1282,10 @@ const en: Dict = {
     region: 'Region',
     allRegions: 'All regions',
     page: 'Page',
+    firstPage: 'First page',
     prev: 'Previous page',
     next: 'Next page',
+    lastPage: 'Last page',
     showing: '{from}–{to} of {total}',
     regionTitle: '{region} rankings',
     repeatRow: 'Another event for a team already ranked above — the ranking counts each team once, by its best result.',
@@ -1789,6 +1794,7 @@ const en: Dict = {
     recapProgression: 'OPR progression',
     recapPoints: 'Total points',
     recapBestMatch: 'Best match score',
+    recapVersus: 'vs',
     recapNoSeason: 'This team did not compete in this season.',
     recapCopied: 'Link copied',
     recapMatches: 'matches',

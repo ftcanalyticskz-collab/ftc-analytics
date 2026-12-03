@@ -170,6 +170,9 @@ export function TopMatches({
       </div>
 
       <div className="flex items-center justify-center gap-3 border-t border-hairline px-3 py-3">
+        <PageLink href={href({ page: 1 })} disabled={data.page <= 1} label={t.teams.firstPage}>
+          «
+        </PageLink>
         <PageLink href={href({ page: data.page - 1 })} disabled={data.page <= 1} label={t.teams.prev}>
           ←
         </PageLink>
@@ -178,6 +181,9 @@ export function TopMatches({
         </span>
         <PageLink href={href({ page: data.page + 1 })} disabled={data.page >= data.pages} label={t.teams.next}>
           →
+        </PageLink>
+        <PageLink href={href({ page: data.pages })} disabled={data.page >= data.pages} label={t.teams.lastPage}>
+          »
         </PageLink>
       </div>
     </Panel>

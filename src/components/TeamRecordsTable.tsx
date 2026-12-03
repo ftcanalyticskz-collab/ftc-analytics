@@ -388,6 +388,9 @@ export function TeamRecordsTable({
       </div>
 
       <div className="flex items-center justify-center gap-3 border-t border-hairline px-3 py-3">
+        <PageLink href={href({ page: 1 })} label={t.teams.firstPage} disabled={data.page <= 1}>
+          «
+        </PageLink>
         <PageLink href={href({ page: data.page - 1 })} label={t.teams.prev} disabled={data.page <= 1}>
           ←
         </PageLink>
@@ -396,6 +399,9 @@ export function TeamRecordsTable({
         </span>
         <PageLink href={href({ page: data.page + 1 })} label={t.teams.next} disabled={data.page >= data.pages}>
           →
+        </PageLink>
+        <PageLink href={href({ page: data.pages })} label={t.teams.lastPage} disabled={data.page >= data.pages}>
+          »
         </PageLink>
       </div>
 
