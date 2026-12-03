@@ -417,6 +417,8 @@ interface Dict {
     avgScore: string;
     played: string;
     language: string;
+    teamsUnit: string;
+    eventsUnit: string;
   };
   header: {
     powerScore: string;
@@ -1568,6 +1570,8 @@ const en: Dict = {
     avgScore: 'avg score',
     played: 'played',
     language: 'Language',
+    teamsUnit: 'teams',
+    eventsUnit: 'events',
   },
   header: {
     powerScore: 'Power Score',

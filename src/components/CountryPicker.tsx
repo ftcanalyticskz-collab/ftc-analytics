@@ -229,6 +229,7 @@ export function CountryPicker({
   onPick,
   pending,
   counts,
+  countUnit,
   locale,
   icon,
 }: {
@@ -240,6 +241,10 @@ export function CountryPicker({
   pending?: boolean;
   /** How much each country holds, shown beside its name. */
   counts?: Record<string, number>;
+  /** What `counts` is counting -- "teams", "events" -- so the same flag and
+   * number on two different pages don't read as the one fact disagreeing
+   * with itself. */
+  countUnit?: string;
   locale?: string;
   icon?: NavIconName;
 }) {
@@ -251,10 +256,14 @@ export function CountryPicker({
           key: country,
           label: country,
           icon: code ? <Flag code={code} title={country} /> : undefined,
-          count: counts?.[country] ? counts[country].toLocaleString(locale ?? 'en-US') : undefined,
+          count: counts?.[country]
+            ? `${counts[country].toLocaleString(locale ?? 'en-US')}${
+                countUnit ? ` ${counts[country] === 1 ? countUnit.replace(/s$/, '') : countUnit}` : ''
+              }`
+            : undefined,
         };
       }),
-    [countries, counts, locale],
+    [countries, counts, countUnit, locale],
   );
 
   const valueCode = value && countryCode(value);

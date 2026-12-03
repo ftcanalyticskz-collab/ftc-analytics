@@ -26,6 +26,7 @@ export function RegionCascade({
   allCountries,
   allRegions,
   counts,
+  countUnit,
   locale,
 }: {
   groups: RegionGroup[];
@@ -36,6 +37,8 @@ export function RegionCascade({
   allRegions: string;
   /** Teams per provider region code, so each option can say how big it is. */
   counts?: Record<string, number>;
+  /** "teams" -- what `counts` holds, shown beside each number. */
+  countUnit?: string;
   locale?: string;
 }) {
   const router = useRouter();
@@ -104,6 +107,7 @@ export function RegionCascade({
         label={countryLabel}
         allLabel={allCountries}
         counts={byCountry}
+        countUnit={countUnit}
         locale={locale}
         onPick={(country) => {
           const group = listed.find((entry) => entry.country === country);

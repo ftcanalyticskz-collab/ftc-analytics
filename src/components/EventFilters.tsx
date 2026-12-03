@@ -64,6 +64,7 @@ export function EventFilters({
         onPick={(value) => set('country', value)}
         pending={pending}
         counts={countryCounts}
+        countUnit={t.common.eventsUnit}
         locale={locale}
       />
       <Field
