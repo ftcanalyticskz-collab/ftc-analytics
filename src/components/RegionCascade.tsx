@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 import type { RegionGroup } from '@/lib/regions';
-import { countryOfRegion } from '@/lib/regions';
+import { countryOfRegion, countTeamsByCountry } from '@/lib/regions';
 import { CountryPicker, ListPicker } from './CountryPicker';
 import { cx } from './ui';
 
@@ -46,11 +46,7 @@ export function RegionCascade({
   const active = countryOfRegion(groups, region);
 
   // The picker keys its counts by country name; the provider keys by code.
-  const byCountry: Record<string, number> = {};
-  for (const group of groups) {
-    const count = counts?.[group.code];
-    if (count) byCountry[group.country] = count;
-  }
+  const byCountry = countTeamsByCountry(groups, counts ?? {});
 
   /**
    * Countries with nothing in them are left out.

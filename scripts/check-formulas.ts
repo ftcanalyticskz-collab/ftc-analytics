@@ -13,7 +13,7 @@ import { advancePoints, qualificationPoints } from '../src/lib/advancePoints.ts'
 import { findPartners } from '../src/lib/scouting.ts';
 import { parseTeamList } from '../src/lib/simMemory.ts';
 import { toCsv } from '../src/lib/csv.ts';
-import { groupRegions } from '../src/lib/regions.ts';
+import { groupRegions, countTeamsByCountry } from '../src/lib/regions.ts';
 
 const TEAMS = [101, 102, 103, 104, 105, 106];
 /** Сколько очков «на самом деле» приносит каждая команда. */
@@ -244,6 +244,20 @@ equal('csv: rows join with newlines', toCsv([['a'], ['b']]), 'a\nb');
   const canada = groups.find((group) => group.country === 'Canada');
   equal('groupRegions: Canada gets its own sentinel code, not a province', canada?.code, 'Canada');
   equal('groupRegions: Canada keeps all three provinces', canada?.subdivisions.length, 3);
+}
+
+/**
+ * The counts registry is keyed by the provider's own per-event code, never
+ * by a group's sentinel -- summing by country had to survive that, for the
+ * two countries (US, Canada) whose group code is not a real region code.
+ */
+{
+  const groups = groupRegions(['USTXCE', 'USMI', 'CABC', 'CAAB', 'KZ']);
+  const counts = { USTXCE: 40, USMI: 10, CABC: 5, CAAB: 3, KZ: 7 };
+  const byCountry = countTeamsByCountry(groups, counts);
+  equal('countTeamsByCountry: US sums across its states, not a lookup on its sentinel', byCountry['United States'], 50);
+  equal('countTeamsByCountry: Canada sums across its provinces', byCountry['Canada'], 8);
+  equal('countTeamsByCountry: a single-code country reads its own code', byCountry['Kazakhstan'], 7);
 }
 
 console.log(failures === 0 ? '\nВсе формулы сошлись.' : `\nРасхождений: ${failures}`);

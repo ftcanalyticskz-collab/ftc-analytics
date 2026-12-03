@@ -229,3 +229,25 @@ export const COUNTRY_SENTINEL: Record<string, string> = {
   UnitedStates: 'USA',
   Canada: 'Canada',
 };
+
+/**
+ * Per-country team counts, keyed the way the picker shows them.
+ *
+ * `counts` comes from the registry keyed by the provider's own per-event
+ * region code (`USTXCE`, `CAAB`...) -- never by a group's own sentinel code
+ * (`UnitedStates`, `Canada`), which isn't a real region at all. A group with
+ * subdivisions sums across them; a single-code country (no subdivisions
+ * listed) reads its own code directly. Get this wrong and the country with
+ * the most subdivisions -- usually the biggest one -- reads as empty and
+ * disappears from the list for looking like it has no teams.
+ */
+export function countTeamsByCountry(groups: RegionGroup[], counts: Record<string, number>): Record<string, number> {
+  const byCountry: Record<string, number> = {};
+  for (const group of groups) {
+    const count = group.subdivisions.length
+      ? group.subdivisions.reduce((sum, entry) => sum + (counts[entry.code] ?? 0), 0)
+      : (counts[group.code] ?? 0);
+    if (count) byCountry[group.country] = count;
+  }
+  return byCountry;
+}
