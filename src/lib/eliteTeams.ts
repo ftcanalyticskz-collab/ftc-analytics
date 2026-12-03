@@ -25,6 +25,18 @@ export interface EliteTeams {
   worlds: Set<number>;
   /** Teams on a national championship's roster -- their own country's, not the world's. */
   nationals: Set<number>;
+  /**
+   * The same two rosters, grouped by the country whose event they're on.
+   *
+   * A country's count of teams that reached Worlds or Nationals is a fact
+   * about the roster, not about who is also ranked in the current season --
+   * a team that advanced last season and hasn't played yet this one still
+   * advanced. Keyed separately from `worlds`/`nationals` because team-profile
+   * badges only ever ask "was this number on the roster", for which the flat
+   * set is enough and a country is the wrong unit.
+   */
+  worldsByCountry: Map<string, Set<number>>;
+  nationalsByCountry: Map<string, Set<number>>;
 }
 
 /**
@@ -54,7 +66,27 @@ export async function getEliteHistory(season: number): Promise<EliteHistory> {
  * once the previous season was added -- to throw them away. Dropping them cut
  * the answer from 52.8 KB to 14.7 KB.
  */
-const EMPTY: EliteTeams = { worlds: new Set(), nationals: new Set() };
+const EMPTY: EliteTeams = {
+  worlds: new Set(),
+  nationals: new Set(),
+  worldsByCountry: new Map(),
+  nationalsByCountry: new Map(),
+};
+
+/** Adds every roster team to both the flat set and its country's set. */
+function addRoster(
+  roster: { teamNumber: number; country: string | null }[],
+  flat: Set<number>,
+  byCountry: Map<string, Set<number>>,
+): void {
+  for (const team of roster) {
+    flat.add(team.teamNumber);
+    if (!team.country) continue;
+    let bucket = byCountry.get(team.country);
+    if (!bucket) byCountry.set(team.country, (bucket = new Set()));
+    bucket.add(team.teamNumber);
+  }
+}
 
 export async function getEliteTeams(season: number): Promise<EliteTeams> {
   return cached(`eliteTeams:${season}`, config.ttl.static, async () => {
@@ -79,12 +111,14 @@ export async function getEliteTeams(season: number): Promise<EliteTeams> {
       ]);
 
       const worlds = new Set<number>();
-      for (const roster of worldRosters) for (const team of roster) worlds.add(team.teamNumber);
+      const worldsByCountry = new Map<string, Set<number>>();
+      for (const roster of worldRosters) addRoster(roster, worlds, worldsByCountry);
 
       const nationals = new Set<number>();
-      for (const roster of nationalRosters) for (const team of roster) nationals.add(team.teamNumber);
+      const nationalsByCountry = new Map<string, Set<number>>();
+      for (const roster of nationalRosters) addRoster(roster, nationals, nationalsByCountry);
 
-      return { worlds, nationals };
+      return { worlds, nationals, worldsByCountry, nationalsByCountry };
     } catch {
       return EMPTY;
     }
