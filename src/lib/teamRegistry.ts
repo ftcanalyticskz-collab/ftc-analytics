@@ -1,6 +1,7 @@
 import { cached } from './cache';
 import { config } from './config';
 import * as events from './providers/ftcEvents';
+import { COUNTRY_SENTINEL } from './regions';
 
 /**
  * Реестр команд сезона: кто вообще есть, независимо от результатов.
@@ -50,7 +51,10 @@ export async function seasonTeams(season: number): Promise<RegistryTeam[]> {
 export async function teamsOfRegion(season: number, region: string): Promise<RegistryTeam[]> {
   if (!region || region === 'All') return [];
   const all = await seasonTeams(season);
-  return all.filter((team) => team.region === region);
+  // A whole-country pick (US, Canada) is our own sentinel, not a real
+  // per-team region -- same mismatch as storedTeamRows (seasonStore.ts).
+  const country = COUNTRY_SENTINEL[region];
+  return country ? all.filter((team) => team.country === country) : all.filter((team) => team.region === region);
 }
 
 /** Сколько команд в каждом регионе сезона. */
