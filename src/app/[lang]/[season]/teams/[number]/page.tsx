@@ -425,7 +425,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                 </span>
               )}
 
-              {elite.now.worlds.has(profile.number) && (
+              {elite.now.worlds.has(profile.number) ? (
                 <span
                   className="inline-flex items-center gap-1 rounded-lg border border-crimson/40 bg-crimson/10 px-1.5 py-0.5 text-[11.5px] font-bold text-crimsonText sm:text-[14.5px]"
                   title={t.nav.qualWorlds}
@@ -433,6 +433,23 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                   <WorldsMark title={t.nav.qualWorlds} size={12} />
                   {t.nav.atWorld}
                 </span>
+              ) : (
+                /* Same globe, quieter tone: "was there last season" is a
+                   weaker claim than "is qualified now", same as the mark
+                   already draws it on Team Rating's own rows (TeamRecordsTable). */
+                elite.previous.worlds.has(profile.number) && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-panel2 px-1.5 py-0.5 text-[11.5px] font-bold text-dim sm:text-[14.5px]"
+                    title={t.nav.qualWorldsLast.replace('{season}', String(elite.previousSeason))}
+                  >
+                    <WorldsMark
+                      tone="past"
+                      size={12}
+                      title={t.nav.qualWorldsLast.replace('{season}', String(elite.previousSeason))}
+                    />
+                    {t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
+                  </span>
+                )
               )}
             </div>
 
