@@ -80,6 +80,15 @@ export function CountryTable({
                 hide="md"
               />
               <Head
+                column="nationals"
+                label={t.countries.colNationals}
+                hint={t.countries.colNationalsHint}
+                sort={sort}
+                desc={desc}
+                href={href}
+                hide="md"
+              />
+              <Head
                 column="events"
                 label={t.countries.colEvents}
                 hint={t.countries.colEventsHint}
@@ -164,6 +173,10 @@ export function CountryTable({
 
                   <td className="nums hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
                     {row.worlds || '--'}
+                  </td>
+
+                  <td className="nums hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
+                    {row.nationals || '--'}
                   </td>
 
                   <td className="nums hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">

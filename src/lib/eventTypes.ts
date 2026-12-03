@@ -167,6 +167,11 @@ export function eventAdvances(value: string | null | undefined): boolean {
   return !!value && ADVANCING.has(canonical(value));
 }
 
+/** A country's own national championship -- `Championship`, not `FIRSTChampionship`. */
+export function isNationalChampionshipType(value: string | null | undefined): boolean {
+  return !!value && canonical(value) === 'championship';
+}
+
 /** The short code FIRST uses on a schedule: QT, LM, FCMP. */
 const SHORT_CODE: Record<string, string> = {
   firstchampionship: 'FCMP',

@@ -2,6 +2,7 @@ import { cached } from './cache';
 import { config } from './config';
 import { loadSeasonEvents } from './eventList';
 import * as events from './providers/ftcEvents';
+import { isNationalChampionshipType } from './eventTypes';
 
 /**
  * Which teams reached the two events you cannot enter by registering.
@@ -22,6 +23,8 @@ import * as events from './providers/ftcEvents';
 export interface EliteTeams {
   /** Teams on a FIRST World Championship division roster. */
   worlds: Set<number>;
+  /** Teams on a national championship's roster -- their own country's, not the world's. */
+  nationals: Set<number>;
 }
 
 /**
@@ -51,7 +54,7 @@ export async function getEliteHistory(season: number): Promise<EliteHistory> {
  * once the previous season was added -- to throw them away. Dropping them cut
  * the answer from 52.8 KB to 14.7 KB.
  */
-const EMPTY: EliteTeams = { worlds: new Set() };
+const EMPTY: EliteTeams = { worlds: new Set(), nationals: new Set() };
 
 export async function getEliteTeams(season: number): Promise<EliteTeams> {
   return cached(`eliteTeams:${season}`, config.ttl.static, async () => {
@@ -60,25 +63,34 @@ export async function getEliteTeams(season: number): Promise<EliteTeams> {
        * Чемпионат мира -- это несколько дивизионов плюс сам турнир-зонтик.
        * Берутся все, что FIRST помечает типом «FIRST Championship»: состав
        * команды читается из заявки дивизиона, а не угадывается по результатам.
+       *
+       * Национальный -- тем же способом, но типом `Championship`: он у каждой
+       * страны свой турнир, а не один на всех, и реестр ниже группирует
+       * команды по стране, а не по турниру.
        */
       const all = await loadSeasonEvents(season);
-      const champs = all.filter((event) => isWorldChampionshipType(event.type) || event.region === 'CMPZ2');
-      if (champs.length === 0) return EMPTY;
+      const worldEvents = all.filter((event) => isWorldChampionshipType(event.type) || event.region === 'CMPZ2');
+      const nationalEvents = all.filter((event) => isNationalChampionshipType(event.type));
+      if (worldEvents.length === 0 && nationalEvents.length === 0) return EMPTY;
 
-      const rosters = await Promise.all(
-        champs.map((event) => events.getEventTeams(season, event.code).catch(() => [])),
-      );
+      const [worldRosters, nationalRosters] = await Promise.all([
+        Promise.all(worldEvents.map((event) => events.getEventTeams(season, event.code).catch(() => []))),
+        Promise.all(nationalEvents.map((event) => events.getEventTeams(season, event.code).catch(() => []))),
+      ]);
 
       const worlds = new Set<number>();
-      for (const roster of rosters) for (const team of roster) worlds.add(team.teamNumber);
+      for (const roster of worldRosters) for (const team of roster) worlds.add(team.teamNumber);
 
-      return { worlds };
+      const nationals = new Set<number>();
+      for (const roster of nationalRosters) for (const team of roster) nationals.add(team.teamNumber);
+
+      return { worlds, nationals };
     } catch {
       return EMPTY;
     }
   // Пустой состав до апреля -- норма, но и отказ FIRST выглядит так же:
   // держим его недолго, чтобы значок появился в тот же день, а не через час.
-  }, (value) => (value.worlds.size > 0 ? config.ttl.static : 300));
+  }, (value) => (value.worlds.size > 0 || value.nationals.size > 0 ? config.ttl.static : 300));
 }
 
 /**

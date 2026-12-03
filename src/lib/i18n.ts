@@ -689,6 +689,8 @@ interface Dict {
     colEliteHint: string;
     colWorlds: string;
     colWorldsHint: string;
+    colNationals: string;
+    colNationalsHint: string;
     colEvents: string;
     colEventsHint: string;
     colBest: string;
@@ -1850,6 +1852,8 @@ const en: Dict = {
     colEliteHint: 'Teams of this country inside the top one percent of the world by npOPR. The cut is taken across the whole world, so the column means the same thing in every row.',
     colWorlds: 'At Worlds',
     colWorldsHint: 'Teams that played a World Championship division this season or last.',
+    colNationals: 'At Nationals',
+    colNationalsHint: 'Teams that played this country’s own national championship this season or last.',
     colEvents: 'Events',
     colEventsHint: 'Events where at least one team of this country competed. Thirty teams across one event and thirty across nine are different countries.',
     colBest: 'Best team',

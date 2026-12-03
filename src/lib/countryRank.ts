@@ -30,6 +30,8 @@ export interface CountryRow {
   elite: number;
   /** Сколько играло на чемпионате мира -- в этом сезоне или в прошлом. */
   worlds: number;
+  /** Сколько играло на национальном чемпионате своей страны -- так же, за два сезона. */
+  nationals: number;
   /**
    * На скольких турнирах сезона вообще выходили команды этой страны.
    *
@@ -58,9 +60,9 @@ export interface CountryRanking {
   eliteCutoff: number | null;
 }
 
-export type CountrySort = 'ranked' | 'share' | 'elite' | 'worlds' | 'events' | 'best' | 'median';
+export type CountrySort = 'ranked' | 'share' | 'elite' | 'worlds' | 'nationals' | 'events' | 'best' | 'median';
 
-const SORTS: CountrySort[] = ['ranked', 'share', 'elite', 'worlds', 'events', 'best', 'median'];
+const SORTS: CountrySort[] = ['ranked', 'share', 'elite', 'worlds', 'nationals', 'events', 'best', 'median'];
 
 export function isCountrySort(value: string | undefined): value is CountrySort {
   return SORTS.includes(value as CountrySort);
@@ -114,18 +116,22 @@ export async function getCountryRanking(season: number): Promise<CountryRanking>
     const cutIndex = Math.max(0, Math.ceil(rankedWorld * ELITE_SHARE) - 1);
     const eliteCutoff = sortedWorld[cutIndex] ?? null;
 
-    const byCountry = new Map<string, { oprs: number[]; elite: number; worlds: number; best: CountryRow['best'] }>();
+    const byCountry = new Map<
+      string,
+      { oprs: number[]; elite: number; worlds: number; nationals: number; best: CountryRow['best'] }
+    >();
 
     for (const [teamNumber, entry] of best) {
       let bucket = byCountry.get(entry.country);
       if (!bucket) {
-        bucket = { oprs: [], elite: 0, worlds: 0, best: null };
+        bucket = { oprs: [], elite: 0, worlds: 0, nationals: 0, best: null };
         byCountry.set(entry.country, bucket);
       }
 
       bucket.oprs.push(entry.npOpr);
       if (eliteCutoff !== null && entry.npOpr >= eliteCutoff) bucket.elite += 1;
       if (eliteNow.worlds.has(teamNumber) || elitePrev.worlds.has(teamNumber)) bucket.worlds += 1;
+      if (eliteNow.nationals.has(teamNumber) || elitePrev.nationals.has(teamNumber)) bucket.nationals += 1;
       if (!bucket.best || entry.npOpr > bucket.best.npOpr) {
         bucket.best = { teamNumber, name: entry.name, npOpr: entry.npOpr };
       }
@@ -137,6 +143,7 @@ export async function getCountryRanking(season: number): Promise<CountryRanking>
       share: bucket.oprs.length / rankedWorld,
       elite: bucket.elite,
       worlds: bucket.worlds,
+      nationals: bucket.nationals,
       events: eventsOf.get(country)?.size ?? 0,
       best: bucket.best,
       medianOpr: median(bucket.oprs),
@@ -156,6 +163,8 @@ export function sortCountries(rows: CountryRow[], sort: CountrySort, desc: boole
         return row.elite;
       case 'worlds':
         return row.worlds;
+      case 'nationals':
+        return row.nationals;
       case 'events':
         return row.events;
       case 'best':
