@@ -123,7 +123,10 @@ function RankRow({
         <span style={{ fontSize: hero ? 24 : 22, fontFamily: 'Archivo', color: C.ink, lineHeight: 1.1 }}>
           {teamNumber} <span style={{ color: C.muted, fontSize: 16 }}>{name}</span>
         </span>
-        <span style={{ fontSize: 14, color: C.faint, lineHeight: 1.2 }}>{breakdown}</span>
+        {/* Было C.faint (#5d636f), затем C.muted (~5.7:1) -- всё ещё тускло
+            рядом с жирным номером строкой выше. C.ink здесь, обычным
+            начертанием: вторично по весу, не по недостающему контрасту. */}
+        <span style={{ fontSize: 15, color: C.ink, lineHeight: 1.25 }}>{breakdown}</span>
       </div>
       <Score
         value={value}
