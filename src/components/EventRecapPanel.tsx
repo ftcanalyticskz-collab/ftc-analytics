@@ -2,10 +2,13 @@ import { LocaleLink } from '@/components/LocaleLink';
 import { advancePoints } from '@/lib/advancePoints';
 import { allianceRole, awardMeta } from '@/lib/awards';
 import { seasonInfo } from '@/lib/seasons';
+import { eventTypeLabel } from '@/lib/eventTypes';
+import { countryCode } from '@/lib/flags';
 import type { Dict } from '@/lib/i18n';
 import type { EventTeamRow, EventStatistics } from '@/lib/event';
 import type { AllianceSelectionRow, AwardRow, EventSummary, MatchRecord } from '@/lib/types';
 import { TeamAvatar } from './TeamAvatar';
+import { Flag } from './Flag';
 import { Mark } from './shell/Mark';
 import { cx, fmt, recordText } from './ui';
 
@@ -22,23 +25,22 @@ import { cx, fmt, recordText } from './ui';
  * таблицы и статистики турнира. Расходиться им нельзя -- иначе присланный
  * в чат файл не совпадёт с тем, на что человек смотрел.
  *
- * Карточка светлая и в фирменном красном, нарочно отдельно от тёмной темы
- * сайта: по просьбе её сделали похожей на ту же нишу отчётов «по турниру»,
- * которую люди уже привыкли видеть светлой. Хекс-значения ниже, не токены
- * темы, -- ровно потому, что от переключателя сайта им меняться не должно.
+ * Цвета -- те же числа, что и в самой картинке (`D` ниже = `C` из
+ * `postChrome.tsx`), не токены переключателя темы: карточка на странице
+ * обязана выглядеть как файл, который из неё же и скачивают, а не как
+ * предпросмотр, отличающийся от результата.
  */
-const L = {
-  page: '#f4f5f7',
-  card: '#ffffff',
-  edge: '#e3e5e9',
-  ink: '#15171c',
-  muted: '#5b6372',
-  faint: '#8b93a1',
-  red: '#dc2626',
-  redDeep: '#b91c1c',
-  redTint: '#fde8e8',
-  gold: '#b45309',
-  goldTint: '#fef3c7',
+const D = {
+  card: '#14161b',
+  cardHi: '#1b1f27',
+  line: '#212530',
+  ink: '#f4f5f7',
+  muted: '#8c93a1',
+  faint: '#5d636f',
+  red: '#e02430',
+  redBar: '#9c1d26',
+  gold: '#f0b429',
+  goldSoft: '#2a2112',
 } as const;
 
 export function EventRecapPanel({
@@ -67,18 +69,16 @@ export function EventRecapPanel({
   const winners = awards.filter((award) => allianceRole(award.name, award.series)?.code.startsWith('W'));
   const finalists = awards.filter((award) => allianceRole(award.name, award.series)?.code.startsWith('F'));
 
-  /** Судейские награды, которые называют вслух на церемонии. */
+  /** Inspire 1-2-3: высшая награда FTC, как и в скачиваемой картинке. */
   const judged = awards
-    .filter((award) => {
-      const label = awardMeta(award.name).label.toLowerCase();
-      return label.startsWith('inspire') || label.startsWith('think') || label.startsWith('design');
-    })
-    .slice(0, 4);
+    .filter((award) => /inspire/i.test(award.name) && !award.person)
+    .sort((a, b) => a.series - b.series)
+    .slice(0, 3);
 
   /**
    * Кто выходит дальше, с разбивкой по тому же счёту, что и вкладка
    * «Дальше»: квалификация, выбор в альянс, плей-офф, награды -- не только
-   * итог. Одна цифра отвечает «кто», четыре рядом отвечают «за что».
+   * итог. Одна цифра отвечает «кто», разбор рядом отвечает «за что».
    */
   const queue = advancePoints({
     awards,
@@ -99,7 +99,11 @@ export function EventRecapPanel({
   const maxTotal = Math.max(1, ...queue.map((row) => row.total));
   const maxOpr = Math.max(1, ...topOpr.map((row) => row.opr ?? 0));
 
+  const quals = matches.filter((m) => m.played && m.level === 'qualification').length;
+  const playoffs = matches.filter((m) => m.played && m.level !== 'qualification').length;
+
   const game = seasonInfo(season);
+  const flag = countryCode(event.country);
   const where = [event.city, event.state, event.country].filter(Boolean).join(', ');
   const dates =
     event.endDate && event.endDate !== event.startDate
@@ -108,239 +112,251 @@ export function EventRecapPanel({
 
   return (
     <section
-      className="mb-4 overflow-hidden rounded-2xl"
-      style={{ background: L.page, border: `1px solid ${L.edge}` }}
+      className="mb-4 overflow-hidden rounded-2xl p-3 sm:p-4"
+      style={{ background: 'linear-gradient(180deg, #08090c 0%, #150f12 100%)', color: D.ink }}
     >
-      {/* Красная шапка: то же место, что у отчёта о продвижении -- имя
-          турнира и сезон сразу на фирменном цвете, а не растворены в тексте. */}
-      <header className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 sm:px-4" style={{ background: L.red }}>
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/75">
+          <div className="flex items-center gap-2">
+            <Mark size={22} />
+            <span className="text-[19px] font-extrabold leading-none">
+              <span style={{ color: D.ink }}>FTC</span>
+              <span style={{ color: D.red }}>Analytics</span>
+            </span>
+          </div>
+          <p className="mt-1 text-[12px] font-extrabold uppercase tracking-[0.18em]" style={{ color: D.muted }}>
             {t.eventAwards.tournamentResults}
-          </span>
-          <h2 className="truncate text-[20px] font-extrabold leading-tight text-white sm:text-[25px]">
+          </p>
+          <h2 className="mt-1 flex flex-wrap items-center gap-2 text-[22px] font-extrabold leading-tight sm:text-[27px]">
             {event.name}
+            {flag && <Flag code={flag} title={event.country ?? ''} />}
           </h2>
-          <p className="text-[12px] text-white/85">{[dates, where].filter(Boolean).join(' · ')}</p>
+          <p className="mt-0.5 text-[13px]" style={{ color: D.muted }}>
+            {[event.type ? eventTypeLabel(event.type) : null, dates, where].filter(Boolean).join(' · ')}
+          </p>
+          <p className="nums text-[12.5px]" style={{ color: D.muted }}>
+            {[
+              `${statistics.teamCount} ${t.tabs.teams.toLowerCase()}`,
+              `${quals} ${t.event.matches.toLowerCase()}`,
+              playoffs > 0 ? `${playoffs} ${t.advance.colPlayoff.toLowerCase()}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="flex items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1 text-white">
-            <Mark size={16} />
-            <span className="text-[11px] font-extrabold uppercase tracking-[0.08em]">FTC Analytics</span>
-          </span>
-          {/* eslint-disable-next-line @next/next/no-img-element -- знак сезона
-              из public, нужен в своём размере. */}
-          <img
-            src={game.logo}
-            alt={game.game}
-            title={`${game.game} ${game.years}`}
-            className="h-[30px] w-auto rounded-md bg-white/90 p-0.5"
-          />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- знак сезона
+            из public, нужен в своём размере. */}
+        <img src={game.logo} alt={game.game} title={`${game.game} ${game.years}`} className="h-[36px] w-auto shrink-0 rounded-md" />
       </header>
 
-      {/* Строка чисел -- сколько команд, матчей и на чём набирали, одним
-          взглядом, прежде чем читать таблицы ниже. */}
-      <div className="grid grid-cols-3 gap-px sm:grid-cols-3" style={{ background: L.edge }}>
-        <Stat value={String(statistics.teamCount)} label={t.tabs.teams} />
-        <Stat value={String(statistics.matchesPlayed)} label={t.event.matches} />
-        <Stat value={fmt(statistics.avgMatchScore, 0)} label={t.event.avgTotal} />
-      </div>
+      {(winners.length > 0 || finalists.length > 0) && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <AllianceCard label={t.eventAwards.winningAlliance} rows={winners} names={names} season={season} tone="gold" />
+          <AllianceCard label={t.eventAwards.finalistAlliance} rows={finalists} names={names} season={season} tone="plain" />
+        </div>
+      )}
 
-      <div className="p-2 sm:p-2.5" style={{ color: L.ink }}>
-        {/* Финал одной карточкой, победитель над финалистом -- так же, как
-            в присланной картинке, а не два одинаковых блока рядом. */}
-        {(winners.length > 0 || finalists.length > 0) && (
-          <div className="flex flex-col rounded-xl p-2" style={{ background: L.card, border: `1px solid ${L.edge}` }}>
-            <AllianceRow label={t.eventAwards.winningAlliance} rows={winners} names={names} season={season} tone="gold" />
-            <AllianceRow
-              label={t.eventAwards.finalistAlliance}
-              rows={finalists}
-              names={names}
-              season={season}
-              tone="plain"
-              divider
-            />
-          </div>
-        )}
+      {judged.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {judged.map((award) => (
+            <LocaleLink
+              key={`${award.name}-${award.series}-${award.teamNumber}`}
+              href={`/${season}/teams/${award.teamNumber}`}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] transition hover:opacity-80"
+              style={{ background: D.goldSoft, border: `1px solid #5a4512` }}
+            >
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.08em]" style={{ color: D.gold }}>
+                {awardMeta(award.name).label} {award.series}
+              </span>
+              <TeamAvatar teamNumber={award.teamNumber} season={season} size={20} />
+              <span className="font-bold">{award.teamNumber}</span>
+              <span className="max-w-[9rem] truncate" style={{ color: D.muted }}>
+                {names.get(award.teamNumber) ?? ''}
+              </span>
+            </LocaleLink>
+          ))}
+        </div>
+      )}
 
-        {judged.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-2 rounded-xl p-2" style={{ background: L.card, border: `1px solid ${L.edge}` }}>
-            {judged.map((award) => (
-              <LocaleLink
-                key={`${award.name}-${award.series}-${award.teamNumber}`}
-                href={`/${season}/teams/${award.teamNumber}`}
-                className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] transition hover:opacity-80"
-                style={{ background: L.goldTint }}
-              >
-                <span className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: L.gold }}>
-                  {awardMeta(award.name).label} {award.series}
-                </span>
-                <TeamAvatar teamNumber={award.teamNumber} season={season} size={20} />
-                <span className="font-bold" style={{ color: L.ink }}>
-                  {award.teamNumber}
-                </span>
-                <span className="max-w-[9rem] truncate" style={{ color: L.muted }}>
-                  {names.get(award.teamNumber) ?? ''}
-                </span>
-              </LocaleLink>
+      {queue.length > 0 && (
+        <Section label={t.advance.tab}>
+          <div className="space-y-2">
+            {queue.map((row, index) => (
+              <Row
+                key={row.teamNumber}
+                place={index + 1}
+                teamNumber={row.teamNumber}
+                name={names.get(row.teamNumber) ?? null}
+                season={season}
+                sub={[
+                  `${t.advance.colQual} ${row.qualRank === null ? row.qual : `#${row.qualRank}`}`,
+                  row.alliance !== null ? `${t.advance.colAlliance} ${row.alliance}` : null,
+                  `${t.advance.colPlayoff} ${row.playoff}`,
+                  row.award > 0 ? `${t.advance.colAward} ${row.award}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                value={String(row.total)}
+                unit={t.advance.colTotal}
+                share={row.total / maxTotal}
+              />
             ))}
           </div>
-        )}
+        </Section>
+      )}
 
-        {/* Продвижение по тому же счёту, что и вкладка «Дальше»: квал,
-            альянс, плей-офф, награда -- каждое своим столбцом, а не одним
-            итогом, который не объясняет сам себя. */}
-        {/* Та же разборная строка, что на картинке: номер, команда, разбор
-            очков строкой ниже, полоса и итог справа -- вместо таблицы со
-            своим собственным, от неё разошедшимся счётом. */}
-        {queue.length > 0 && (
-          <div className="mt-2 overflow-hidden rounded-xl" style={{ background: L.card, border: `1px solid ${L.edge}` }}>
-            <p className="px-2.5 pt-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em]" style={{ color: L.muted }}>
-              {t.advance.tab}
-            </p>
-            <ul>
-              {queue.map((row, index) => (
-                <li key={row.teamNumber} className="flex items-center gap-2 px-2.5 py-1" style={index > 0 ? { borderTop: `1px solid ${L.edge}` } : undefined}>
-                  <span className="w-5 shrink-0 text-right text-[12.5px] font-bold" style={{ color: L.faint }}>
-                    {index + 1}
-                  </span>
-                  <LocaleLink
-                    href={`/${season}/teams/${row.teamNumber}`}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 transition hover:opacity-75"
-                  >
-                    <TeamAvatar teamNumber={row.teamNumber} season={season} size={20} />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-[14px] font-bold" style={{ color: L.ink }}>
-                        {row.teamNumber}{' '}
-                        <span className="font-normal" style={{ color: L.muted }}>
-                          {names.get(row.teamNumber) ?? ''}
-                        </span>
-                      </span>
-                      <span className="truncate text-[10.5px]" style={{ color: L.faint }}>
-                        {[
-                          `${t.advance.colQual} ${row.qualRank === null ? row.qual : `#${row.qualRank}`}`,
-                          row.alliance !== null ? `${t.advance.colAlliance} ${row.alliance}` : null,
-                          `${t.advance.colPlayoff} ${row.playoff}`,
-                          row.award > 0 ? `${t.advance.colAward} ${row.award}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join('  ·  ')}
-                      </span>
-                    </span>
-                  </LocaleLink>
-                  <RankBar value={String(row.total)} share={row.total / maxTotal} />
-                </li>
-              ))}
-            </ul>
+      {topOpr.length > 0 && (
+        <Section label="TOP NPOPR AT THIS EVENT">
+          <div className="space-y-2">
+            {topOpr.map((row, index) => (
+              <Row
+                key={row.teamNumber}
+                place={index + 1}
+                teamNumber={row.teamNumber}
+                name={row.name}
+                season={season}
+                sub={[
+                  `Auto ${fmt(row.autoOpr, 1)}`,
+                  `Tele ${fmt(row.teleOpr, 1)}`,
+                  recordText({ wins: row.wins, losses: row.losses, ties: row.ties }),
+                  row.rank ? `${t.event.rpRank} #${row.rank}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                value={fmt(row.opr, 1)}
+                unit="npOPR"
+                share={(row.opr ?? 0) / maxOpr}
+              />
+            ))}
           </div>
-        )}
+        </Section>
+      )}
 
-        {topOpr.length > 0 && (
-          <div className="mt-2 overflow-hidden rounded-xl" style={{ background: L.card, border: `1px solid ${L.edge}` }}>
-            <p className="px-2.5 pt-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em]" style={{ color: L.muted }}>
-              {'TOP npOPR'}
-            </p>
-            <ul>
-              {topOpr.map((row, index) => (
-                <li key={row.teamNumber} className="flex items-center gap-2 px-2.5 py-1" style={index > 0 ? { borderTop: `1px solid ${L.edge}` } : undefined}>
-                  <span className="w-5 shrink-0 text-right text-[12.5px] font-bold" style={{ color: L.faint }}>
-                    {index + 1}
-                  </span>
-                  <LocaleLink
-                    href={`/${season}/teams/${row.teamNumber}`}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 transition hover:opacity-75"
-                  >
-                    <TeamAvatar teamNumber={row.teamNumber} season={season} size={20} />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-[14px] font-bold" style={{ color: L.ink }}>
-                        {row.teamNumber}{' '}
-                        <span className="font-normal" style={{ color: L.muted }}>
-                          {row.name ?? ''}
-                        </span>
-                      </span>
-                      <span className="truncate text-[10.5px]" style={{ color: L.faint }}>
-                        {[
-                          `Auto ${fmt(row.autoOpr, 1)}`,
-                          `Tele ${fmt(row.teleOpr === null ? null : row.teleOpr + (row.endgameOpr ?? 0), 1)}`,
-                          recordText({ wins: row.wins, losses: row.losses, ties: row.ties }),
-                          row.rank ? `${t.event.rpRank} #${row.rank}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join('  ·  ')}
-                      </span>
-                    </span>
-                  </LocaleLink>
-                  <RankBar value={fmt(row.opr, 1)} share={(row.opr ?? 0) / maxOpr} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+      <EventNumbers matches={matches} statistics={statistics} season={season} names={names} t={t} />
 
-        <EventNumbers matches={matches} statistics={statistics} season={season} names={names} t={t} />
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[12px]" style={{ color: L.faint }}>
-            {t.event.recapFooter}
-          </p>
-          <a
-            href={`/api/recap/event/${event.season}/${event.code}`}
-            download={`ftc-${event.code}-${event.season}.png`}
-            className="rounded-lg px-3 py-1.5 text-[13px] font-bold text-white transition hover:opacity-90"
-            style={{ background: L.red }}
-          >
-            {t.predict.recapDownload}
-          </a>
-        </div>
+      <div className="mt-4 flex flex-col items-center gap-2 pt-3" style={{ borderTop: `1px solid ${D.line}` }}>
+        <p className="text-[12px]" style={{ color: D.faint }}>
+          {t.event.recapFooter}
+        </p>
+        <a
+          href={`/api/recap/event/${event.season}/${event.code}`}
+          download={`ftc-${event.code}-${event.season}.png`}
+          className="rounded-lg px-3 py-1.5 text-[13px] font-bold text-white transition hover:opacity-90"
+          style={{ background: D.red }}
+        >
+          {t.predict.recapDownload}
+        </a>
       </div>
     </section>
   );
 }
 
-/** One figure in the stat row above the tables. */
-function Stat({ value, label }: { value: string; label: string }) {
+/** Красная рубрика над блоком строк -- та же, что в скачиваемой картинке. */
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-0.5 py-1.5" style={{ background: L.card }}>
-      <span className="text-[22px] font-black leading-none" style={{ color: L.red }}>
-        {value}
-      </span>
-      <span className="text-[10px] font-bold uppercase tracking-[0.08em]" style={{ color: L.muted }}>
+    <div className="mt-3">
+      <p className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.1em]" style={{ color: D.red }}>
         {label}
-      </span>
+      </p>
+      {children}
     </div>
   );
 }
 
-/** Строка финала -- победитель или финалист, в одной общей карточке. */
-function AllianceRow({
+/**
+ * Строка-карточка: место, команда, разбор очков и полоса с числом справа --
+ * ровно так, как собрана строка в скачиваемой картинке (`Score`/`Place` в
+ * `postChrome.tsx`), только живой ссылкой вместо растра.
+ */
+function Row({
+  place,
+  teamNumber,
+  name,
+  season,
+  sub,
+  value,
+  unit,
+  share,
+}: {
+  place: number;
+  teamNumber: number;
+  name: string | null;
+  season: number;
+  sub: string;
+  value: string;
+  unit: string;
+  share: number;
+}) {
+  const pct = Math.max(10, Math.min(100, Math.round(share * 100)));
+
+  return (
+    <LocaleLink
+      href={`/${season}/teams/${teamNumber}`}
+      className="flex items-center gap-2.5 rounded-xl p-2 transition hover:opacity-90 sm:gap-3 sm:p-2.5"
+      style={{ background: D.card, border: `1px solid ${D.line}` }}
+    >
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[15px] font-extrabold"
+        style={{ background: '#0e1014', border: `1px solid ${D.line}`, color: D.ink }}
+      >
+        {place}
+      </span>
+      <TeamAvatar teamNumber={teamNumber} season={season} size={32} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-extrabold sm:text-[15px]">
+          {teamNumber} <span className="font-normal" style={{ color: D.muted }}>{name ?? ''}</span>
+        </span>
+        {/* D.muted (~5.7:1) всё ещё читалось тускло рядом с жирным номером
+            строкой выше -- вес, не только цвет, делает строку вторичной:
+            D.ink здесь, но обычным начертанием, не светлее-чем-надо серым. */}
+        <span className="block truncate text-[12.5px] font-medium sm:text-[13px]" style={{ color: D.ink }}>
+          {sub}
+        </span>
+      </span>
+
+      <span className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        <span className="hidden h-[26px] w-16 overflow-hidden rounded sm:block" style={{ background: D.redBar }}>
+          <span className="block h-full" style={{ width: `${pct}%`, background: D.red }} />
+        </span>
+        <span className="flex flex-col items-end">
+          <span className="nums text-[20px] font-extrabold leading-none sm:text-[24px]" style={{ color: D.red }}>
+            {value}
+          </span>
+          <span className="text-[10px] font-semibold" style={{ color: D.muted }}>
+            {unit}
+          </span>
+        </span>
+      </span>
+    </LocaleLink>
+  );
+}
+
+/** Альянс-победитель или финалист: своя тёмная карточка, как и остальные. */
+function AllianceCard({
   label,
   rows,
   names,
   season,
   tone,
-  divider,
 }: {
   label: string;
   rows: AwardRow[];
   names: Map<number, string | null>;
   season: number;
   tone: 'gold' | 'plain';
-  /** Верхняя граница -- отделяет от строки выше внутри той же карточки. */
-  divider?: boolean;
 }) {
   if (rows.length === 0) return null;
 
   return (
-    <div className={divider ? 'mt-1.5 border-t pt-1.5' : ''} style={divider ? { borderColor: L.edge } : undefined}>
-      <p
-        className="text-[11px] font-extrabold uppercase tracking-[0.1em]"
-        style={{ color: tone === 'gold' ? L.gold : L.muted }}
-      >
+    <div
+      className="rounded-xl p-2.5"
+      style={{ background: tone === 'gold' ? D.cardHi : D.card, border: `1px solid ${tone === 'gold' ? '#4a1d22' : D.line}` }}
+    >
+      <p className="text-[11px] font-extrabold uppercase tracking-[0.1em]" style={{ color: tone === 'gold' ? D.red : D.muted }}>
         {label}
       </p>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+      <ul className="mt-1.5 space-y-1">
         {rows.map((award) => (
           <li key={`${award.name}-${award.series}-${award.teamNumber}`}>
             <LocaleLink
@@ -348,31 +364,14 @@ function AllianceRow({
               className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 transition hover:opacity-75"
             >
               <TeamAvatar teamNumber={award.teamNumber} season={season} size={24} />
-              <span className="text-[14px] font-bold" style={{ color: L.ink }}>
-                {award.teamNumber}
-              </span>
-              <span className="min-w-0 truncate text-[13px]" style={{ color: L.ink }}>
+              <span className="text-[14px] font-bold">{award.teamNumber}</span>
+              <span className="min-w-0 truncate text-[13px]" style={{ color: D.muted }}>
                 {names.get(award.teamNumber) ?? ''}
               </span>
             </LocaleLink>
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/** Полоса + число -- то же самое ранжирование, что в присланной картинке. */
-function RankBar({ value, share }: { value: string; share: number }) {
-  const pct = Math.max(8, Math.min(100, Math.round(share * 100)));
-  return (
-    <div className="flex shrink-0 items-center gap-2" style={{ width: 100 }}>
-      <div className="h-3 flex-1 overflow-hidden rounded" style={{ background: L.page }}>
-        <div className="h-full rounded" style={{ width: `${pct}%`, background: L.red }} />
-      </div>
-      <span className="w-11 text-right text-[15px] font-extrabold" style={{ color: L.red }}>
-        {value}
-      </span>
     </div>
   );
 }
@@ -437,70 +436,67 @@ function EventNumbers({
   const phases = [
     { label: t.event.auto, value: mean(autos), color: '#2563eb' },
     { label: t.event.teleop, value: mean(teles), color: '#16a34a' },
-    { label: t.insights.endgame, value: mean(ends), color: L.redDeep },
+    { label: t.insights.endgame, value: mean(ends), color: D.red },
   ];
 
   return (
-    <div className="mt-2 space-y-2 rounded-xl p-2" style={{ background: L.card, border: `1px solid ${L.edge}` }}>
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <Figure label={t.event.avgTotal} value={fmt(statistics.avgMatchScore, 0)} />
-        <Figure label={t.insights.median} value={fmt(median(totals), 0)} />
-        <Figure
-          label={t.insights.penalised}
-          value={sides.length > 0 ? `${Math.round((penalised / sides.length) * 100)}%` : '--'}
-        />
-        {statistics.highestScore && (
-          <Figure label={t.event.highestScore} value={String(statistics.highestScore.pointsNoPenalty)} />
+    <Section label={t.insights.wherePoints}>
+      <div className="space-y-2 rounded-xl p-2.5" style={{ background: D.card, border: `1px solid ${D.line}` }}>
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+          <Figure label={t.event.avgTotal} value={fmt(statistics.avgMatchScore, 0)} />
+          <Figure label={t.insights.median} value={fmt(median(totals), 0)} />
+          <Figure
+            label={t.insights.penalised}
+            value={sides.length > 0 ? `${Math.round((penalised / sides.length) * 100)}%` : '--'}
+          />
+          {statistics.highestScore && (
+            <Figure label={t.event.highestScore} value={String(statistics.highestScore.pointsNoPenalty)} />
+          )}
+        </div>
+
+        {phaseTotal > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex h-5 w-full overflow-hidden rounded-lg" style={{ background: '#0e1014' }}>
+              {phases.map((phase) => (
+                <span
+                  key={phase.label}
+                  className="flex items-center justify-center text-[12px] font-bold text-white"
+                  style={{ width: `${((phase.value / phaseTotal) * 100).toFixed(1)}%`, background: phase.color }}
+                  title={`${phase.label}: ${phase.value.toFixed(1)}`}
+                >
+                  {phase.value >= 1 ? Math.round(phase.value) : ''}
+                </span>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]" style={{ color: D.muted }}>
+              {phases.map((phase) => (
+                <span key={phase.label} className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm" style={{ background: phase.color }} aria-hidden />
+                  {phase.label} <span className="font-semibold" style={{ color: D.ink }}>{phase.value.toFixed(1)}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {closest && widest && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Extreme title={t.insights.closest} entry={closest} names={names} season={season} t={t} />
+            <Extreme title={t.insights.widest} entry={widest} names={names} season={season} t={t} />
+          </div>
         )}
       </div>
-
-      {phaseTotal > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.1em]" style={{ color: L.muted }}>
-            {t.insights.wherePoints}
-          </p>
-          <div className="flex h-5 w-full overflow-hidden rounded-lg" style={{ background: L.page }}>
-            {phases.map((phase) => (
-              <span
-                key={phase.label}
-                className="flex items-center justify-center text-[12px] font-bold text-white"
-                style={{ width: `${((phase.value / phaseTotal) * 100).toFixed(1)}%`, background: phase.color }}
-                title={`${phase.label}: ${phase.value.toFixed(1)}`}
-              >
-                {phase.value >= 1 ? Math.round(phase.value) : ''}
-              </span>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]" style={{ color: L.muted }}>
-            {phases.map((phase) => (
-              <span key={phase.label} className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm" style={{ background: phase.color }} aria-hidden />
-                {phase.label} <span className="font-semibold" style={{ color: L.ink }}>{phase.value.toFixed(1)}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {closest && widest && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Extreme title={t.insights.closest} entry={closest} names={names} season={season} t={t} />
-          <Extreme title={t.insights.widest} entry={widest} names={names} season={season} t={t} />
-        </div>
-      )}
-    </div>
+    </Section>
   );
 }
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <span className="flex items-baseline gap-1.5">
-      <span className="text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: L.muted }}>
+      <span className="text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: D.muted }}>
         {label}
       </span>
-      <span className="text-[15px] font-bold" style={{ color: L.ink }}>
-        {value}
-      </span>
+      <span className="text-[15px] font-bold">{value}</span>
     </span>
   );
 }
@@ -519,21 +515,21 @@ function Extreme({
   t: Dict;
 }) {
   return (
-    <div className="rounded-lg p-2" style={{ background: L.page, border: `1px solid ${L.edge}` }}>
+    <div className="rounded-lg p-2" style={{ background: '#0e1014', border: `1px solid ${D.line}` }}>
       <div className="flex items-baseline gap-2">
-        <span className="text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: L.muted }}>
+        <span className="text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: D.muted }}>
           {title}
         </span>
-        <span className="ml-auto text-[12px]" style={{ color: L.faint }}>
+        <span className="ml-auto text-[12px]" style={{ color: D.faint }}>
           {t.insights.margin} {entry.margin}
         </span>
       </div>
 
       <div className="mt-1 flex items-baseline gap-2">
-        <span className="text-[13px] font-bold" style={{ color: L.muted }}>
+        <span className="text-[13px] font-bold" style={{ color: D.muted }}>
           {entry.match.label}
         </span>
-        <span className="text-[14px] font-bold" style={{ color: L.red }}>
+        <span className="text-[14px] font-bold" style={{ color: D.red }}>
           {entry.match.red.total} : {entry.match.blue.total}
         </span>
       </div>
@@ -547,11 +543,11 @@ function Extreme({
           >
             <span
               className="font-bold"
-              style={{ color: participant.alliance === 'red' ? '#dc2626' : '#2563eb' }}
+              style={{ color: participant.alliance === 'red' ? '#ef4444' : '#3b82f6' }}
             >
               {participant.teamNumber}
             </span>
-            <span className="min-w-0 max-w-[6rem] truncate" style={{ color: L.faint }}>
+            <span className="min-w-0 max-w-[6rem] truncate" style={{ color: D.faint }}>
               {names.get(participant.teamNumber) ?? ''}
             </span>
           </LocaleLink>
