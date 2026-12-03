@@ -354,7 +354,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                 итоги, надо было скачать её и открыть в просмотрщике.
                 Теперь она открывает разбор сверху, а картинка осталась
                 ссылкой внутри него -- для тех, кому нужно переслать. */}
-            {awards.length > 0 && (
+            {hasResults && (
               <LocaleLink
                 href={`/${season}/events/${code}?${recapQuery.toString()}`}
                 prefetch={false}
@@ -379,7 +379,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
         </p>
       )}
 
-      {showRecap && awards.length > 0 && (
+      {showRecap && hasResults && (
         <EventRecapPanel
           event={event}
           teams={teams}

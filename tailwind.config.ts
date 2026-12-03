@@ -48,6 +48,8 @@ const config: Config = {
         crimsonDeep: 'rgb(var(--c-crimson-deep) / <alpha-value>)',
         /** Awards only. */
         gold: 'rgb(var(--c-gold) / <alpha-value>)',
+        /** A lost match, paired with `live`/`emerald` for a win. Nothing else. */
+        loss: 'rgb(var(--c-loss) / <alpha-value>)',
         sky: 'rgb(var(--c-dim) / <alpha-value>)',
         ftcBlue: 'rgb(var(--c-dim) / <alpha-value>)',
         cyan: 'rgb(var(--c-scarlet) / <alpha-value>)',

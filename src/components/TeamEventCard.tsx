@@ -468,8 +468,10 @@ const CARD = {
   /** Крупные числа -- фирменным красным, как и везде на сайте. */
   accent: 'rgb(var(--c-crimson))',
   red: 'rgb(var(--c-crimson))',
-  win: '#15803d',
-  loss: '#b91c1c',
+  // Через переменные темы, не числами: раньше это были захардкоженные hex,
+  // которые переживали любой перекрас палитры (см. --c-live/--c-loss).
+  win: 'rgb(var(--c-live))',
+  loss: 'rgb(var(--c-loss))',
   tie: 'rgb(var(--c-hairline))',
 } as const;
 
@@ -825,9 +827,11 @@ function EventRecap({
   const schedule =
     facedOpr !== null && helpedOpr !== null && fieldAvg !== null && fieldAvg > 0
       ? (() => {
+          // Через те же --c-live/--c-loss, что и W/L-полоска -- раньше была
+          // отдельная пара захардкоженных hex на каждое состояние.
           const tilt = (facedOpr - helpedOpr) / fieldAvg;
-          if (tilt >= 0.08) return { word: t.event.schedTough, bg: '#4c1d24', ink: '#fecdd3' };
-          if (tilt <= -0.08) return { word: t.event.schedEasy, bg: '#14532d', ink: '#bbf7d0' };
+          if (tilt >= 0.08) return { word: t.event.schedTough, bg: 'rgb(var(--c-loss) / 0.18)', ink: 'rgb(var(--c-loss))' };
+          if (tilt <= -0.08) return { word: t.event.schedEasy, bg: 'rgb(var(--c-live) / 0.18)', ink: 'rgb(var(--c-live))' };
           return { word: t.event.schedFair, bg: 'rgb(var(--c-panel2))', ink: 'rgb(var(--c-muted))' };
         })()
       : null;

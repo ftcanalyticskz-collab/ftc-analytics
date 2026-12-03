@@ -412,7 +412,10 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
           <div className="order-4 w-full min-w-0 sm:order-3 sm:w-auto sm:flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               <h1 className="text-[19px] font-bold tracking-tight text-ink sm:text-[31px]">
-                <span className="nums text-ink">{profile.number}</span> {profile.name}
+                <span className="nums text-ink [-webkit-text-stroke:0.4px_rgba(255,255,255,0.55)]">
+                  {profile.number}
+                </span>{' '}
+                {profile.name}
               </h1>
 
               {standing?.live && <StatusBadge status="live" labels={statusLabels} />}
