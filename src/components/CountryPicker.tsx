@@ -7,13 +7,21 @@ import { Flag } from './Flag';
 import { cx } from './ui';
 import { NavIcon, type NavIconName } from './shell/NavIcon';
 
+export interface ListPickerItem {
+  key: string;
+  label: string;
+  icon?: React.ReactNode;
+  /** Pre-formatted (locale, thousands separators) -- the picker renders it as-is. */
+  count?: string;
+}
+
 /**
- * Country chooser with flags.
+ * A searchable listbox: a button that opens a filterable list in a portal.
  *
- * A native `<select>` cannot hold an image, and the emoji fallback renders as
- * two bare letters on Windows -- so this is a listbox with the same flag images
- * used everywhere else. It also has a filter field, because the list runs to
- * fifty-odd countries and typing beats scrolling.
+ * A native `<select>` cannot hold an image (so no flags), and a long list
+ * without a filter field means scrolling past fifty-odd options to find one.
+ * `CountryPicker` below is this with flags; `RegionCascade`'s region list
+ * uses it directly, with no icon, so both geography filters behave alike.
  *
  * The list is rendered into `document.body` rather than next to the button.
  * Panels on this site use `backdrop-blur`, and a backdrop filter starts a new
@@ -21,26 +29,26 @@ import { NavIcon, type NavIconName } from './shell/NavIcon';
  * that follow it, so the open list was painted over by the page below it. A
  * portal is the only placement that escapes every ancestor.
  */
-export function CountryPicker({
-  countries,
+export function ListPicker({
+  items,
   value,
+  valueIcon,
   label,
   allLabel,
   onPick,
   pending,
-  counts,
-  locale,
+  disabled,
   icon,
 }: {
-  countries: string[];
+  items: ListPickerItem[];
   value: string;
+  /** Icon shown on the trigger button next to the selected value, if any. */
+  valueIcon?: React.ReactNode;
   label: string;
   allLabel: string;
-  onPick: (country: string) => void;
+  onPick: (key: string) => void;
   pending?: boolean;
-  /** How much each country holds, shown beside its name. */
-  counts?: Record<string, number>;
-  locale?: string;
+  disabled?: boolean;
   icon?: NavIconName;
 }) {
   const [open, setOpen] = useState(false);
@@ -48,6 +56,7 @@ export function CountryPicker({
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const hasIcons = items.some((item) => item.icon);
 
   /** Where to draw the list, in viewport coordinates. */
   const [at, setAt] = useState<{ left: number; top: number; width: number } | null>(null);
@@ -88,21 +97,23 @@ export function CountryPicker({
 
   const shown = useMemo(() => {
     const needle = filter.trim().toLowerCase();
-    return needle ? countries.filter((country) => country.toLowerCase().includes(needle)) : countries;
-  }, [countries, filter]);
+    return needle ? items.filter((item) => item.label.toLowerCase().includes(needle)) : items;
+  }, [items, filter]);
 
-  function choose(country: string) {
+  function choose(key: string) {
     setOpen(false);
     setFilter('');
-    onPick(country);
+    onPick(key);
   }
+
+  const selected = items.find((item) => item.key === value);
 
   return (
     <div ref={box} className="relative flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial sm:gap-2">
       {/* Подпись слева, как на табло: фильтры встают одной строкой, а не
           лесенкой из подписей и полей разной высоты. */}
-      {/* Подпись страны -- только на широком экране: на телефоне в одной
-          строке с регионом ей места нет, а сама кнопка уже называет выбор. */}
+      {/* Подпись -- только на широком экране: на телефоне в одной строке с
+          соседним фильтром ей места нет, а сама кнопка уже называет выбор. */}
       <span className="hidden shrink-0 items-center gap-1.5 text-[13px] text-dim sm:flex">
         {icon && <NavIcon name={icon} />}
         {label}
@@ -112,21 +123,22 @@ export function CountryPicker({
         ref={trigger}
         type="button"
         onClick={() => setOpen((state) => !state)}
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cx(
           'flex h-10 w-full items-center gap-2 rounded-lg border border-hairline bg-panel2 px-2.5 text-left text-[14px] text-ink transition sm:w-[12rem]',
           'hover:border-crimson/40',
-          pending && 'opacity-60',
+          (pending || disabled) && 'opacity-60',
         )}
       >
-        {value && countryCode(value) && <Flag code={countryCode(value)!} title={value} />}
-        {/* Пока страна не выбрана, на телефоне кнопка называется просто
-            «Country»: «All countries» туда не помещалось и обрезалось до
-            «All cou...», что не говорит ничего. На широком экране остаётся
+        {valueIcon}
+        {/* Пока ничего не выбрано, на телефоне кнопка называется просто своим
+            лейблом: полная надпись («All countries» и т.п.) туда не помещалась
+            и обрезалась до нечитаемого обрывка. На широком экране остаётся
             полная надпись, а подпись слева там и так есть. */}
         <span className="min-w-0 flex-1 truncate">
-          {value || (
+          {selected?.label || (
             <>
               <span className="sm:hidden">{label}</span>
               <span className="hidden sm:inline">{allLabel}</span>
@@ -158,28 +170,20 @@ export function CountryPicker({
             <ul role="listbox" aria-label={label} className="scroll-thin max-h-[18rem] overflow-auto">
               <li>
                 <Option active={!value} onPick={() => choose('')}>
-                  <span className="h-[15px] w-5 shrink-0" aria-hidden />
+                  {hasIcons && <span className="h-[15px] w-5 shrink-0" aria-hidden />}
                   {allLabel}
                 </Option>
               </li>
-              {shown.map((country) => (
-                <li key={country}>
-                  <Option active={country === value} onPick={() => choose(country)}>
-                    {countryCode(country) ? (
-                      <Flag code={countryCode(country)!} title={country} />
-                    ) : (
-                      <span className="h-[15px] w-5 shrink-0" aria-hidden />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{country}</span>
-                    {counts?.[country] ? (
-                      <span className="nums shrink-0 text-[13px] text-dim">
-                        {counts[country].toLocaleString(locale ?? 'en-US')}
-                      </span>
-                    ) : null}
+              {shown.map((item) => (
+                <li key={item.key}>
+                  <Option active={item.key === value} onPick={() => choose(item.key)}>
+                    {item.icon ?? (hasIcons && <span className="h-[15px] w-5 shrink-0" aria-hidden />)}
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.count && <span className="nums shrink-0 text-[13px] text-dim">{item.count}</span>}
                   </Option>
                 </li>
               ))}
-              </ul>
+            </ul>
           </div>,
           document.body,
         )}
@@ -209,5 +213,62 @@ function Option({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Country chooser with flags -- `ListPicker` with each item's icon set to its
+ * flag. Kept as its own component because every caller already passes a flat
+ * `countries` + `counts` shape, not `ListPickerItem[]`.
+ */
+export function CountryPicker({
+  countries,
+  value,
+  label,
+  allLabel,
+  onPick,
+  pending,
+  counts,
+  locale,
+  icon,
+}: {
+  countries: string[];
+  value: string;
+  label: string;
+  allLabel: string;
+  onPick: (country: string) => void;
+  pending?: boolean;
+  /** How much each country holds, shown beside its name. */
+  counts?: Record<string, number>;
+  locale?: string;
+  icon?: NavIconName;
+}) {
+  const items = useMemo(
+    () =>
+      countries.map((country) => {
+        const code = countryCode(country);
+        return {
+          key: country,
+          label: country,
+          icon: code ? <Flag code={code} title={country} /> : undefined,
+          count: counts?.[country] ? counts[country].toLocaleString(locale ?? 'en-US') : undefined,
+        };
+      }),
+    [countries, counts, locale],
+  );
+
+  const valueCode = value && countryCode(value);
+
+  return (
+    <ListPicker
+      items={items}
+      value={value}
+      valueIcon={valueCode ? <Flag code={valueCode} title={value} /> : undefined}
+      label={label}
+      allLabel={allLabel}
+      onPick={onPick}
+      pending={pending}
+      icon={icon}
+    />
   );
 }
