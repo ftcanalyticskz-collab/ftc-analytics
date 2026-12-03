@@ -126,6 +126,7 @@ interface Dict {
     stateRegion: string;
     allStates: string;
     eventType: string;
+    ratingColumn: string;
     allTypes: string;
     groupNonOfficial: string;
     groupOfficial: string;
@@ -1240,6 +1241,7 @@ const en: Dict = {
     stateRegion: 'State / Region',
     allStates: 'All regions',
     eventType: 'Event type',
+    ratingColumn: 'Rating',
     allTypes: 'All types',
     groupNonOfficial: 'Non-official events',
     groupOfficial: 'Official events',

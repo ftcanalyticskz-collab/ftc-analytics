@@ -9,7 +9,6 @@ import { countryCode } from '@/lib/flags';
 import { cookies } from 'next/headers';
 import { EVENTS_COOKIE, parseEvents } from '@/lib/eventWatch';
 import { FollowEventButton } from '@/components/FollowEventButton';
-import { eventTypeLabel } from '@/lib/eventTypes';
 import { getEventTeamCounts } from '@/lib/eventTeamCounts';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -18,7 +17,7 @@ import { EventFilters } from '@/components/EventFilters';
 import { EventSearch } from '@/components/EventSearch';
 import { Flag } from '@/components/Flag';
 import { WeekBadge } from '@/components/WeekBadge';
-import { EventWeight } from '@/components/EventWeight';
+import { EventTypeBadge } from '@/components/EventTypeBadge';
 import { EventStars } from '@/components/EventStars';
 import { getEventStrength, type EventStrength } from '@/lib/eventStrength';
 import { Badge, Empty, Panel } from '@/components/ui';
@@ -257,6 +256,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
                     <tr>
                       <th className="px-2 py-1.5 sm:px-3 sm:py-2 font-semibold">{t.teams.colEvent}</th>
                       <th className="hidden px-2 py-1.5 sm:px-3 sm:py-2 font-semibold sm:table-cell">{t.events.eventType}</th>
+                      <th className="hidden px-2 py-1.5 sm:px-3 sm:py-2 font-semibold lg:table-cell">{t.events.ratingColumn}</th>
                       <th className="hidden px-2 py-1.5 font-semibold sm:table-cell sm:px-3 sm:py-2">{t.events.dateColumn}</th>
                       <th className="hidden px-2 py-1.5 sm:px-3 sm:py-2 font-semibold md:table-cell">{t.tabs.location}</th>
                       <th className="hidden px-2 py-1.5 text-right font-semibold sm:table-cell sm:px-3 sm:py-2">
@@ -391,24 +391,22 @@ function EventRow({
           <span className="nums whitespace-nowrap sm:hidden">{shortSpan}</span>
         </div>
       </td>
-      {/* The provider's raw enum name is not a label anyone should read. */}
-      <td className="hidden px-2 py-1.5 sm:px-3 sm:py-2 text-muted sm:table-cell">
-        {/* The weight above the name: down a column it is the bars that let
-            you pick the qualifier out of a month of league meets. */}
-        <span className="flex flex-col gap-1">
-          {/* Ставка турнира и сила приехавших -- рядом, но это два разных
-              ответа: насколько это важно и насколько там будет интересно. */}
-          <span className="flex items-center gap-2">
-            <EventWeight type={event.type} label={t.nav.eventWeight} compact />
-            <EventStars
-              strength={strength}
-              label={t.nav.fieldStrength}
-              locale={locale}
-              provisionalLabel={t.common.provisional}
-            />
-          </span>
-          <span>{event.type ? eventTypeLabel(event.type) : '--'}</span>
-        </span>
+      {/* Badge, not a sentence: the short code FIRST already prints on a
+          schedule, colored by the event's own stake in the season instead
+          of a separate ten-tick bar next to it. */}
+      <td className="hidden px-2 py-1.5 sm:px-3 sm:py-2 sm:table-cell">
+        <EventTypeBadge type={event.type} />
+      </td>
+      {/* Сила состава -- своей колонкой, как тип: это ответ на другой
+          вопрос (кто приехал, а не что это за турнир), и обоим тесно в
+          одной ячейке. */}
+      <td className="hidden px-2 py-1.5 sm:px-3 sm:py-2 lg:table-cell">
+        <EventStars
+          strength={strength}
+          label={t.nav.fieldStrength}
+          locale={locale}
+          provisionalLabel={t.common.provisional}
+        />
       </td>
       <td className="nums hidden px-2 py-1.5 text-muted sm:table-cell sm:px-3 sm:py-2">
         <span className="whitespace-nowrap">{span}</span>
