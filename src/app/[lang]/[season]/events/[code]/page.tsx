@@ -34,6 +34,7 @@ import { EventBracket } from '@/components/EventBracket';
 import { buildBracket } from '@/lib/bracket';
 import { EventAwards } from '@/components/EventAwards';
 import { EventRecapPanel } from '@/components/EventRecapPanel';
+import { EventRecapModal } from '@/components/EventRecapModal';
 import { TeamAvatar } from '@/components/TeamAvatar';
 import { RankingsTable } from '@/components/RankingsTable';
 import { TeamFinderBar } from '@/components/TeamFinderBar';
@@ -394,16 +395,22 @@ export default async function EventPage({ params, searchParams }: PageProps) {
       )}
 
       {showRecap && hasResults && (
-        <EventRecapPanel
-          event={event}
-          teams={teams}
-          awards={awards}
-          statistics={statistics}
-          matches={matches}
-          alliances={alliances}
-          season={season}
-          t={t}
-        />
+        <EventRecapModal
+          closeHref={`/${season}/events/${code}?${recapQuery.toString()}`}
+          title={event.name}
+          subtitle={`${place || '--'} · ${dates}`}
+        >
+          <EventRecapPanel
+            event={event}
+            teams={teams}
+            awards={awards}
+            statistics={statistics}
+            matches={matches}
+            alliances={alliances}
+            season={season}
+            t={t}
+          />
+        </EventRecapModal>
       )}
 
       {tab === 'rankings' && teams.length > 0 && <TeamFinderBar t={t} />}
