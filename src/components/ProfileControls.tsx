@@ -2,8 +2,8 @@
 
 import { LocaleLink } from '@/components/LocaleLink';
 import { useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { seasonInfo } from '@/lib/seasons';
+import { RecapOverlay } from './RecapOverlay';
 import { SeasonRecapCard, type RecapLabels } from './SeasonRecapCard';
 import { cx } from './ui';
 
@@ -143,24 +143,5 @@ export function ProfileControls({
         </RecapOverlay>
       )}
     </div>
-  );
-}
-
-/** The recap sits over the page: nothing below it moves while it is open. */
-function RecapOverlay({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  // Portalled to the body: panels on this site use `backdrop-blur`, which
-  // becomes the containing block for `position: fixed` inside them.
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-[90] flex items-start justify-center overflow-auto bg-void/80 p-3 backdrop-blur-sm sm:p-6"
-    >
-      <div className="recap-in my-auto w-full max-w-2xl">{children}</div>
-    </div>,
-    document.body,
   );
 }

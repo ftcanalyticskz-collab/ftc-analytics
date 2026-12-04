@@ -395,11 +395,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
       )}
 
       {showRecap && hasResults && (
-        <EventRecapModal
-          closeHref={`/${season}/events/${code}?${recapQuery.toString()}`}
-          title={event.name}
-          subtitle={`${place || '--'} · ${dates}`}
-        >
+        <EventRecapModal closeHref={`/${season}/events/${code}?${recapQuery.toString()}`}>
           <EventRecapPanel
             event={event}
             teams={teams}
@@ -408,6 +404,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             matches={matches}
             alliances={alliances}
             season={season}
+            closeHref={`/${season}/events/${code}?${recapQuery.toString()}`}
             t={t}
           />
         </EventRecapModal>

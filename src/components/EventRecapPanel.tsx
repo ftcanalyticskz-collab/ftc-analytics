@@ -51,6 +51,7 @@ export function EventRecapPanel({
   matches,
   alliances,
   season,
+  closeHref,
   t,
 }: {
   event: EventSummary;
@@ -62,6 +63,8 @@ export function EventRecapPanel({
   /** Состав альянсов -- без него не посчитать очки за выбор и плей-офф. */
   alliances: AllianceSelectionRow[];
   season: number;
+  /** Адрес без `recap=1` -- крестик просто ссылка туда, как в разборе сезона. */
+  closeHref?: string;
   t: Dict;
 }) {
   const names = new Map(teams.map((row) => [row.teamNumber, row.name ?? null]));
@@ -145,9 +148,23 @@ export function EventRecapPanel({
           </p>
         </div>
 
-        {/* eslint-disable-next-line @next/next/no-img-element -- знак сезона
-            из public, нужен в своём размере. */}
-        <img src={game.logo} alt={game.game} title={`${game.game} ${game.years}`} className="h-[36px] w-auto shrink-0 rounded-md" />
+        <div className="flex shrink-0 items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- знак сезона
+              из public, нужен в своём размере. */}
+          <img src={game.logo} alt={game.game} title={`${game.game} ${game.years}`} className="h-[36px] w-auto rounded-md" />
+
+          {closeHref && (
+            <LocaleLink
+              href={closeHref}
+              scroll={false}
+              aria-label={t.media.close}
+              className="rounded-md border px-2 py-0.5 text-[14px] transition hover:opacity-80"
+              style={{ borderColor: D.line, color: D.muted }}
+            >
+              {'✕'}
+            </LocaleLink>
+          )}
+        </div>
       </header>
 
       {(winners.length > 0 || finalists.length > 0) && (
