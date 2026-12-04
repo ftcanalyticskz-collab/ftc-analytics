@@ -217,6 +217,19 @@ interface Dict {
     todayHint: string;
     todayEmpty: string;
     streamOn: string;
+    healthTitle: string;
+    healthHint: string;
+    healthDbDown: string;
+    healthLastSync: string;
+    healthLastAttempt: string;
+    healthOk24h: string;
+    healthFailed24h: string;
+    healthSettled: string;
+    healthPending: string;
+    healthCache: string;
+    healthRecent: string;
+    healthNever: string;
+    healthNoLogs: string;
   };
   event: {
     watchStream: string;
@@ -1341,6 +1354,20 @@ const en: Dict = {
     todayHint: 'Events running now and starting within a week. Anything else: type its code above.',
     todayEmpty: 'No event is running, and none starts within a week.',
     streamOn: 'stream set',
+    healthTitle: 'Data Health',
+    healthHint:
+      'Read from the same sync log and scan state the background job writes to. The cache figure is this one process only -- a serverless deployment runs several, each with its own copy, so two requests can briefly disagree after a sync.',
+    healthDbDown: 'Database unreachable -- health data is not available.',
+    healthLastSync: 'Last successful sync',
+    healthLastAttempt: 'Last attempted sync',
+    healthOk24h: 'Ok, last 24h',
+    healthFailed24h: 'Failed, last 24h',
+    healthSettled: 'Events settled',
+    healthPending: 'Events pending',
+    healthCache: 'Cache (this process)',
+    healthRecent: 'Recent sync attempts',
+    healthNever: 'Never',
+    healthNoLogs: 'No sync attempts logged yet.',
   },
   event: {
     watchStream: 'Watch stream',

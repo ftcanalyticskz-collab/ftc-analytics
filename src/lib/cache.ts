@@ -84,6 +84,11 @@ export function cacheSet<T>(key: string, value: T, ttlSeconds: number): void {
   store.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
 }
 
+/** Snapshot for the admin Data Health panel -- this process's own copy only. */
+export function cacheStats(): { entries: number; maxEntries: number } {
+  return { entries: store.size, maxEntries: MAX_ENTRIES };
+}
+
 export function cacheInvalidate(prefix: string): number {
   let dropped = 0;
   for (const key of [...store.keys()]) {

@@ -8,6 +8,7 @@ import { getEventOverride } from '@/lib/adminStore';
 import { AdminLogin } from '@/components/admin/AdminLogin';
 import { AdminPanel, type AdminMatch } from '@/components/admin/AdminPanel';
 import { AdminToday } from '@/components/admin/AdminToday';
+import { DataHealth } from '@/components/admin/DataHealth';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/ui';
@@ -68,6 +69,8 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
       <PageHeader title={t.admin.title} subtitle={t.admin.subtitle} />
 
       <div className="space-y-3">
+        <DataHealth season={season} t={t} />
+
         <AdminToday season={season} t={t} />
 
         <Panel title={t.admin.eventLabel} bodyClassName="space-y-2">
