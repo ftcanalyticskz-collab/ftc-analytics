@@ -165,13 +165,24 @@ export async function getTeamRecords({
     return a.teamNumber - b.teamNumber;
   });
 
+  /**
+   * Каждая команда -- одной строкой, по своему лучшему турниру.
+   *
+   * `source` хранит турнир каждой команды за сезон, и команда с пятью турнирами
+   * занимала пять строк отсортированного списка -- одно место в рейтинге, и
+   * ещё четыре там же, где им сортировка отвела. Разбиение на страницы резало
+   * этот список до фильтра, так что «1-50» часто были меньше пятидесяти разных
+   * команд, а итоговое число стояло по строкам, не по командам: та же путаница,
+   * которую whole rank мира уже решил through worldRanking().
+   */
   const seen = new Set<number>();
-  const rows: TeamRecordRow[] = ordered.map((row) => {
-    const first = !seen.has(row.teamNumber);
-    if (first) seen.add(row.teamNumber);
+  const rows: TeamRecordRow[] = [];
+  for (const row of ordered) {
+    if (seen.has(row.teamNumber)) continue;
+    seen.add(row.teamNumber);
 
-    return {
-      place: first ? seen.size : null,
+    rows.push({
+      place: seen.size,
       teamNumber: row.teamNumber,
       name: row.name,
       city: row.city,
@@ -194,8 +205,8 @@ export async function getTeamRecords({
       wins: row.wins,
       losses: row.losses,
       ties: row.ties,
-    };
-  });
+    });
+  }
 
   return {
     rows: rows.slice(skip, skip + PAGE_SIZE),
