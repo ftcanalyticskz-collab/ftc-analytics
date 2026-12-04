@@ -78,6 +78,8 @@ interface Dict {
     npNote: string;
     notStarted: string;
     noDataYet: string;
+    oprTrendTitle: string;
+    oprTrendSub: string;
   };
   home: {
     searchPlaceholder: string;
@@ -1193,6 +1195,8 @@ const en: Dict = {
     npNote: 'NP = Autonomous + Teleop + Endgame. Penalty points the opponent gave away are left out, which is why the site ranks by NP; Total OPR is the same figure with them added back.',
     notStarted: 'This event has not started yet. Registered teams and the schedule are below; standings and results appear once matches are played.',
     noDataYet: 'Not published yet.',
+    oprTrendTitle: 'Form this season',
+    oprTrendSub: 'NP OPR at every event played, in order -- one snapshot says how strong; this says whether it is still rising.',
   },
   home: {
     searchPlaceholder: 'Search Team Number, Team Name, or Event...',

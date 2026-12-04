@@ -36,6 +36,8 @@ import { WorldsMark } from '@/components/TeamMarks';
 import { eliteGlow, getEliteHistory, isEliteRank } from '@/lib/eliteTeams';
 import { Badge, Empty, Panel, cx, fmt, pct, recordText, teamTag } from '@/components/ui';
 import type { TeamMatchView } from '@/lib/types';
+import { LineChart } from '@/components/LineChart';
+import { weekOf } from '@/lib/seasonWeeks';
 
 export const dynamic = 'force-dynamic';
 
@@ -134,6 +136,25 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     else groups.push({ season: entry.summary.season, events: [entry] });
     return groups;
   }, []);
+
+  /**
+   * NP OPR at every event this season, oldest first -- a snapshot says how
+   * strong a team is; this says whether that is still rising. Read straight
+   * off `careerEvents`, which already carries npOpr for the viewed season.
+   */
+  const oprTrend = careerEvents
+    .filter((entry) => entry.summary.season === season && entry.performance.opr !== null)
+    .slice()
+    .sort((a, b) => (a.summary.startDate ?? '').localeCompare(b.summary.startDate ?? ''))
+    .map((entry) => {
+      const week = weekOf(season, entry.summary.startDate);
+      return {
+        key: entry.summary.code,
+        label: week !== null ? `W${week}` : entry.summary.code,
+        value: entry.performance.opr,
+        title: entry.summary.name,
+      };
+    });
 
   /**
    * Country and region standings, read off each regional ranking. The provider
@@ -772,6 +793,15 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
               <p className="col-span-full text-[12px] leading-relaxed text-dim">{t.tabs.npNote}</p>
             </Panel>
+
+            {/* A single event is a score, not a trend -- the chart only earns
+                its place once there are at least two to compare. */}
+            {oprTrend.length > 1 && (
+              <Panel title={t.tabs.oprTrendTitle} className="xl:col-span-2" bodyClassName="space-y-2">
+                <p className="text-[13px] leading-relaxed text-dim">{t.tabs.oprTrendSub}</p>
+                <LineChart points={oprTrend} format={(value) => fmt(value, 0)} noData={t.common.noData} />
+              </Panel>
+            )}
 
             {/* Турниры -- по сезонам, а не одним списком: сезон это и свой
                 набор правил, и своя шкала очков, и сравнивать турниры разных
