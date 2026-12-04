@@ -30,7 +30,7 @@ export function EventRecapModal({
       onClose={() => router.push(closeHref, { scroll: false })}
       title={title}
       subtitle={subtitle}
-      size="xl"
+      size="full"
       bodyClassName="p-0"
     >
       {children}

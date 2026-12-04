@@ -34,8 +34,7 @@ export function Modal({
   /** Usually the "open at the source" link, so nothing is trapped in here. */
   action?: ReactNode;
   children: ReactNode;
-  /** `xl` -- a near-fullscreen read, like a tournament recap: wider and taller than `full`, and edge-to-edge on a phone instead of leaving margins around a shrunken card. */
-  size?: 'md' | 'lg' | 'full' | 'xl';
+  size?: 'md' | 'lg' | 'full';
   bodyClassName?: string;
   closeLabel?: string;
 }) {
@@ -72,11 +71,8 @@ export function Modal({
           size === 'md' && 'max-w-2xl',
           size === 'lg' && 'max-w-5xl',
           size === 'full' && 'max-w-7xl',
-          size === 'xl' && 'h-full sm:h-[90vh] sm:w-[92vw] sm:max-w-[1500px]',
         )}
-        style={{
-          height: size === 'md' || size === 'xl' ? undefined : 'min(92vh, 60rem)',
-        }}
+        style={{ height: size === 'md' ? undefined : 'min(92vh, 60rem)' }}
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-hairline px-4 py-2.5">
           <div className="min-w-0 flex-1">
