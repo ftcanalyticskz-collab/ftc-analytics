@@ -336,7 +336,10 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
   const db = await liveDb();
   if (!db) return null;
 
-  return cached(`storedTeams:${season}:${region}`, config.ttl.static, async () => {
+  return cached(
+    `storedTeams:${season}:${region}`,
+    config.ttl.static,
+    async () => {
     try {
       const rows = await db.seasonTeamStat.findMany({
         where: { season, ...regionWhere(region) },
@@ -378,7 +381,14 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
     } catch {
       return null;
     }
-  });
+    },
+    // `null` здесь значит «нет строк в базе» или «запрос к базе упал» --
+    // в обоих случаях это может быть минутный сбой, а не настоящее
+    // отсутствие данных сезона (см. ту же причину в `eventStrength.ts`).
+    // Держать такой ответ полные 15 минут значит держать весь рейтинг
+    // мира пустым всё это время, даже если база уже снова отвечает.
+    (value) => (value === null ? config.ttl.live : config.ttl.static),
+  );
 }
 
 /** По какому полю базы сортировать рекорды. */
