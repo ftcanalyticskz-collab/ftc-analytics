@@ -248,18 +248,22 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
           ) : (
             <>
               <div className="scroll-thin overflow-auto">
-                {/* На телефоне ширину колонки задаёт разметка, а не самое
-                    длинное название: иначе `truncate` у названия не
-                    срабатывал, и таблица уезжала вбок внутри карточки. */}
-                <table className="w-full table-fixed text-left text-[13px] sm:table-auto sm:text-[13.5px]">
+                {/* Ширину колонки всегда задаёт разметка, а не самое длинное
+                    название турнира -- иначе `truncate` у названия не
+                    срабатывал, и таблица уезжала вбок внутри карточки,
+                    утаскивая за край последнюю колонку (#TEAMS). Поэтому
+                    `table-fixed` на всех размерах: у скрытых колонок своя
+                    фиксированная ширина, а колонка события остаётся без
+                    ширины и забирает всё, что осталось. */}
+                <table className="w-full table-fixed text-left text-[13px] sm:text-[13.5px]">
                   <thead className="bg-panel2 text-dim">
                     <tr>
                       <th className="px-2 py-1.5 sm:px-3 sm:py-2 font-semibold">{t.teams.colEvent}</th>
-                      <th className="hidden px-2 py-1.5 sm:px-3 sm:py-2 font-semibold sm:table-cell">{t.events.eventType}</th>
-                      <th className="hidden px-2 py-1.5 sm:px-3 sm:py-2 font-semibold lg:table-cell">{t.events.ratingColumn}</th>
-                      <th className="hidden px-2 py-1.5 font-semibold sm:table-cell sm:px-3 sm:py-2">{t.events.dateColumn}</th>
-                      <th className="hidden px-2 py-1.5 sm:px-3 sm:py-2 font-semibold md:table-cell">{t.tabs.location}</th>
-                      <th className="hidden px-2 py-1.5 text-right font-semibold sm:table-cell sm:px-3 sm:py-2">
+                      <th className="hidden px-2 py-1.5 sm:w-24 sm:table-cell sm:px-3 sm:py-2 font-semibold">{t.events.eventType}</th>
+                      <th className="hidden px-2 py-1.5 lg:w-28 lg:table-cell sm:px-3 sm:py-2 font-semibold">{t.events.ratingColumn}</th>
+                      <th className="hidden px-2 py-1.5 sm:w-44 sm:table-cell sm:px-3 sm:py-2 font-semibold">{t.events.dateColumn}</th>
+                      <th className="hidden px-2 py-1.5 md:w-36 md:table-cell sm:px-3 sm:py-2 font-semibold">{t.tabs.location}</th>
+                      <th className="hidden px-2 py-1.5 text-right sm:w-16 sm:table-cell sm:px-3 sm:py-2 font-semibold">
                         #{t.tabs.teams.toUpperCase()}
                       </th>
                     </tr>
@@ -349,7 +353,7 @@ function EventRow({
   return (
     <tr className="transition-colors hover:bg-panel2/60">
       <td className="px-2 py-1.5 sm:px-3 sm:py-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <FollowEventButton
             code={event.code}
             following={saved}
@@ -408,11 +412,11 @@ function EventRow({
           provisionalLabel={t.common.provisional}
         />
       </td>
-      <td className="nums hidden px-2 py-1.5 text-muted sm:table-cell sm:px-3 sm:py-2">
-        <span className="whitespace-nowrap">{span}</span>
+      <td className="nums hidden overflow-hidden px-2 py-1.5 text-muted sm:table-cell sm:px-3 sm:py-2">
+        <span className="block truncate whitespace-nowrap">{span}</span>
       </td>
-      <td className="hidden px-2 py-1.5 sm:px-3 sm:py-2 md:table-cell">
-        <span className="flex items-center gap-2 text-muted">
+      <td className="hidden overflow-hidden px-2 py-1.5 sm:px-3 sm:py-2 md:table-cell">
+        <span className="flex min-w-0 items-center gap-2 text-muted">
           {code && <Flag code={code} title={event.country ?? ''} />}
           <span className="min-w-0 truncate">{[event.city, event.state].filter(Boolean).join(', ') || '--'}</span>
         </span>
