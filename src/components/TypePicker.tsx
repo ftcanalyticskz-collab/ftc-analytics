@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GROUP_ORDER, eventTypeLabel, groupEventTypes, type EventGroupId } from '@/lib/eventTypes';
+import { EventTypeBadge } from './EventTypeBadge';
 import { cx } from './ui';
 
 /**
@@ -159,7 +160,10 @@ export function TypePicker({
                       onToggle={() => toggle(option.value)}
                       className="pl-7 text-muted"
                     >
-                      {option.label}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 truncate">{option.label}</span>
+                        <EventTypeBadge type={option.value} />
+                      </span>
                     </Row>
                   ))}
                 </div>
