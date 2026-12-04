@@ -24,6 +24,20 @@ export function RecapOverlay({ children, onClose }: { children: ReactNode; onClo
    */
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  /**
+   * Пока окно открыто, страница под ним не должна ехать своим скроллом:
+   * на телефоне тач по фону иначе листает её сквозь затемнение, а не
+   * прокручивает само окно.
+   */
+  useEffect(() => {
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
   if (!mounted) return null;
 
   return createPortal(
@@ -33,9 +47,30 @@ export function RecapOverlay({ children, onClose }: { children: ReactNode; onClo
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[90] flex items-start justify-center overflow-auto bg-void/80 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-[90] flex items-start justify-center overflow-auto bg-void/80 backdrop-blur-sm sm:items-start sm:p-6"
     >
-      <div className="recap-in my-auto w-full max-w-2xl">{children}</div>
+      {/* Своя кнопка закрытия поверх всего, видна только на телефоне: внутри
+          окна прокрутка своя, и закрыть крестиком карточки можно только у
+          самого верха -- после прокрутки вниз до него не дотянуться. Эта же
+          кнопка видна всегда, где бы ни был скролл. */}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close"
+        className="fixed right-3 z-[91] flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-panel/90 text-[18px] text-ink backdrop-blur sm:hidden"
+        style={{ top: 'calc(env(safe-area-inset-top) + 0.75rem)' }}
+      >
+        {'✕'}
+      </button>
+
+      {/* На телефоне окно -- во весь экран (своя внутренняя прокрутка,
+          верхний отступ только под safe-area), от `sm` и выше -- карточка
+          с полями, как и раньше. */}
+      <div
+        className="recap-in flex h-[100dvh] w-full flex-col overflow-y-auto pt-[env(safe-area-inset-top)] sm:my-auto sm:h-auto sm:max-w-2xl sm:pt-0"
+      >
+        {children}
+      </div>
     </div>,
     document.body,
   );
