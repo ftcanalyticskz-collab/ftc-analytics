@@ -62,6 +62,15 @@ export const config = {
   ttl: {
     live: int(process.env.LIVE_TTL_SECONDS, 15),
     static: int(process.env.STATIC_TTL_SECONDS, 900),
+    /**
+     * The whole-season team registry -- ~15,000 teams across 31 paginated
+     * FIRST requests, several seconds even warm. Teams don't register or
+     * unregister within a day, but the cron that could keep this warm only
+     * runs once a day, so at the 15-minute static TTL the first search (or
+     * country page) after almost any 15-minute window paid that full cold
+     * rebuild. Long-lived on purpose; `/api/scan` also warms it daily.
+     */
+    registry: int(process.env.REGISTRY_TTL_SECONDS, 4 * 60 * 60),
   },
 } as const;
 

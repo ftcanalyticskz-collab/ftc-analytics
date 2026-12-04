@@ -29,7 +29,7 @@ export interface RegistryTeam {
 export async function seasonTeams(season: number): Promise<RegistryTeam[]> {
   return cached(
     `registry:${season}`,
-    config.ttl.static,
+    config.ttl.registry,
     async () => {
       const list = await events.getSeasonTeams(season).catch(() => []);
 
@@ -44,7 +44,7 @@ export async function seasonTeams(season: number): Promise<RegistryTeam[]> {
       }));
     },
     // Пустой реестр -- это отказ FIRST, а не сезон без команд: держим минуту.
-    (value) => (value.length > 0 ? config.ttl.static : 60),
+    (value) => (value.length > 0 ? config.ttl.registry : 60),
   );
 }
 

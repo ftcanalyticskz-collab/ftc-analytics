@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { currentSeason } from '@/lib/config';
 import { isKnownSeason } from '@/lib/seasons';
 import { refreshEpa, refreshSeason, scanProgress } from '@/lib/seasonStore';
+import { seasonTeams } from '@/lib/teamRegistry';
 
 /**
  * Фоновый проход по сезону.
@@ -69,6 +70,15 @@ export async function GET(request: NextRequest) {
       budgetMs: 45_000,
       ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
     });
+
+    /**
+     * Реестр команд сезона живёт часами, а единственный планировщик зовёт
+     * этот маршрут раз в сутки -- без разогрева здесь первый за день поиск
+     * или страница страны сами платили за пересборку пятнадцати тысяч
+     * команд. Ждём его здесь, а не после ответа: на serverless код после
+     * `return` не гарантированно доживает до конца.
+     */
+    if (!live) await seasonTeams(season).catch(() => {});
 
     return NextResponse.json({ ...result, progress: await scanProgress(season) });
   } catch (error) {
