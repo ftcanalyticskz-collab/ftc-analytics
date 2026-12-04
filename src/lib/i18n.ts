@@ -205,6 +205,8 @@ interface Dict {
     saveFailed: string;
     cardsTitle: string;
     cardsHint: string;
+    logosTitle: string;
+    logoReviewed: string;
     none: string;
     yellow: string;
     red: string;
@@ -393,6 +395,11 @@ interface Dict {
     /** Кнопка у команды без логотипа и что именно прислать. */
     addLogo: string;
     addLogoBody: string;
+    addLogoChoose: string;
+    addLogoSend: string;
+    addLogoSending: string;
+    addLogoSent: string;
+    addLogoFailed: string;
     teamRating: string;
     compare: string;
     rankedBy: string;
@@ -1345,6 +1352,8 @@ const en: Dict = {
     saveFailed: 'Could not save.',
     cardsTitle: 'Cards',
     cardsHint: 'Neither FTC Events nor FTC Scout publishes cards, so they are entered here and shown beside the team in the match list.',
+    logosTitle: 'Logo submissions',
+    logoReviewed: 'Reviewed',
     none: 'None',
     yellow: 'Yellow',
     red: 'Red',
@@ -1528,7 +1537,12 @@ const en: Dict = {
       'Logos, social links and team names are taken from open sources and we do not make them up. To have yours corrected, write from the team’s own account and say which team you are.',
     addLogo: 'Add a logo',
     addLogoBody:
-      'FIRST publishes no avatar for this team, so the tile shows the FIRST mark. Send a square PNG or SVG, at least 200×200, from the team’s own account and it goes up.',
+      'FIRST publishes no avatar for this team, so the tile shows the FIRST mark. Upload a square PNG, JPG, WEBP, GIF or SVG, at least 200×200, and it goes to us for a look.',
+    addLogoChoose: 'Choose a file',
+    addLogoSend: 'Send',
+    addLogoSending: 'Sending...',
+    addLogoSent: 'Sent — thank you.',
+    addLogoFailed: 'Could not send. Try again, or use Instagram or e-mail below.',
     scouting: 'Scouting',
     about: 'About',
     methodology: 'Methodology',

@@ -497,6 +497,25 @@ model SyncLog {
   @@map("sync_logs")
 }
 
+/// Логотип, который команда прислала через «Сообщить о проблеме» на своём
+/// профиле. Лежит в базе, а не на диске: файловая система serverless-функции
+/// на проде доступна только на чтение, а картинка должна дожить до того,
+/// как её откроет админ.
+model LogoSubmission {
+  id         String   @id @default(cuid())
+  teamNumber Int
+  fileName   String
+  mimeType   String
+  byteSize   Int
+  imageData  Bytes
+  /// "pending", пока админ не разберёт; "reviewed" после.
+  status     String   @default("pending")
+  createdAt  DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@map("logo_submissions")
+}
+
 /// То, что про турнир знает человек в зале, а не провайдер: ссылка на
 /// трансляцию и выданные в матчах карточки. Ключ -- код турнира.
 model AdminOverride {

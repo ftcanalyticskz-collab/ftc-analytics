@@ -17,6 +17,7 @@ import { Modal } from './Modal';
  * человек на той стороне.
  */
 export function ReportProblem({
+  teamNumber,
   label,
   title,
   body,
@@ -24,8 +25,14 @@ export function ReportProblem({
   email,
   addLogoLabel,
   addLogoBody,
+  addLogoChoose,
+  addLogoSend,
+  addLogoSending,
+  addLogoSent,
+  addLogoFailed,
   missingLogo = false,
 }: {
+  teamNumber: number;
   label: string;
   title: string;
   body: string;
@@ -33,6 +40,11 @@ export function ReportProblem({
   email: string;
   addLogoLabel?: string;
   addLogoBody?: string;
+  addLogoChoose?: string;
+  addLogoSend?: string;
+  addLogoSending?: string;
+  addLogoSent?: string;
+  addLogoFailed?: string;
   /**
    * У команды нет логотипа ни у FIRST, ни у нас.
    *
@@ -43,6 +55,26 @@ export function ReportProblem({
   missingLogo?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+
+  async function sendLogo() {
+    if (!file) return;
+    setState('sending');
+
+    const form = new FormData();
+    form.set('team', String(teamNumber));
+    form.set('file', file);
+
+    const response = await fetch('/api/logo-submission', { method: 'POST', body: form }).catch(() => null);
+
+    if (response?.ok) {
+      setState('sent');
+      setFile(null);
+    } else {
+      setState('failed');
+    }
+  }
 
   return (
     <>
@@ -69,9 +101,36 @@ export function ReportProblem({
           {/* Чего именно не хватает -- первой строкой: команда, пришедшая
               сюда за логотипом, не должна выяснять требования перепиской. */}
           {missingLogo && addLogoBody && (
-            <p className="rounded-xl border border-crimson/35 bg-crimson/10 px-3 py-2 text-[13.5px] leading-relaxed text-crimsonText">
-              {addLogoBody}
-            </p>
+            <div className="space-y-2 rounded-xl border border-crimson/35 bg-crimson/10 px-3 py-2">
+              <p className="text-[13.5px] leading-relaxed text-crimsonText">{addLogoBody}</p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-hairline bg-panel2/50 px-2.5 py-1.5 text-[12.5px] font-semibold text-ink transition hover:border-crimson/50">
+                  {file ? file.name : addLogoChoose}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                    className="hidden"
+                    onChange={(event) => {
+                      setFile(event.target.files?.[0] ?? null);
+                      setState('idle');
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={sendLogo}
+                  disabled={!file || state === 'sending'}
+                  className="rounded-lg border border-crimson/50 bg-crimson/15 px-3 py-1.5 text-[12.5px] font-bold uppercase tracking-[0.06em] text-crimsonText transition hover:bg-crimson/25 disabled:opacity-40"
+                >
+                  {state === 'sending' ? addLogoSending : addLogoSend}
+                </button>
+              </div>
+
+              {state === 'sent' && <p className="text-[12.5px] font-semibold text-emerald">{addLogoSent}</p>}
+              {state === 'failed' && <p className="text-[12.5px] font-semibold text-magma">{addLogoFailed}</p>}
+            </div>
           )}
 
           <p className="text-[13.5px] leading-relaxed text-muted">{body}</p>

@@ -123,6 +123,57 @@ export async function readAdminData(): Promise<AdminData> {
   }
 }
 
+export interface PendingLogo {
+  id: string;
+  teamNumber: number;
+  fileName: string;
+  mimeType: string;
+  byteSize: number;
+  dataUrl: string;
+  createdAt: string;
+}
+
+/** Логотипы, присланные с профилей команд и ещё не разобранные. */
+export async function pendingLogos(): Promise<PendingLogo[]> {
+  const db = await liveDb();
+  if (!db) return [];
+
+  try {
+    const rows = await db.logoSubmission.findMany({
+      where: { status: 'pending' },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      teamNumber: row.teamNumber,
+      fileName: row.fileName,
+      mimeType: row.mimeType,
+      byteSize: row.byteSize,
+      dataUrl: `data:${row.mimeType};base64,${Buffer.from(row.imageData).toString('base64')}`,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    console.warn('[adminStore] pendingLogos failed:', error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+
+/** Отметить логотип разобранным: админ его посмотрел, решение принято руками. */
+export async function reviewLogo(id: string): Promise<boolean> {
+  const db = await liveDb();
+  if (!db) return false;
+
+  try {
+    await db.logoSubmission.update({ where: { id }, data: { status: 'reviewed' } });
+    return true;
+  } catch (error) {
+    console.warn('[adminStore] reviewLogo failed:', error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
 /** Что админ задал для одного турнира. Пустой объект, когда ничего. */
 export async function getEventOverride(code: string): Promise<EventOverride> {
   const key = code.toUpperCase();

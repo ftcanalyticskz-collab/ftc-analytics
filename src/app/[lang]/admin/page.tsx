@@ -4,11 +4,12 @@ import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
 import { getEventPage } from '@/lib/event';
 import { ADMIN_COOKIE, adminPassword, isAdminToken } from '@/lib/adminAuth';
-import { getEventOverride } from '@/lib/adminStore';
+import { getEventOverride, pendingLogos } from '@/lib/adminStore';
 import { AdminLogin } from '@/components/admin/AdminLogin';
 import { AdminPanel, type AdminMatch } from '@/components/admin/AdminPanel';
 import { AdminToday } from '@/components/admin/AdminToday';
 import { DataHealth } from '@/components/admin/DataHealth';
+import { LogoSubmissions } from '@/components/admin/LogoSubmissions';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/ui';
@@ -70,6 +71,8 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
 
       <div className="space-y-3">
         <DataHealth season={season} t={t} />
+
+        <LogoSubmissions logos={await pendingLogos()} t={t} />
 
         <AdminToday season={season} t={t} />
 

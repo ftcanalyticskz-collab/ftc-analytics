@@ -569,6 +569,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
         {/* Действия -- своей строкой, на телефоне во всю ширину. */}
         <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:justify-end">
           <ReportProblem
+            teamNumber={profile.number}
             label={t.nav.reportProblem}
             title={t.nav.reportTitle}
             body={t.nav.reportBody}
@@ -576,6 +577,11 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             email={config.links.email}
             addLogoLabel={t.nav.addLogo}
             addLogoBody={t.nav.addLogoBody}
+            addLogoChoose={t.nav.addLogoChoose}
+            addLogoSend={t.nav.addLogoSend}
+            addLogoSending={t.nav.addLogoSending}
+            addLogoSent={t.nav.addLogoSent}
+            addLogoFailed={t.nav.addLogoFailed}
             /* То же, что проверяет сам /api/avatar: локальный файл или
                фотография из снимка. Раньше смотрели только на `social.photo`,
                и кнопка «добавить лого» звала команду с уже настоящим
