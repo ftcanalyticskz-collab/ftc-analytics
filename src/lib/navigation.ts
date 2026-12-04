@@ -124,10 +124,9 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'timer',
     key: 'matchCalc',
     accent: 'plasma',
-    // Таймер нужен за столом судьи, а не каждый заход: в постоянном списке
-    // разделов его нет, он лежит в «Инструментах».
+    // Ни в постоянном списке разделов, ни в «Инструментах» -- за ним заходят
+    // по ссылке со страницы турнира, а не ищут в меню.
     inSidebar: false,
-    inTools: true,
     owns: (pathname) => startsWith(pathname, '/match-calc'),
   },
   {
@@ -162,7 +161,6 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'scouting',
     inSidebar: false,
-    inTools: true,
     href: '/scouting',
     icon: 'users',
     key: 'scouting',

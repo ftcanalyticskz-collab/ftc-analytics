@@ -260,15 +260,11 @@ export function Sidebar({
         <ul className="space-y-0.5">{sections.map(renderItem)}</ul>
       </nav>
 
-      {/* Избранное и инструменты для зала (таймер, скаутинг) считались здесь
-          же (`tools`), но список никогда не выводился -- до "Избранного"
-          можно было дойти только прямой ссылкой на `/hub`. */}
+      {/* Избранное считалось здесь же (`tools`), но список никогда не
+          выводился -- дойти можно было только прямой ссылкой на `/hub`. */}
       {tools.length > 0 && (
-        <nav aria-label={t.nav.toolsGroup} className="min-w-0">
-          <div className="sb-label px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-dim">
-            {t.nav.toolsGroup}
-          </div>
-          <ul className="space-y-0.5">{tools.map(renderItem)}</ul>
+        <nav aria-label={t.nav.hub} className="min-w-0">
+          <ul className="space-y-0.5 border-t border-hairline pt-1">{tools.map(renderItem)}</ul>
         </nav>
       )}
 

@@ -352,7 +352,6 @@ interface Dict {
     stories: string;
     predictions: string;
     hub: string;
-    toolsGroup: string;
     mediaHub: string;
     rankFirst: string;
     rankTop5: string;
@@ -1467,9 +1466,8 @@ const en: Dict = {
     countries: 'Countries',
     today: 'FTC Today',
     stories: 'Data Stories',
-    predictions: 'Predictions',
+    predictions: 'Tools',
     hub: 'Favorites',
-    toolsGroup: 'Tools',
     mediaHub: 'Media Hub',
     rankFirst: 'World number one',
     rankTop5: 'Top 5 in the world',
