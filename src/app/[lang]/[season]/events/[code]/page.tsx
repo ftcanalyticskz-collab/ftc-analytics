@@ -36,6 +36,7 @@ import { EventAwards } from '@/components/EventAwards';
 import { EventRecapPanel } from '@/components/EventRecapPanel';
 import { TeamAvatar } from '@/components/TeamAvatar';
 import { RankingsTable } from '@/components/RankingsTable';
+import { TeamFinderBar } from '@/components/TeamFinderBar';
 import { Badge, Empty, Panel, cx, fmt, recordText } from '@/components/ui';
 import type { MatchRecord } from '@/lib/types';
 
@@ -392,6 +393,8 @@ export default async function EventPage({ params, searchParams }: PageProps) {
           t={t}
         />
       )}
+
+      {tab === 'rankings' && teams.length > 0 && <TeamFinderBar t={t} />}
 
       <Tabs tabs={tabs} active={tab} accent="plasma" />
 

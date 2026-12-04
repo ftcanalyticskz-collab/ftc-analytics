@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { LocaleLink } from './LocaleLink';
 import { TeamAvatar } from './TeamAvatar';
 import type { EventTeamRow } from '@/lib/event';
@@ -8,7 +9,8 @@ import type { Dict } from '@/lib/i18n';
 import { cx, fmt, recordText } from './ui';
 
 /**
- * The event's own rankings table, with a way to find your team in it.
+ * The event's own rankings table, following the find-your-team state that
+ * `TeamFinderBar` (up by Saved/Analysis) keeps in the URL.
  *
  * At a two-hundred-team regional the only question that matters at the venue
  * is "where am I", and scrolling a sorted-by-rank table to find one number is
@@ -17,10 +19,10 @@ import { cx, fmt, recordText } from './ui';
  * to just that number, for a quick check from across the room.
  */
 export function RankingsTable({ teams, season, t }: { teams: EventTeamRow[]; season: number; t: Dict }) {
-  const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'highlight' | 'filter' | null>(null);
+  const params = useSearchParams();
+  const digits = params.get('find') ?? '';
+  const mode = params.get('mode') === 'filter' ? 'filter' : params.get('mode') === 'highlight' ? 'highlight' : null;
 
-  const digits = query.trim();
   const matches = (team: EventTeamRow) => digits.length > 0 && String(team.teamNumber).includes(digits);
 
   const rows = useMemo(
@@ -31,52 +33,6 @@ export function RankingsTable({ teams, season, t }: { teams: EventTeamRow[]; sea
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-2 border-b border-hairline p-2 sm:p-3">
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value.replace(/\D/g, ''))}
-          inputMode="numeric"
-          placeholder={t.event.findTeam}
-          className="w-28 min-w-0 rounded-lg border border-hairline bg-panel2 px-2.5 py-1.5 text-[13.5px] text-ink outline-none placeholder:text-dim focus:border-crimson/50"
-        />
-        <button
-          type="button"
-          onClick={() => setMode('highlight')}
-          disabled={digits.length === 0}
-          className={cx(
-            'rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition disabled:opacity-40',
-            mode === 'highlight' && digits.length > 0
-              ? 'bg-emerald text-void'
-              : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
-          )}
-        >
-          {t.event.findTeamHighlight}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('filter')}
-          disabled={digits.length === 0}
-          className={cx(
-            'rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition disabled:opacity-40',
-            mode === 'filter' && digits.length > 0
-              ? 'bg-allianceBlue text-white'
-              : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
-          )}
-        >
-          {t.event.findTeamFilter}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setQuery('');
-            setMode(null);
-          }}
-          className="rounded-lg border border-hairline px-2.5 py-1.5 text-[13px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
-        >
-          {t.event.findTeamReset}
-        </button>
-      </div>
-
       <div className="scroll-thin overflow-auto">
         {/* На телефоне ширины колонок задаёт разметка, а не самое
             длинное название: шесть колонок по содержимому давали 428

@@ -97,22 +97,25 @@ export function EventScouting({
         title={labels.note}
         className="scroll-thin flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-xl border border-hairline bg-panel2 p-0.5"
       >
-        {tabs
-          .filter((tab) => tab.available)
-          .map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={view === tab.id}
-              onClick={() => setView(tab.id)}
-              className={cx(
-                'shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-bold transition sm:px-3 sm:text-[14px]',
-                view === tab.id ? 'bg-crimsonDeep text-white' : 'text-muted hover:bg-panel hover:text-ink',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={view === tab.id}
+            disabled={!tab.available}
+            onClick={() => setView(tab.id)}
+            className={cx(
+              'shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-bold transition sm:px-3 sm:text-[14px]',
+              !tab.available
+                ? 'cursor-not-allowed text-dim/50'
+                : view === tab.id
+                  ? 'bg-crimsonDeep text-white'
+                  : 'text-muted hover:bg-panel hover:text-ink',
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {view === 'pre' && <TeamTable rows={data.pre} mode="pre" season={season} labels={labels} />}
