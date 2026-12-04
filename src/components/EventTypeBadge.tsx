@@ -29,6 +29,10 @@ export function EventTypeBadge({ type }: { type: string | null | undefined }) {
   const gold = weight >= 9;
   const alpha = Math.max(0.16, weight / 10);
   const variable = gold ? '--c-gold' : '--c-crimson-text';
+  // Высокий alpha делает фон почти сплошным: тот же цвет для текста на
+  // таком фоне становится нечитаемым (золото на золоте). Тёмный текст
+  // держит контраст, когда фон сам уже достаточно яркий, чтобы его нести.
+  const solid = alpha >= 0.6;
 
   return (
     <span
@@ -36,7 +40,7 @@ export function EventTypeBadge({ type }: { type: string | null | undefined }) {
       className="nums inline-flex w-fit shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-bold tracking-wide"
       style={{
         background: `rgb(var(${variable}) / ${alpha})`,
-        color: `rgb(var(${variable}))`,
+        color: solid ? 'rgb(20 16 4)' : `rgb(var(${variable}))`,
       }}
     >
       {icon && <span aria-hidden="true">{icon}</span>}
