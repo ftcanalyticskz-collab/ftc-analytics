@@ -116,6 +116,8 @@ interface Dict {
     eventsTitle: string;
     eventsHint: string;
     noEvents: string;
+    addEventPlaceholder: string;
+    invalidEvent: string;
   };
   scouting: {
     subtitle: string;
@@ -1263,6 +1265,8 @@ const en: Dict = {
     eventsTitle: 'Events you saved',
     eventsHint: 'Star an event to keep it here: its rankings, matches and awards stay one tap away.',
     noEvents: 'No saved events yet.',
+    addEventPlaceholder: 'Event name or code…',
+    invalidEvent: 'Enter a valid event name or code.',
   },
   scouting: {
     subtitle: 'Turn a printed or photographed match schedule into data.',

@@ -19,7 +19,7 @@ import { TeamAvatar } from '@/components/TeamAvatar';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
-import { AddTeamForm, RemoveTeamButton } from '@/components/WatchlistControls';
+import { AddEventForm, AddTeamForm, RemoveTeamButton } from '@/components/WatchlistControls';
 import { Badge, Panel, cx, fmt, recordText } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
@@ -165,6 +165,8 @@ export default async function HubPage({ params, searchParams }: PageProps) {
 
           <Panel title={t.hub.eventsTitle} bodyClassName="space-y-3">
             <p className="text-[13.5px] leading-relaxed text-muted">{t.hub.eventsHint}</p>
+
+            <AddEventForm t={t} season={season} />
 
             {savedEvents.length === 0 ? (
               <p className="rounded-lg border border-hairline bg-panel2 px-3 py-2 text-[13.5px] text-dim">
