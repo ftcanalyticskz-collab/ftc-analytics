@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { NextResponse } from 'next/server';
 import * as events from '@/lib/providers/ftcEvents';
 import { teamPhotoUrl } from '@/lib/social';
+import { LOGO_DIRS, PLACEHOLDER_MD5 } from '@/lib/teamLogo';
 
 /**
  * A team's avatar.
@@ -60,30 +61,6 @@ const LOGO_TYPES: [string, string][] = [
 ];
 
 /**
- * Где лежат аватарки, в порядке предпочтения.
- *
- * `public/team-logos` первым: это ручная подмена, и она обязана бить всё
- * остальное. Дальше -- выгрузки в `avatar/`, собранные за сезон. Порядок в
- * них не случайный: в `2026_all_active` и `ftsee_2026_1-6900` попадаются
- * картинки по 225 и 400 пикселей, в остальных папках всё ровно 40x40 --
- * столько отдаёт FIRST. В посте плитка рисуется в 76, и сорокапиксельная
- * там мылит, поэтому крупные источники спрашиваются первыми.
- *
- * Папки `avatar/` лежат вне `public` и в гит не положены: на сервере их
- * может не быть, и тогда команда штатно доходит до знака FIRST.
- */
-const LOGO_DIRS: string[][] = [
-  ['public', 'team-logos'],
-  ['avatar', '2026_all_active'],
-  ['avatar', 'ftsee_2026_1-6900'],
-  ['avatar', 'ftsee_2026_10000-30000'],
-  ['avatar', 'avatar kz'],
-  ['avatar', '2026_other'],
-  ['avatar', 'avatar'],
-  ['avatar', 'first'],
-];
-
-/**
  * A logo file for this team, if one has been added.
  *
  * Read from disk rather than linked to directly, because the page cannot know
@@ -116,16 +93,6 @@ async function localLogo(teamNumber: number): Promise<{ body: Buffer; type: stri
  * Всё, что не является картинкой, считается отсутствующим: команда без
  * фотографии должна дойти до знака FIRST, а не нарисоваться битой плиткой.
  */
-/**
- * Хеш заглушки, которую провайдер отдаёт за неимением логотипа.
- *
- * Снят с живых ответов: у трёх команд без логотипа ответ оказался
- * байт-в-байт одним и тем же файлом. Если провайдер когда-нибудь сменит
- * заглушку, проверка просто перестанет срабатывать -- картинка вернётся,
- * сайт не сломается.
- */
-const PLACEHOLDER_MD5 = 'dcdbce5d170fd64c68318821c64ad704';
-
 function isPlaceholder(body: ArrayBuffer): boolean {
   return createHash('md5').update(Buffer.from(body)).digest('hex') === PLACEHOLDER_MD5;
 }

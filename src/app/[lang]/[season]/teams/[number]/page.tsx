@@ -14,6 +14,7 @@ import { Flag } from '@/components/Flag';
 import { TeamAvatar } from '@/components/TeamAvatar';
 import { classifyLink, linkHandle } from '@/lib/links';
 import { getTeamSocial, instagramUrl } from '@/lib/social';
+import { hasRealLogo } from '@/lib/teamLogo';
 import { getTeamEvolution } from '@/lib/evolution';
 import { TeamEvolution } from '@/components/TeamEvolution';
 import { ProfileControls } from '@/components/ProfileControls';
@@ -267,6 +268,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
    * offers no way to find the team anywhere.
    */
   const social = getTeamSocial(teamNumber);
+  const hasLogo = await hasRealLogo(teamNumber).catch(() => false);
   /**
    * Все площадки команды в одном списке -- его показывает Media Hub.
    *
@@ -574,10 +576,11 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             email={config.links.email}
             addLogoLabel={t.nav.addLogo}
             addLogoBody={t.nav.addLogoBody}
-            /* Снимок -- то же, что видит сервер картинок: нет записи, нет и
-               аватарки, плитка падает на знак FIRST. Локальные выгрузки в
-               `avatar/` на сервере не лежат и в расчёт не идут. */
-            missingLogo={!social.photo}
+            /* То же, что проверяет сам /api/avatar: локальный файл или
+               фотография из снимка. Раньше смотрели только на `social.photo`,
+               и кнопка «добавить лого» звала команду с уже настоящим
+               логотипом. */
+            missingLogo={!hasLogo}
           />
           {/* Звезда спрашивает своё состояние сама, у /api/watchlist.
               Раньше его читали здесь, и каждый показ профиля стоил лишнего
