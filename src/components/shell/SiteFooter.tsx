@@ -12,7 +12,7 @@ const TEAM = 32728;
 export function SiteFooter({ t }: { t: Dict }) {
   return (
     <footer className="mt-5 border-t border-hairline px-3 py-4 sm:mt-8 sm:px-5 sm:py-6">
-      <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-5 sm:gap-6">
         {/* Who made this, as a card rather than a line of small print.
             A team is a school and a town and a number, and one sentence in
             grey at the bottom of a page says none of that. */}
