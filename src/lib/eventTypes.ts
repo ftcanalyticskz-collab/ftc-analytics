@@ -167,6 +167,24 @@ export function eventAdvances(value: string | null | undefined): boolean {
   return !!value && ADVANCING.has(canonical(value));
 }
 
+/**
+ * Куда турнир этого типа ведёт дальше -- для профиля команды.
+ *
+ * Провайдер не публикует явную ссылку «с этого турнира -- на тот», только тип
+ * события, поэтому ответ строится по уровню: с отбора -- на чемпионат, с
+ * чемпионата -- на мировой. Единственное известное исключение -- США, где
+ * Championship FIRST называет турнир штата, а не страны (тот же разрыв, что
+ * уже учтён в teamsAlreadyAdvanced: по США регион -- это штат).
+ */
+export function advancesTo(value: string | null | undefined, countryCode: string | null): string | null {
+  const level = canonical(value ?? '');
+  if (level === 'qualifier' || level === 'leaguetournament' || level === 'superqualifier') {
+    return countryCode === 'US' ? 'State Championship' : 'National Championship';
+  }
+  if (level === 'championship' || level === 'premier') return 'FIRST Championship';
+  return null;
+}
+
 /** A country's own national championship -- `Championship`, not `FIRSTChampionship`. */
 export function isNationalChampionshipType(value: string | null | undefined): boolean {
   return !!value && canonical(value) === 'championship';

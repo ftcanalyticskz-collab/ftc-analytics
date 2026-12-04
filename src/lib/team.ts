@@ -14,6 +14,12 @@ import {
 import { normalizeSplit, num } from './season';
 import { metricStandings, type MetricStanding } from './seasonStore';
 import type { AwardRow, EventSummary, RankingRow, RecordLine, TeamMatchView, TeamProfile } from './types';
+import { getEventPage } from './event';
+import { advancePoints } from './advancePoints';
+import { teamsAlreadyAdvanced } from './advancedAlready';
+import { eventAdvances, advancesTo } from './eventTypes';
+import { getEventOverride, type EventOverride } from './adminStore';
+import { countryCode } from './flags';
 
 /**
  * Team page data -- facts only.
@@ -129,6 +135,13 @@ export interface TeamAnalyticsSummary {
   } | null;
 }
 
+/** Куда команда проходит (или уже прошла) с турнира из `standing`. */
+export interface TeamAdvancement {
+  advancing: boolean;
+  /** Читаемое название уровня, на который ведёт этот тип турнира. */
+  nextLevel: string;
+}
+
 export interface TeamPage {
   profile: TeamProfile;
   seasons: number[];
@@ -138,6 +151,7 @@ export interface TeamPage {
   records: TeamRecords;
   analytics: TeamAnalyticsSummary;
   standing: TeamEventStanding | null;
+  advancement: TeamAdvancement | null;
   /** Matches from every event of the selected season, newest event first. */
   seasonMatches: TeamEventMatches[];
   warnings: string[];
@@ -342,6 +356,67 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
     }
 
     /**
+     * Куда команда проходит дальше (или уже прошла) с турнира выше.
+     *
+     * Считается той же формулой и тем же списком уже прошедших, что и вкладка
+     * «Дальше» на странице турнира: два места сайта не должны расходиться в
+     * ответе на один вопрос. Со скримиджа и прочих не-рейтинговых турниров
+     * никто никуда не проходит -- там считать нечего.
+     */
+    let advancement: TeamAdvancement | null = null;
+
+    if (standing && eventAdvances(standing.event.type) && (standing.awards.length > 0 || standing.rankings.length > 0)) {
+      const nextLevel = advancesTo(standing.event.type, countryCode(standing.event.country));
+
+      if (nextLevel) {
+        const page = await getEventPage(standing.event.season, standing.event.code).catch(() => null);
+
+        if (page) {
+          const override: EventOverride = await getEventOverride(standing.event.code).catch(() => ({}));
+          const slots = override.slots ?? 4;
+
+          const alreadyAdvanced = await teamsAlreadyAdvanced(
+            standing.event.season,
+            {
+              code: standing.event.code,
+              start: standing.event.startDate,
+              state: standing.event.state,
+              country: standing.event.country,
+            },
+            slots,
+          ).catch(() => new Set<number>());
+
+          const points = advancePoints({
+            awards: page.awards,
+            alliances: page.alliances,
+            matches: page.matches,
+            ranking: page.teams.map((row) => ({ teamNumber: row.teamNumber, rank: row.rank, avgScore: row.avgScore })),
+          });
+
+          /**
+           * Уже в списке прошедших -- команда заняла место ещё на более раннем
+           * турнире того же региона: здесь ей просто нечего занимать заново,
+           * но для профиля это тот же факт «уже прошла», что и свежий слот.
+           */
+          let advancing = alreadyAdvanced.has(teamNumber);
+          let taken = 0;
+          for (const row of points) {
+            if (advancing) break;
+            if (taken >= slots) break;
+            if (alreadyAdvanced.has(row.teamNumber)) continue;
+            if (row.teamNumber === teamNumber) {
+              advancing = true;
+              break;
+            }
+            taken += 1;
+          }
+
+          advancement = { advancing, nextLevel };
+        }
+      }
+    }
+
+    /**
      * Matches from every event of the selected season, not only the one the
      * page opens on. Someone looking at a team wants its whole season -- the
      * most recent event first, with the earlier ones still reachable.
@@ -500,6 +575,7 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
       records,
       analytics,
       standing,
+      advancement,
       seasonMatches,
       warnings: [...new Set(stats.warnings)],
     };

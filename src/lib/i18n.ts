@@ -381,6 +381,8 @@ interface Dict {
     atWorld: string;
     atWorldLast: string;
     qualWorldsLast: string;
+    /** «Advanced to {level}» -- команда заняла место турнира, ведущее дальше. */
+    advancedTo: string;
     teamTag: string;
     eventTag: string;
     guide: string;
@@ -1510,6 +1512,7 @@ const en: Dict = {
     atWorld: 'Qualified to the World Championship',
     atWorldLast: 'At Worlds in {season}',
     qualWorldsLast: 'Qualified to the FIRST World Championship in {season}',
+    advancedTo: 'Advanced to {level}',
     teamTag: 'Team',
     eventTag: 'Event',
     guide: 'RoboGame Guide',

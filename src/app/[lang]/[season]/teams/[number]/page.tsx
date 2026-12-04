@@ -86,7 +86,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
   const page = await getTeamPage(teamNumber, season);
   if (!page) notFound();
 
-  const { profile, standing, awards, records, careerEvents, careerRecord, analytics } = page;
+  const { profile, standing, advancement, awards, records, careerEvents, careerRecord, analytics } = page;
 
   /**
    * Матчи последнего турнира -- те же, что показывает вкладка «Матчи».
@@ -508,6 +508,18 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     {t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
                   </span>
                 )
+              )}
+
+              {/* Продвижение с текущего турнира команды -- отдельно от значка
+                  мирового чемпионата: это про конкретный турнир выше, а не про
+                  сам чемпионат мира. */}
+              {advancement?.advancing && !elite.now.worlds.has(profile.number) && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-[11.5px] font-bold text-emerald sm:text-[14.5px]"
+                  title={t.nav.advancedTo.replace('{level}', advancement.nextLevel)}
+                >
+                  {t.nav.advancedTo.replace('{level}', advancement.nextLevel)}
+                </span>
               )}
             </div>
 
