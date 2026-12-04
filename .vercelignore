@@ -6,11 +6,28 @@
 
 # Local-only tooling: the portable Postgres helper and the FTC Events probe
 # are developer scripts, not part of the deployed app.
-scripts
+/scripts
 
 # Editor/agent workspace
-.claude
+/.claude
 
 # Tesseract pulls its language model at runtime; a 10 MB copy in the bundle
 # would only slow the upload.
 *.traineddata
+
+# Local caches, generated media and docs that are not part of the build.
+# Anchored to the repo root (leading slash) so these never match a same-named
+# path under src/ -- an unanchored "avatar" here once ate the whole
+# src/app/api/avatar/[team] route from the deployment.
+/avatar
+/intro-reel
+/intro-bumper
+/reel
+/reel-radar
+/press
+/graphify-out
+*.mp4
+/.backup
+/parked
+/.agents
+/.git
