@@ -25,7 +25,7 @@ import { getTeamVideos, videosConfigured, youtubeSearchUrl, youtubeSearches } fr
 import { MediaHub } from '@/components/MediaHub';
 import { AddInstagram } from '@/components/AddInstagram';
 import { getShellContext } from '@/lib/prefs.server';
-import { seasonLabel } from '@/lib/seasons';
+import { seasonInfo, seasonLabel } from '@/lib/seasons';
 import { resolveTab, type TabSpec } from '@/lib/tabs';
 import { fill, ordinalLabel, type Dict, isLang } from '@/lib/i18n';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
@@ -811,13 +811,25 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
               className="xl:col-span-3"
               bodyClassName="p-0"
             >
-              {careerSeasons.map((group) => (
+              {careerSeasons.map((group) => {
+                const info = seasonInfo(group.season);
+                return (
                 <section key={group.season}>
                   <header className="flex items-center justify-between gap-3 border-y border-hairline bg-panel2 px-3 py-2 first:border-t-0">
                     <LocaleLink
                       href={`/${group.season}/teams/${teamNumber}`}
-                      className="truncate text-[13px] font-bold uppercase tracking-wide text-ink transition hover:text-crimsonText"
+                      className="flex min-w-0 items-center gap-1.5 truncate text-[13px] font-bold uppercase tracking-wide text-ink transition hover:text-crimsonText"
                     >
+                      {/* The season's own artwork, the way the picker shows it. */}
+                      <img
+                        src={info.logo}
+                        alt=""
+                        title={info.game}
+                        width={18}
+                        height={18}
+                        loading="lazy"
+                        className="h-[18px] w-[18px] shrink-0 object-contain"
+                      />
                       {seasonLabel(group.season)}
                     </LocaleLink>
                     <span className="nums shrink-0 rounded-full border border-hairline px-2 py-0.5 text-[12px] font-bold text-muted">
@@ -856,7 +868,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                     ))}
                   </ul>
                 </section>
-              ))}
+                );
+              })}
             </Panel>
           </div>
         </TabPanel>
