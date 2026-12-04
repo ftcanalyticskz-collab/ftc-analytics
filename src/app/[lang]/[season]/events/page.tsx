@@ -179,7 +179,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
       {/* Счётчики сезона строкой. Состояния берутся по всему сезону, а не по
           окну вкладок: «сыгранные» плюс «впереди» плюс «идут сейчас» должны
           давать ровно столько, сколько стоит в «всего». */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mb-4 hidden gap-2 sm:grid sm:grid-cols-3 lg:grid-cols-5">
         {[
           { key: 'all', value: counted.counts.all, label: t.events.allEvents },
           { key: 'live', value: counted.counts.live, label: t.landing.liveEvents },
