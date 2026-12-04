@@ -362,8 +362,8 @@ export function AllianceSimulator({
       {eventTeams.length > 0 && (red.some((entry) => !entry) || blue.some((entry) => !entry)) && (
         <div>
           <p className="label mb-1.5">{labels.atEvent.replace('{event}', eventName ?? '')}</p>
-          <div className="thin-scroll max-h-[17rem] overflow-y-auto overscroll-contain rounded-lg border border-hairline bg-panel2/40 p-1.5 sm:max-h-[21rem]">
-            <ul className="flex flex-wrap gap-1.5">
+          <div className="thin-scroll max-h-[17rem] overflow-y-auto overscroll-contain rounded-lg border border-hairline bg-panel2/40 p-3 sm:max-h-[21rem]">
+            <ul className="flex flex-wrap gap-3">
               {eventTeams
                 .filter(
                   (team) =>
@@ -374,11 +374,11 @@ export function AllianceSimulator({
                     <button
                       type="button"
                       onClick={() => seat(team)}
-                      className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel py-1 pl-1.5 pr-2 text-[13px] transition hover:border-crimson/50 hover:text-crimsonText"
+                      className="flex items-center gap-2 rounded-lg border border-hairline bg-panel py-1.5 pl-2 pr-3 text-[13px] transition hover:border-crimson/50 hover:text-crimsonText"
                     >
                       <TeamAvatar teamNumber={team.number} season={season} size={20} />
                       <span className="nums font-bold text-ink">{team.number}</span>
-                      <span className="max-w-[7rem] truncate text-muted">{team.name}</span>
+                      <span className="max-w-[9rem] truncate text-muted">{team.name}</span>
                     </button>
                   </li>
                 ))}
