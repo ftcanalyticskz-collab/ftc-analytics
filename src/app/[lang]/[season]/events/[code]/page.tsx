@@ -351,6 +351,21 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               </a>
             )}
 
+            {/* Сайт/форма регистрации у организатора -- от FIRST, не стрим.
+                На скримаджах и прочих не-рейтинговых турнирах это зачастую
+                единственная ссылка вообще: ни трансляции, ни заявленных
+                команд через официальный ростер у них нет. */}
+            {event.website && (
+              <a
+                href={event.website}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-hairline px-3 py-2 text-[13px] font-bold uppercase tracking-[0.12em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
+              >
+                {t.event.eventWebsite}
+              </a>
+            )}
+
             {/* Итоги -- на самой странице, а не файлом.
                 Кнопка раньше сразу отдавала картинку: чтобы прочитать
                 итоги, надо было скачать её и открыть в просмотрщике.

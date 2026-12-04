@@ -257,45 +257,36 @@ export function Sidebar({
       </div>
 
       <nav aria-label={t.nav.primary} className="min-w-0">
-        <ul className="space-y-0.5">
-          {sections.map((section) => {
-            const current = section.owns(sectionPath(pathname));
-
-            return (
-              <li key={section.id} className="relative">
-                <Link
-                  href={withSeason(section.href)}
-                  aria-current={current ? 'page' : undefined}
-                  className={cx(
-                    'sb-row group relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors',
-                    current
-                      ? 'bg-panel2 font-medium text-ink shadow-[inset_2px_0_0_0_rgb(var(--c-crimson))]'
-                      : 'text-muted hover:bg-panel2/70 hover:text-ink',
-                  )}
-                >
-                  <NavIcon name={section.icon} />
-                  <span className="sb-label min-w-0 truncate">{t.nav[section.key]}</span>
-
-                  {/* Подсказка свёрнутого меню: на чистом CSS, без состояния --
-                      значок без подписи обязан называть себя, а задержка у
-                      системного `title` для этого слишком велика. */}
-                  <span
-                    aria-hidden
-                    className="sb-tip pointer-events-none absolute left-full top-1/2 z-10 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md border border-hairline bg-panel px-2 py-1 text-[12px] text-ink opacity-0 [box-shadow:var(--shadow-lift)] transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100"
-                  >
-                    {t.nav[section.key]}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <ul className="space-y-0.5">{sections.map(renderItem)}</ul>
       </nav>
 
-      {/* `mt-auto` прижимает ссылки к низу колонки. В полоске значков им места
+      {/* Избранное и инструменты для зала (таймер, скаутинг) считались здесь
+          же (`tools`), но список никогда не выводился -- до "Избранного"
+          можно было дойти только прямой ссылкой на `/hub`. */}
+      {tools.length > 0 && (
+        <nav aria-label={t.nav.toolsGroup} className="min-w-0">
+          <div className="sb-label px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-dim">
+            {t.nav.toolsGroup}
+          </div>
+          <ul className="space-y-0.5">{tools.map(renderItem)}</ul>
+        </nav>
+      )}
+
+      {/* Пустая колонка под списком разделов -- и созвездие вместо голого
+          чёрного поля: тот же холодный оттенок, что и у звёзд в recap-карточке
+          (--c-alliance-blue), и тот же мотив, что в знаке команды -- искра,
+          не заливка цветом. `flex-1` занимает именно то место, что иначе
+          стояло бы пустым до `mt-auto` подвала; минимальная высота, чтобы на
+          низкой колонке (выдвижной ящик на телефоне) оно не схлопывалось в
+          ничто. */}
+      <div className="sb-constellation min-h-[120px] flex-1" aria-hidden>
+        <Constellation />
+      </div>
+
+      {/* Ссылки на соцсети прижаты к низу колонки. В полоске значков им места
           нет: шесть кружков в один столбец -- это уже не подвал, а второй
           список. */}
-      <div className="sb-foot mt-auto border-t border-hairline pt-3">
+      <div className="sb-foot border-t border-hairline pt-3">
         <SocialLinks t={t} />
       </div>
     </div>
@@ -368,6 +359,60 @@ export function Sidebar({
         </div>
       </aside>
     </>
+  );
+}
+
+/**
+ * Созвездие вместо пустого поля под списком разделов.
+ *
+ * Первая попытка связала линией все точки подряд сверху вниз -- один зигзаг
+ * через всю колонку, не похожий на небо. Настоящее созвездие -- это одна
+ * небольшая узнаваемая фигура (здесь -- ковш, четыре звезды подряд) в
+ * компактном пятне, а вокруг неё -- одиночные звёзды без единой линии:
+ * большинству звёзд в небе не с кем соединяться. Координаты детерминированные,
+ * не случайные, чтобы колонка не перерисовывалась иначе при каждой загрузке.
+ */
+function Constellation() {
+  // Ковш: четыре звезды подряд, в своём углу, а не во всю высоту колонки.
+  const dipper: [number, number, number][] = [
+    [34, 108, 1.8],
+    [58, 98, 2.8],
+    [84, 112, 2.2],
+    [70, 136, 1.6],
+  ];
+  const dipperPath = dipper.map(([x, y]) => `${x},${y}`).join(' ');
+
+  // Одиночные звёзды, разбросанные по остальному полю -- без связей.
+  const loose: [number, number, number][] = [
+    [16, 18, 1.2],
+    [92, 14, 1.4],
+    [46, 36, 1],
+    [100, 56, 1.1],
+    [12, 68, 1.6],
+    [28, 170, 1.2],
+    [96, 178, 1.3],
+    [52, 196, 1],
+    [78, 214, 1.1],
+    [20, 222, 1.3],
+  ];
+
+  return (
+    <svg viewBox="0 0 120 240" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden>
+      <polyline
+        points={dipperPath}
+        fill="none"
+        stroke="rgb(190 210 255 / 0.3)"
+        strokeWidth={1}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {dipper.map(([x, y, r], index) => (
+        <circle key={`d${index}`} cx={x} cy={y} r={r} fill="rgb(190 210 255 / 0.9)" />
+      ))}
+      {loose.map(([x, y, r], index) => (
+        <circle key={`l${index}`} cx={x} cy={y} r={r} fill="rgb(255 255 255 / 0.35)" />
+      ))}
+    </svg>
   );
 }
 

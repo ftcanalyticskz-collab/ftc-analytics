@@ -220,6 +220,7 @@ interface Dict {
   };
   event: {
     watchStream: string;
+    eventWebsite: string;
     recapPng: string;
     watchLive: string;
     colMatch: string;
@@ -351,6 +352,7 @@ interface Dict {
     stories: string;
     predictions: string;
     hub: string;
+    toolsGroup: string;
     mediaHub: string;
     rankFirst: string;
     rankTop5: string;
@@ -1344,6 +1346,7 @@ const en: Dict = {
   },
   event: {
     watchStream: 'Watch stream',
+    eventWebsite: 'Event website',
     recapPng: 'Analysis',
     watchLive: 'Watch live',
     colMatch: 'Match',
@@ -1466,6 +1469,7 @@ const en: Dict = {
     stories: 'Data Stories',
     predictions: 'Predictions',
     hub: 'Favorites',
+    toolsGroup: 'Tools',
     mediaHub: 'Media Hub',
     rankFirst: 'World number one',
     rankTop5: 'Top 5 in the world',

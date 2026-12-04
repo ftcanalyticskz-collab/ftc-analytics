@@ -254,6 +254,7 @@ export async function officialEventSummary(
     remote: official.remote,
     fieldCount: official.fieldCount,
     liveStream: official.liveStreamUrl,
+    website: official.website,
     source: 'ftc-events',
     activity: finished ? 'completed' : started ? 'live' : 'upcoming',
   };
@@ -762,6 +763,7 @@ export async function discoverCareerEvents(
           remote: event.remote,
           fieldCount: event.fieldCount,
           liveStream: event.liveStreamUrl,
+          website: event.website,
           source: 'ftc-events',
           activity: finished ? 'completed' : started ? 'live' : 'upcoming',
         };

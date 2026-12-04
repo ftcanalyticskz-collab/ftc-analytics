@@ -112,6 +112,8 @@ export interface EventSummary {
   remote: boolean;
   fieldCount: number | null;
   liveStream: string | null;
+  /** Регистрация/сайт турнира у организатора -- не стрим, но единственная ссылка, когда стрима ещё нет. */
+  website: string | null;
   source: ProviderName;
   /** How the discovery step classified this event for the team. */
   activity: 'live' | 'upcoming' | 'completed';

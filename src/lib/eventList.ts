@@ -256,9 +256,13 @@ export async function getSeasonEventPage(
    */
   const rows = filtered
     .filter((event) => inTab(event, tab, today, horizon, floor))
-    // Upcoming reads forward from today; everything else newest first.
+    // Upcoming and Live read forward from today -- what's happening now comes
+    // first, then what's next; "newest first" belongs to results, where the
+    // most recent finish is what's asked about. Live sorted newest-first used
+    // to put a currently-running event dated a day earlier at the bottom of
+    // the list, under events days further out.
     .sort((a, b) =>
-      tab === 'upcoming'
+      tab === 'upcoming' || tab === 'live'
         ? (a.start ?? '').localeCompare(b.start ?? '')
         : (b.start ?? '').localeCompare(a.start ?? ''),
     );

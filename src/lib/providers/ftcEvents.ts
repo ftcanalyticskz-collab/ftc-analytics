@@ -37,6 +37,7 @@ export interface EventsEvent {
   fieldCount: number | null;
   remote: boolean;
   liveStreamUrl: string | null;
+  website: string | null;
 }
 
 export interface EventsRanking {
