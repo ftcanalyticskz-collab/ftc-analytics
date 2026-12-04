@@ -601,6 +601,36 @@ export function toTeamMatchViews(matches: MatchRecord[], teamNumber: number): Te
   return views;
 }
 
+function mean(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+/**
+ * Насколько тяжёлым был жребий квалификации на этом турнире.
+ *
+ * Та же идея, что в `TeamEventCard.tsx` (там -- для одного турнира в
+ * карточке события, здесь -- для каждого турнира карьеры разом, на тех же
+ * матчах, что уже загружены ради OPR турнира, без единого лишнего запроса).
+ * Положительное значение -- соперники в среднем сильнее партнёров
+ * относительно поля, отрицательное -- наоборот.
+ */
+function scheduleTiltFor(
+  views: TeamMatchView[],
+  field: Map<number, { npOpr: number }>,
+): number | null {
+  const quals = views.filter((view) => view.match.level === 'qualification');
+  const oprOf = (teamNumber: number) => field.get(teamNumber)?.npOpr;
+
+  const fieldValues = [...field.values()].map((row) => row.npOpr).filter(Number.isFinite);
+  const fieldAvg = fieldValues.length > 1 ? mean(fieldValues) : null;
+  const facedOpr = mean(quals.flatMap((view) => view.opponents).map(oprOf).filter((v): v is number => typeof v === 'number'));
+  const helpedOpr = mean(quals.flatMap((view) => view.partners).map(oprOf).filter((v): v is number => typeof v === 'number'));
+
+  if (facedOpr === null || helpedOpr === null || fieldAvg === null || fieldAvg <= 0) return null;
+  return (facedOpr - helpedOpr) / fieldAvg;
+}
+
 // ---------------------------------------------------------------------------
 // Awards, alliances, history
 // ---------------------------------------------------------------------------
@@ -746,16 +776,19 @@ export async function discoverCareerEvents(
         let teleOpr: number | null = null;
         let endgameOpr: number | null = null;
         let maxScore: number | null = null;
+        let scheduleTilt: number | null = null;
 
         if (started && season === requestedSeason) {
           const matches = await loadMatches(stats, season, event.code);
-          const row = oprFromMatches(matches).get(teamNumber);
+          const field = oprFromMatches(matches);
+          const row = field.get(teamNumber);
           opr = row ? row.npOpr : null;
           autoOpr = row ? row.autoOpr : null;
           teleOpr = row ? row.teleOpr : null;
           endgameOpr = row ? row.endgameOpr : null;
           const spread = spreadFromMatches(matches).get(teamNumber);
           maxScore = spread ? spread.maxScore : null;
+          scheduleTilt = scheduleTiltFor(toTeamMatchViews(matches, teamNumber), field);
         }
 
         return {
@@ -775,6 +808,7 @@ export async function discoverCareerEvents(
             teleOpr,
             endgameOpr,
             maxScore,
+            scheduleTilt,
             startDate: summary.startDate,
             finished: summary.finished,
           },

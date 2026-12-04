@@ -80,6 +80,8 @@ export interface TeamEventPerformance {
   teleOpr: number | null;
   endgameOpr: number | null;
   maxScore: number | null;
+  /** (opponents' npOPR - partners' npOPR) / field average, this event's quals only. */
+  scheduleTilt: number | null;
   startDate: string | null;
   finished: boolean;
 }

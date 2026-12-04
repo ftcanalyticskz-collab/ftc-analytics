@@ -157,6 +157,40 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     });
 
   /**
+   * Жребий квалификации на каждом турнире сезона, по порядку.
+   *
+   * Та же величина, что в карточке турнира (`TeamEventCard`), только на
+   * уровне всего сезона разом: одна тяжёлая сетка -- случайность, а вот
+   * устойчивый перекос из турнира в турнир -- это уже про то, с кем команду
+   * сводит жребий регулярно. Читается тем же `LineChart`, что и форма по
+   * OPR выше: ноль -- ровно поле, выше -- соперники стабильно сильнее
+   * партнёров, ниже -- наоборот.
+   */
+  const scheduleTrend = careerEvents
+    .filter((entry) => entry.summary.season === season && entry.performance.scheduleTilt !== null)
+    .slice()
+    .sort((a, b) => (a.summary.startDate ?? '').localeCompare(b.summary.startDate ?? ''))
+    .map((entry) => {
+      const week = weekOf(season, entry.summary.startDate);
+      return {
+        key: entry.summary.code,
+        label: week !== null ? `W${week}` : entry.summary.code,
+        value: (entry.performance.scheduleTilt as number) * 100,
+        title: entry.summary.name,
+      };
+    });
+
+  const scheduleAvg = scheduleTrend.length > 0 ? mean(scheduleTrend.map((point) => point.value)) : null;
+  const scheduleWord =
+    scheduleAvg === null
+      ? null
+      : scheduleAvg >= 8
+        ? t.event.schedTough
+        : scheduleAvg <= -8
+          ? t.event.schedEasy
+          : t.event.schedFair;
+
+  /**
    * Country and region standings, read off each regional ranking. The provider
    * publishes only a worldwide rank per team, so these are looked up and may be
    * absent for a team outside the top of a very large region.
@@ -803,6 +837,40 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
               </Panel>
             )}
 
+            {/* Та же логика, что одно поле жребия в карточке турнира, но за
+                сезон разом -- случайность одного турнира усредняется, и
+                виден устойчивый перекос, если он есть. */}
+            {scheduleTrend.length > 1 && (
+              <Panel
+                title={t.tabs.scheduleTitle}
+                className="xl:col-span-2"
+                bodyClassName="space-y-2"
+                action={
+                  scheduleWord && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                      style={
+                        scheduleAvg !== null && scheduleAvg >= 8
+                          ? { background: 'rgb(var(--c-loss) / 0.18)', color: 'rgb(var(--c-loss))' }
+                          : scheduleAvg !== null && scheduleAvg <= -8
+                            ? { background: 'rgb(var(--c-live) / 0.18)', color: 'rgb(var(--c-live))' }
+                            : { background: 'rgb(var(--c-panel2))', color: 'rgb(var(--c-muted))' }
+                      }
+                    >
+                      {scheduleWord}
+                    </span>
+                  )
+                }
+              >
+                <p className="text-[13px] leading-relaxed text-dim">{t.tabs.scheduleSub}</p>
+                <LineChart
+                  points={scheduleTrend}
+                  format={(value) => (value === null ? t.common.noData : `${value > 0 ? '+' : ''}${fmt(value, 0)}%`)}
+                  noData={t.common.noData}
+                />
+              </Panel>
+            )}
+
             {/* Турниры -- по сезонам, а не одним списком: сезон это и свой
                 набор правил, и своя шкала очков, и сравнивать турниры разных
                 сезонов подряд нечестно. */}
@@ -954,6 +1022,11 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
   );
 }
 
+
+function mean(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
 
 /** Playoff finish in the reader's language. */
 function playoffText(result: PlayoffResult | null, t: Dict): string {

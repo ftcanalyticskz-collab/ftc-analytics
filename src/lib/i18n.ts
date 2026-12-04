@@ -80,6 +80,8 @@ interface Dict {
     noDataYet: string;
     oprTrendTitle: string;
     oprTrendSub: string;
+    scheduleTitle: string;
+    scheduleSub: string;
   };
   home: {
     searchPlaceholder: string;
@@ -1197,6 +1199,8 @@ const en: Dict = {
     noDataYet: 'Not published yet.',
     oprTrendTitle: 'Form this season',
     oprTrendSub: 'NP OPR at every event played, in order -- one snapshot says how strong; this says whether it is still rising.',
+    scheduleTitle: 'Schedule, this season',
+    scheduleSub: 'Across every qualification match this season: opponents faced vs. partners drawn, relative to each event’s own field. Tough means the draw worked against this team; easy means it worked for them.',
   },
   home: {
     searchPlaceholder: 'Search Team Number, Team Name, or Event...',
