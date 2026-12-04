@@ -1,4 +1,4 @@
-import { cached, cacheInvalidate } from './cache';
+import { cached } from './cache';
 import { config } from './config';
 import { liveDb } from './db';
 import { createEpa } from './epa';
@@ -79,38 +79,6 @@ function settledBy(event: SeasonEvent, now: Date): boolean {
  * `budgetMs` -- не жёсткий предел, а условие продолжать: начатую пачку проход
  * всегда дописывает, чтобы турнир не остался записанным наполовину.
  */
-/**
- * Сбрасывает всё, что посчитано по сезону целиком, после того как скан его
- * переписал.
- *
- * Раньше скан писал в базу, а каждый из этих TTL-кэшей (`cached()` в
- * `cache.ts`, без побочной инвалидации) продолжал отдавать снимок до
- * истечения своего срока -- до 15 минут, в течение которых мировое место
- * команды могло то появляться, то пропадать в зависимости от того, что
- * успело устареть. `recap:` сброшен целиком, не по сезону: ключ -- это
- * `recap:{команда}:{сезон}`, а не наоборот, и команд слишком много, чтобы
- * знать их список здесь.
- */
-function invalidateSeasonCaches(season: number): void {
-  for (const prefix of [
-    'storedTeams',
-    'worldRank',
-    'countryRank',
-    'metricRanks',
-    'eventStrength',
-    'eliteTeams',
-    'seasonScan',
-    'seasonRegions',
-    'highlights',
-    'registryCounts',
-    'bestDuo',
-    'regionRank',
-  ]) {
-    cacheInvalidate(`${prefix}:${season}`);
-  }
-  cacheInvalidate('recap:');
-}
-
 export async function refreshSeason(
   season: number,
   {
@@ -262,7 +230,6 @@ export async function refreshSeason(
 
   // Сезонный рейтинг зависит от всех матчей сразу, поэтому пересчёт -- после пачки.
   if (matches > 0) await refreshEpa(season);
-  if (scanned > 0) invalidateSeasonCaches(season);
 
   return {
     season,
@@ -341,10 +308,6 @@ export async function refreshEpa(season: number): Promise<number> {
     db.seasonTeamEpa.createMany({ data }),
   ]);
 
-  // Covers the standalone `?epa=1` call; `refreshSeason` also invalidates
-  // after its own writes, so the call from there is a harmless repeat.
-  invalidateSeasonCaches(season);
-
   return data.length;
 }
 
@@ -373,7 +336,10 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
   const db = await liveDb();
   if (!db) return null;
 
-  return cached(`storedTeams:${season}:${region}`, config.ttl.static, async () => {
+  return cached(
+    `storedTeams:${season}:${region}`,
+    config.ttl.static,
+    async () => {
     try {
       const rows = await db.seasonTeamStat.findMany({
         where: { season, ...regionWhere(region) },
@@ -415,7 +381,14 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
     } catch {
       return null;
     }
-  });
+    },
+    // `null` здесь значит «нет строк в базе» или «запрос к базе упал» --
+    // в обоих случаях это может быть минутный сбой, а не настоящее
+    // отсутствие данных сезона (см. ту же причину в `eventStrength.ts`).
+    // Держать такой ответ полные 15 минут значит держать весь рейтинг
+    // мира пустым всё это время, даже если база уже снова отвечает.
+    (value) => (value === null ? config.ttl.live : config.ttl.static),
+  );
 }
 
 /** По какому полю базы сортировать рекорды. */

@@ -263,7 +263,6 @@ export function recapLabels(t: Dict): RecapLabels {
     progression: t.predict.recapProgression,
     points: t.predict.recapPoints,
     bestMatch: t.predict.recapBestMatch,
-    versus: t.predict.recapVersus,
     noSeason: t.predict.recapNoSeason,
     copied: t.predict.recapCopied,
     matches: t.predict.recapMatches,

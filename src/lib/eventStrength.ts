@@ -97,7 +97,10 @@ export function fieldScore(oprs: number[]): number {
 const PROVISIONAL_SHARE = 0.5;
 
 export async function getEventStrength(season: number): Promise<Map<string, EventStrength>> {
-  return cached(`eventStrength:${season}`, config.ttl.static, async () => {
+  return cached(
+    `eventStrength:${season}`,
+    config.ttl.static,
+    async () => {
     // Слой базы подтягивается при вызове: без него модуль остаётся
     // арифметикой, и шкалу звёзд можно проверить отдельным запуском.
     const { storedTeamRows } = await import('./seasonStore');
@@ -149,5 +152,11 @@ export async function getEventStrength(season: number): Promise<Map<string, Even
         },
       ]),
     );
-  });
+    },
+    // Пустая карта означает либо реальное затишье, либо что база была
+    // недоступна в момент запроса (см. `cache.ts`): держать её наравне с
+    // настоящим ответом значило бы запереть пустые звёзды на все 15 минут,
+    // даже если база поднялась секундой позже.
+    (value) => (value.size === 0 ? config.ttl.live : config.ttl.static),
+  );
 }
