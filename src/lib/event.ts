@@ -155,33 +155,58 @@ export async function getEventPage(season: number, code: string): Promise<EventP
     const opr = oprFromMatches(matches);
     const spread = spreadFromMatches(matches);
 
-    const teams: EventTeamRow[] = rankings
-      .map((ranking) => {
-        const o = opr.get(ranking.teamNumber);
-        const s = spread.get(ranking.teamNumber);
+    const teams: EventTeamRow[] = rankings.length
+      ? rankings
+          .map((ranking) => {
+            const o = opr.get(ranking.teamNumber);
+            const s = spread.get(ranking.teamNumber);
 
-        return {
-          teamNumber: ranking.teamNumber,
-          name: ranking.teamName,
-          city: null,
-          country: null,
-          rank: ranking.rank,
-          rankingPoints: ranking.rankingPoints,
-          wins: ranking.record.wins,
-          losses: ranking.record.losses,
-          ties: ranking.record.ties,
-          matchesPlayed: ranking.matchesPlayed,
-          // Официальный `qualAverage` в этом сезоне приходит нулём, поэтому
-          // ноль считается отсутствием: средний счёт тогда берётся из матчей.
-          avgScore: ranking.avgScore || s?.avgScore || null,
-          maxScore: s?.maxScore ?? null,
-          opr: o?.npOpr ?? null,
-          autoOpr: o?.autoOpr ?? null,
-          teleOpr: o?.teleOpr ?? null,
-          endgameOpr: o?.endgameOpr ?? null,
-        };
-      })
-      .sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.teamNumber - b.teamNumber);
+            return {
+              teamNumber: ranking.teamNumber,
+              name: ranking.teamName,
+              city: null,
+              country: null,
+              rank: ranking.rank,
+              rankingPoints: ranking.rankingPoints,
+              wins: ranking.record.wins,
+              losses: ranking.record.losses,
+              ties: ranking.record.ties,
+              matchesPlayed: ranking.matchesPlayed,
+              // Официальный `qualAverage` в этом сезоне приходит нулём, поэтому
+              // ноль считается отсутствием: средний счёт тогда берётся из матчей.
+              avgScore: ranking.avgScore || s?.avgScore || null,
+              maxScore: s?.maxScore ?? null,
+              opr: o?.npOpr ?? null,
+              autoOpr: o?.autoOpr ?? null,
+              teleOpr: o?.teleOpr ?? null,
+              endgameOpr: o?.endgameOpr ?? null,
+            };
+          })
+          .sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.teamNumber - b.teamNumber)
+      : // До первого матча у FIRST нет /rankings -- турнир ещё не начался, но
+        // список заявленных команд (/teams?eventCode=) у них уже есть.
+        // Без этого запасного пути вкладка показывала "No teams listed" весь
+        // период регистрации, хотя сам FIRST уже знал все команды турнира.
+        (await events.getEventTeams(season, code).catch(() => []))
+          .map((team) => ({
+            teamNumber: team.teamNumber,
+            name: team.nameShort,
+            city: team.city,
+            country: team.country,
+            rank: null,
+            rankingPoints: 0,
+            wins: 0,
+            losses: 0,
+            ties: 0,
+            matchesPlayed: 0,
+            avgScore: null,
+            maxScore: null,
+            opr: null,
+            autoOpr: null,
+            teleOpr: null,
+            endgameOpr: null,
+          }))
+          .sort((a, b) => a.teamNumber - b.teamNumber);
 
     return {
       event,
