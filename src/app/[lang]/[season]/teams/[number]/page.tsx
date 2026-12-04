@@ -1,6 +1,8 @@
 import { LocaleLink } from '@/components/LocaleLink';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { ADMIN_COOKIE, isAdminToken } from '@/lib/adminAuth';
 import { getTeamPage, type PlayoffResult, type RecordWhere } from '@/lib/team';
 import type { MetricStanding } from '@/lib/seasonStore';
 import { metricStandings } from '@/lib/seasonStore';
@@ -269,6 +271,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
    */
   const social = getTeamSocial(teamNumber);
   const hasLogo = await hasRealLogo(teamNumber).catch(() => false);
+  const isAdmin = isAdminToken((await cookies()).get(ADMIN_COOKIE)?.value);
   /**
    * Все площадки команды в одном списке -- его показывает Media Hub.
    *
@@ -587,6 +590,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                и кнопка «добавить лого» звала команду с уже настоящим
                логотипом. */
             missingLogo={!hasLogo}
+            canUpload={isAdmin}
           />
           {/* Звезда спрашивает своё состояние сама, у /api/watchlist.
               Раньше его читали здесь, и каждый показ профиля стоил лишнего

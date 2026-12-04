@@ -1537,7 +1537,7 @@ const en: Dict = {
       'Logos, social links and team names are taken from open sources and we do not make them up. To have yours corrected, write from the team’s own account and say which team you are.',
     addLogo: 'Add a logo',
     addLogoBody:
-      'FIRST publishes no avatar for this team, so the tile shows the FIRST mark. Upload a square PNG, JPG, WEBP, GIF or SVG, at least 200×200, and it goes to us for a look.',
+      'FIRST publishes no avatar for this team, so the tile shows the FIRST mark. Send a square PNG, JPG, WEBP or SVG, at least 200×200, as an attachment from the team’s own account — Instagram DM or e-mail below.',
     addLogoChoose: 'Choose a file',
     addLogoSend: 'Send',
     addLogoSending: 'Sending...',

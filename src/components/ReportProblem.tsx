@@ -31,6 +31,13 @@ export function ReportProblem({
   addLogoSent,
   addLogoFailed,
   missingLogo = false,
+  /**
+   * Настоящая кнопка загрузки -- только админу: с публичной страницы её видит
+   * кто угодно, без проверки, что это действительно команда, а картинку в
+   * базе до её разбора руками никто не видит и не публикует. Обычный человек
+   * видит только текст с требованиями к файлу и куда его прислать.
+   */
+  canUpload = false,
 }: {
   teamNumber: number;
   label: string;
@@ -53,6 +60,7 @@ export function ReportProblem({
    * а два состояния на одну модалку развели бы их показания.
    */
   missingLogo?: boolean;
+  canUpload?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -104,32 +112,36 @@ export function ReportProblem({
             <div className="space-y-2 rounded-xl border border-crimson/35 bg-crimson/10 px-3 py-2">
               <p className="text-[13.5px] leading-relaxed text-crimsonText">{addLogoBody}</p>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="cursor-pointer rounded-lg border border-hairline bg-panel2/50 px-2.5 py-1.5 text-[12.5px] font-semibold text-ink transition hover:border-crimson/50">
-                  {file ? file.name : addLogoChoose}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
-                    className="hidden"
-                    onChange={(event) => {
-                      setFile(event.target.files?.[0] ?? null);
-                      setState('idle');
-                    }}
-                  />
-                </label>
+              {canUpload && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer rounded-lg border border-hairline bg-panel2/50 px-2.5 py-1.5 text-[12.5px] font-semibold text-ink transition hover:border-crimson/50">
+                      {file ? file.name : addLogoChoose}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                        className="hidden"
+                        onChange={(event) => {
+                          setFile(event.target.files?.[0] ?? null);
+                          setState('idle');
+                        }}
+                      />
+                    </label>
 
-                <button
-                  type="button"
-                  onClick={sendLogo}
-                  disabled={!file || state === 'sending'}
-                  className="rounded-lg border border-crimson/50 bg-crimson/15 px-3 py-1.5 text-[12.5px] font-bold uppercase tracking-[0.06em] text-crimsonText transition hover:bg-crimson/25 disabled:opacity-40"
-                >
-                  {state === 'sending' ? addLogoSending : addLogoSend}
-                </button>
-              </div>
+                    <button
+                      type="button"
+                      onClick={sendLogo}
+                      disabled={!file || state === 'sending'}
+                      className="rounded-lg border border-crimson/50 bg-crimson/15 px-3 py-1.5 text-[12.5px] font-bold uppercase tracking-[0.06em] text-crimsonText transition hover:bg-crimson/25 disabled:opacity-40"
+                    >
+                      {state === 'sending' ? addLogoSending : addLogoSend}
+                    </button>
+                  </div>
 
-              {state === 'sent' && <p className="text-[12.5px] font-semibold text-emerald">{addLogoSent}</p>}
-              {state === 'failed' && <p className="text-[12.5px] font-semibold text-magma">{addLogoFailed}</p>}
+                  {state === 'sent' && <p className="text-[12.5px] font-semibold text-emerald">{addLogoSent}</p>}
+                  {state === 'failed' && <p className="text-[12.5px] font-semibold text-magma">{addLogoFailed}</p>}
+                </>
+              )}
             </div>
           )}
 
