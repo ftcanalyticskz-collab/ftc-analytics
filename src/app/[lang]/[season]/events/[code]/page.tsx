@@ -125,9 +125,6 @@ export default async function EventPage({ params, searchParams }: PageProps) {
    */
   const bracket = buildBracket(matches, alliances);
 
-  // Only worth offering while something is left to play.
-  const upcomingCount = matches.filter((match) => !match.played).length;
-
   /**
    * Сначала то, что на турнире произошло, потом состав, потом инструменты.
    *
@@ -182,26 +179,26 @@ export default async function EventPage({ params, searchParams }: PageProps) {
      * выбора. Внутри -- переключатель, он же помнит выбранные команды.
      */
     { id: 'tools', label: t.event.toolsTab, icon: 'sliders' },
-    {
-      id: 'predictions',
-      label: t.predict.tab,
-      icon: 'crystal',
-      available: hasSchedule,
-      count: upcomingCount || null,
-    },
   ];
   /**
-   * Старые адреса `?tab=simulator` и `?tab=compare` ведут в объединённую
-   * вкладку, на свою половину: ссылки на них уже разошлись по переписке, и
-   * ронять их в первую попавшуюся вкладку было бы хуже, чем перенаправить.
+   * Старые адреса `?tab=simulator`, `?tab=compare` и `?tab=predictions` ведут
+   * в объединённую вкладку, на свою часть: ссылки на них уже разошлись по
+   * переписке, и ронять их в первую попавшуюся вкладку было бы хуже, чем
+   * перенаправить.
    */
   const requestedTab =
-    query.tab === 'simulator' || query.tab === 'compare' ? 'tools' : query.tab;
+    query.tab === 'simulator' || query.tab === 'compare' || query.tab === 'predictions'
+      ? 'tools'
+      : query.tab;
   const tab = resolveTab(requestedTab, tabs);
 
-  /** Какая половина объединённой вкладки открыта. */
-  const toolView: 'alliance' | 'compare' =
-    query.view === 'compare' || query.tab === 'compare' ? 'compare' : 'alliance';
+  /** Какая часть объединённой вкладки открыта. */
+  const toolView: 'alliance' | 'compare' | 'predictions' =
+    query.view === 'compare' || query.tab === 'compare'
+      ? 'compare'
+      : query.view === 'predictions' || query.tab === 'predictions'
+        ? 'predictions'
+        : 'alliance';
 
   /**
    * Команды для сравнения -- из адреса, и только когда вкладка открыта.
@@ -239,7 +236,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
   const override: EventOverride = await getEventOverride(code).catch(() => ({}));
 
   const priorOpr =
-    tab === 'teams' || tab === 'predictions'
+    tab === 'teams' || (tab === 'tools' && toolView === 'predictions')
       ? await getEventPriorOpr(season, code).catch(() => new Map<number, PriorOpr>())
       : null;
 
@@ -499,23 +496,6 @@ export default async function EventPage({ params, searchParams }: PageProps) {
         </TabPanel>
       )}
 
-      {/* Прогнозы на матчи, которые ещё не сыграли.
-          Панели здесь не было вовсе: вкладка числилась в списке, открывалась
-          и показывала пустую страницу. `ForecastBoard` сам различает «нет
-          расписания» и «все матчи сыграны», так что сыгранный турнир отвечает
-          словами, а не пустотой. */}
-      {tab === 'predictions' && (
-        <TabPanel id="predictions">
-          <ForecastBoard
-            matches={matches}
-            predictor={new EventPredictor(teams, matches, priorOpr ?? undefined)}
-            season={season}
-            code={event.code}
-            t={t}
-          />
-        </TabPanel>
-      )}
-
       {tab === 'tools' && (
         <TabPanel id="tools">
           <div className="mb-2.5 flex w-fit max-w-full gap-0.5 rounded-xl border border-hairline bg-panel2 p-0.5 sm:mb-4">
@@ -523,11 +503,12 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               [
                 { id: 'alliance', label: t.predict.simTab },
                 { id: 'compare', label: t.nav.compare },
+                { id: 'predictions', label: t.predict.tab },
               ] as const
             ).map((view) => (
               <LocaleLink
                 key={view.id}
-                href={`/${season}/events/${code}?tab=tools${view.id === 'compare' ? '&view=compare' : ''}`}
+                href={`/${season}/events/${code}?tab=tools${view.id === 'alliance' ? '' : `&view=${view.id}`}`}
                 scroll={false}
                 className={cx(
                   'shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-bold transition sm:text-[14px]',
@@ -585,6 +566,16 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               <CompareBoard teams={compareTeams} season={season} locale={locale} t={t} />
             )}
             </div>
+          )}
+
+          {toolView === 'predictions' && (
+            <ForecastBoard
+              matches={matches}
+              predictor={new EventPredictor(teams, matches, priorOpr ?? undefined)}
+              season={season}
+              code={event.code}
+              t={t}
+            />
           )}
         </TabPanel>
       )}

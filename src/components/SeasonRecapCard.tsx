@@ -30,6 +30,7 @@ export interface RecapLabels {
   progression: string;
   points: string;
   bestMatch: string;
+  versus: string;
   noSeason: string;
   copied: string;
   matches: string;
@@ -346,20 +347,32 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
   const region = recap.regionStanding;
 
   const columns = [
-    { key: 'world', label: labels.world, total: scopes.world.total, standing: scopes.world },
+    {
+      key: 'world',
+      label: labels.world,
+      total: scopes.world.total,
+      standing: scopes.world,
+      autoRank: null as number | null,
+      teleopRank: null as number | null,
+    },
     {
       key: 'country',
       label: countryCode(recap.country) ?? recap.country ?? labels.country,
       total: scopes.country?.total ?? null,
       standing: scopes.country,
+      autoRank: null as number | null,
+      teleopRank: null as number | null,
     },
     {
       key: 'region',
       label: recap.state ?? labels.region,
       total: region?.total ?? null,
       standing: null,
-      /** У области провайдер не публикует разбивку -- только общее место. */
+      /** The provider never publishes a region breakdown -- these three are
+       *  computed the same way the overall region rank already is. */
       oprRank: region?.rank ?? null,
+      autoRank: recap.regionAutoRank,
+      teleopRank: recap.regionTeleopRank,
     },
   ].filter((column) => (column.key === 'region' ? Boolean(region?.rank) : Boolean(column.standing?.opr.rank)));
 
@@ -427,25 +440,49 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
               <i className="ml-1 text-[12px] font-bold not-italic text-muted">{labels.teleop}</i>
             </span>
           }
-          cells={columns.map((column) =>
-            column.standing?.auto.rank || column.standing?.teleop.rank ? (
+          cells={columns.map((column) => {
+            const auto = column.key === 'region' ? column.autoRank : (column.standing?.auto.rank ?? null);
+            const teleop = column.key === 'region' ? column.teleopRank : (column.standing?.teleop.rank ?? null);
+
+            return auto || teleop ? (
               <span className="whitespace-nowrap text-[12.5px] font-bold text-ink sm:text-[16px]">
-                {column.standing.auto.rank ? `#${column.standing.auto.rank}` : '—'}
+                {auto ? `#${auto}` : '—'}
                 {' / '}
-                {column.standing.teleop.rank ? `#${column.standing.teleop.rank}` : '—'}
+                {teleop ? `#${teleop}` : '—'}
               </span>
             ) : (
               <span className="text-[12.5px] font-bold text-dim">{'—'}</span>
-            ),
-          )}
+            );
+          })}
         />
 
         {/* Лучший матч и итог сезона идут полосой во всю ширину: рангов для
             них провайдер не публикует, и три клетки «нет данных» подряд
             выглядели как сломанная таблица, а не как честный пропуск. */}
-        <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-hairline px-2 py-2.5 sm:px-3">
+        <div className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-hairline px-2 py-2.5 sm:px-3">
           <span className="nums text-[20px] font-black leading-none text-crimsonText">{fmt(recap.bestMatch, 0)}</span>
           <span className="text-[12.5px] font-bold text-muted">{labels.bestMatch}</span>
+          {/* Who it was with and against -- a score alone invites "against
+              what?", and a bare team number says less than its avatar does. */}
+          {recap.bestMatchDetail && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {recap.bestMatchDetail.partners.length > 0 && (
+                <TeamStrip teams={recap.bestMatchDetail.partners} season={recap.season} />
+              )}
+              {recap.bestMatchDetail.opponents.length > 0 && (
+                <>
+                  <span className="text-[11px] font-black uppercase tracking-[0.08em] text-dim">{labels.versus}</span>
+                  <TeamStrip teams={recap.bestMatchDetail.opponents} season={recap.season} />
+                </>
+              )}
+              {recap.bestMatchDetail.eventName && (
+                <span className="nums truncate text-[12.5px] font-semibold text-dim">
+                  {'· '}
+                  {recap.bestMatchDetail.eventName}
+                </span>
+              )}
+            </span>
+          )}
         </div>
 
         <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 px-2 py-2.5 sm:px-3">
@@ -539,6 +576,20 @@ function Tile({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** A small row of avatar + number, for the teams on one side of a match. */
+function TeamStrip({ teams, season }: { teams: { teamNumber: number }[]; season: number }) {
+  return (
+    <span className="flex items-center gap-1">
+      {teams.map((team) => (
+        <span key={team.teamNumber} className="flex items-center gap-1">
+          <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
+          <span className="nums text-[12.5px] font-bold text-ink">{team.teamNumber}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Напарники -- та часть сезона, которой нет ни в одном рейтинге. */
 function PartnersBox({ recap, season, labels }: { recap: SeasonRecap; season: number; labels: RecapLabels }) {
   if (!recap.bestPartner && !recap.mostPlayedWith) return null;
@@ -600,16 +651,18 @@ function TrendBox({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels }
 
           return (
             <div key={point.eventCode} className="flex min-w-0 flex-1 flex-col items-center">
-              <span className={cx('nums text-[16px] font-black', best ? 'text-crimsonText' : 'text-ink')}>
+              <span className={cx('nums text-[16px] font-black', best ? 'text-blush' : 'text-ink')}>
                 {fmt(point.opr, 1)}
               </span>
+              {/* Solid, not a fade to near-black: the old gradient's dark end
+                  sat so close to the panel behind it that a short bar all but
+                  disappeared. Brightness marks the peak now, same as the rest
+                  of the site's monochrome scale -- blush is its brightest step. */}
               <div className="mt-1.5 flex h-[96px] w-full items-end border-b border-hairline sm:h-[124px]">
                 <div
                   className={cx(
                     'w-full rounded-t-lg transition-all duration-700',
-                    best
-                      ? 'bg-gradient-to-b from-[#ff5366] to-crimson shadow-[0_0_24px_rgba(232,56,79,0.35)]'
-                      : 'bg-gradient-to-b from-[#5b6878] to-[#39414c]',
+                    best ? 'bg-blush shadow-[0_0_20px_rgba(204,204,204,0.25)]' : 'bg-muted',
                   )}
                   style={{ height: `${(((point.opr ?? 0) / peak) * 100).toFixed(1)}%` }}
                 />

@@ -116,7 +116,6 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 allCountries={t.events.allCountries}
                 allRegions={t.events.allStates}
                 counts={counts}
-                countUnit={t.common.teamsUnit}
                 locale={lang === 'ru' ? 'ru-RU' : 'en-US'}
               />
               {/* Which figure the ranking is by, beside the filters that say
