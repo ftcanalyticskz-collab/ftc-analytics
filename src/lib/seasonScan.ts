@@ -184,14 +184,29 @@ export async function scanEvent(season: number, event: SeasonEvent): Promise<Eve
   const opr = oprFromMatches(matches);
   const avg = npSummaries(matches);
   const identity = new Map(roster.map((team) => [team.teamNumber, team]));
+  const byRanking = new Map(rankings.map((row) => [row.teamNumber, row]));
 
-  const teams: ScanTeamRow[] = rankings.map((row) => {
-    const who = identity.get(row.teamNumber);
-    const o = opr.get(row.teamNumber);
+  /**
+   * Каждая команда, у которой есть матчи, -- не только те, кого FIRST успел
+   * включить в `/rankings`.
+   *
+   * Эндпойнт с рейтингом турнира и эндпойнт с матчами -- разные вызовы, и
+   * расходятся они не только в тестах: у команды, вписанной в сетку поздно
+   * или без одного квалификационного матча, OPR уже посчитан по сыгранным
+   * играм, а в `/rankings` её ещё нет. Раньше это значило, что команда пропадала
+   * из турнира целиком -- Peppers (19044) на Zilele Roboticii #5 отыграли и не
+   * попали ни в одну нашу таблицу, хотя OPR для них же посчитан на строке выше.
+   */
+  const teamNumbers = new Set([...byRanking.keys(), ...opr.keys()]);
+
+  const teams: ScanTeamRow[] = [...teamNumbers].map((teamNumber) => {
+    const row = byRanking.get(teamNumber);
+    const who = identity.get(teamNumber);
+    const o = opr.get(teamNumber);
 
     return {
-      teamNumber: row.teamNumber,
-      name: who?.nameShort || row.teamName || `Team ${row.teamNumber}`,
+      teamNumber,
+      name: who?.nameShort || row?.teamName || `Team ${teamNumber}`,
       city: who?.city ?? event.city,
       state: who?.stateProv ?? event.state,
       country: who?.country ?? event.country,
@@ -208,13 +223,15 @@ export async function scanEvent(season: number, event: SeasonEvent): Promise<Eve
       epa: null,
       teleOpr: o?.teleOpr ?? null,
       endgameOpr: o?.endgameOpr ?? null,
-      npAvg: avg.get(row.teamNumber)?.avg ?? null,
-      npMax: avg.get(row.teamNumber)?.max ?? null,
-      npDev: avg.get(row.teamNumber)?.dev ?? null,
-      rank: row.rank,
-      wins: row.record.wins,
-      losses: row.record.losses,
-      ties: row.record.ties,
+      npAvg: avg.get(teamNumber)?.avg ?? null,
+      npMax: avg.get(teamNumber)?.max ?? null,
+      npDev: avg.get(teamNumber)?.dev ?? null,
+      // Без официального рейтинга турнира место не выдумывается -- прочерк,
+      // а не единица: в мировом рейтинге она всё равно встанет по OPR.
+      rank: row?.rank ?? null,
+      wins: row?.record.wins ?? 0,
+      losses: row?.record.losses ?? 0,
+      ties: row?.record.ties ?? 0,
     };
   });
 

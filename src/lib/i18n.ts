@@ -253,6 +253,11 @@ interface Dict {
     highestAuto: string;
     rankings: string;
     noRankings: string;
+    /** Найти свою команду в таблице рейтинга турнира, не открывая её профиль. */
+    findTeam: string;
+    findTeamHighlight: string;
+    findTeamFilter: string;
+    findTeamReset: string;
     qualMatches: string;
     playoffMatches: string;
     tabRecap: string;
@@ -1370,6 +1375,10 @@ const en: Dict = {
     highestAuto: 'Highest auto',
     rankings: 'Rankings',
     noRankings: 'No standings published yet.',
+    findTeam: 'Team #',
+    findTeamHighlight: 'Highlight',
+    findTeamFilter: 'Filter',
+    findTeamReset: 'Reset',
     qualMatches: 'Qualification matches',
     playoffMatches: 'Playoff matches',
     tabRecap: 'Analyze',
