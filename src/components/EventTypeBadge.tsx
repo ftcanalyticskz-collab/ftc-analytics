@@ -1,4 +1,4 @@
-import { eventDifficulty, eventShortCode, eventTypeLabel } from '@/lib/eventTypes';
+import { eventDifficulty, eventShortCode, eventTypeIcon, eventTypeLabel } from '@/lib/eventTypes';
 
 /**
  * The event type, as a badge instead of a sentence.
@@ -18,6 +18,7 @@ export function EventTypeBadge({ type }: { type: string | null | undefined }) {
 
   const code = eventShortCode(type);
   const weight = eventDifficulty(type);
+  const icon = eventTypeIcon(type);
 
   // No stake in the season -- a kickoff, a demo -- gets the plain name, not
   // a badge implying it ranks against tournaments it isn't one of.
@@ -32,12 +33,13 @@ export function EventTypeBadge({ type }: { type: string | null | undefined }) {
   return (
     <span
       title={label}
-      className="nums inline-flex w-fit shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11.5px] font-bold tracking-wide"
+      className="nums inline-flex w-fit shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-bold tracking-wide"
       style={{
         background: `rgb(var(${variable}) / ${alpha})`,
         color: `rgb(var(${variable}))`,
       }}
     >
+      {icon && <span aria-hidden="true">{icon}</span>}
       {code}
     </span>
   );

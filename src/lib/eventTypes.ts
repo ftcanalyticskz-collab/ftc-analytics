@@ -188,3 +188,21 @@ export function eventShortCode(value: string | null | undefined): string | null 
   if (!value) return null;
   return SHORT_CODE[canonical(value)] ?? null;
 }
+
+/** A tiny pictogram for the badge, by the event's own stake (see `DIFFICULTY`). */
+const ICON: Record<string, string> = {
+  firstchampionship: '🏆',
+  premier: '🏆',
+  championship: '🏆',
+  superqualifier: '🎟️',
+  qualifier: '🎟️',
+  leaguetournament: '🏁',
+  leaguemeet: '🏁',
+  scrimmage: '•',
+  nonadvancement: '•',
+};
+
+export function eventTypeIcon(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return ICON[canonical(value)] ?? null;
+}
