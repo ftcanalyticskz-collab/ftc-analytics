@@ -725,7 +725,6 @@ interface Dict {
     /** Оговорка, когда рекорд посчитан по одному региону, а не по миру. */
     regionalOnly: string;
     typeScope: string;
-    tabTopTeams: string;
     tabTopMatches: string;
     tabRegionTeams: string;
     tabRegionMatches: string;
@@ -1900,7 +1899,6 @@ const en: Dict = {
       'Kazakhstan only. The season-wide scan has not finished, so this is the best result among Kazakhstan events — not a world record.',
     typeScope:
       'The record above is the whole season, every event type included. The event-type filter applies to the table below.',
-    tabTopTeams: 'Top Teams',
     tabTopMatches: 'Top Matches',
     tabRegionTeams: 'Regional Rank by Team',
     tabRegionMatches: 'Regional Rank by Match',

@@ -49,13 +49,13 @@ interface PageProps {
 /**
  * Что показывает страница под рекордом.
  *
- * Четыре вкладки -- это две таблицы, каждая по миру и по выбранному региону.
+ * Три вкладки -- топ-матчи по миру, и топ-команды с топ-матчами по региону.
  * Региону своя вкладка, а не только фильтр: «первое место в Казахстане» и
  * «первое место в мире» -- разные утверждения, и смешивать их в одной
  * таблице, которая молча сужается фильтром, значит давать прочитать одно
  * как другое.
  */
-const TABS = ['teams', 'matches', 'regionTeams', 'regionMatches'] as const;
+const TABS = ['matches', 'regionTeams', 'regionMatches'] as const;
 type RecordsTab = (typeof TABS)[number];
 
 function isTab(value: string | undefined): value is RecordsTab {
@@ -84,8 +84,8 @@ export default async function RecordsPage({ params, searchParams }: PageProps) {
     eventCodesOfTypes(season, types),
   ]);
 
-  const tab: RecordsTab = isTab(query.tab) ? query.tab : 'teams';
-  const byTeam = tab === 'teams' || tab === 'regionTeams';
+  const tab: RecordsTab = isTab(query.tab) ? query.tab : 'matches';
+  const byTeam = tab === 'regionTeams';
   /** Мировые вкладки не слушают фильтр: мир -- это мир. */
   const scope = tab === 'regionTeams' || tab === 'regionMatches' ? region : 'All';
 
@@ -131,7 +131,6 @@ export default async function RecordsPage({ params, searchParams }: PageProps) {
   const keep: Record<string, string> = { tab, ...(query.type ? { type: query.type } : {}) };
 
   const tabs: TabSpec[] = [
-    { id: 'teams', label: t.records.tabTopTeams, icon: 'bars' },
     { id: 'matches', label: t.records.tabTopMatches, icon: 'trophy' },
     { id: 'regionTeams', label: t.records.tabRegionTeams, icon: 'flag' },
     { id: 'regionMatches', label: t.records.tabRegionMatches, icon: 'rise' },

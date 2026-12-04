@@ -107,6 +107,8 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'compare',
     key: 'countries',
     accent: 'plasma',
+    inSidebar: false,
+    inTools: true,
     owns: (pathname) => startsWith(pathname, '/countries'),
   },
   {
@@ -115,6 +117,8 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'chart',
     key: 'predictions',
     accent: 'cyan',
+    inSidebar: false,
+    inTools: true,
     // /compare ведёт сюда же редиректом -- один пункт меню, один экран.
     owns: (pathname) => startsWith(pathname, '/predictions', '/compare'),
   },

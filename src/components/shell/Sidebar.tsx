@@ -260,10 +260,11 @@ export function Sidebar({
         <ul className="space-y-0.5">{sections.map(renderItem)}</ul>
       </nav>
 
-      {/* Избранное считалось здесь же (`tools`), но список никогда не
-          выводился -- дойти можно было только прямой ссылкой на `/hub`. */}
+      {/* Вторая группа: то, за чем заходят реже основного списка. Избранное
+          уже считалось сюда (`tools`), но список никогда не выводился --
+          дойти можно было только прямой ссылкой на `/hub`. */}
       {tools.length > 0 && (
-        <nav aria-label={t.nav.hub} className="min-w-0">
+        <nav aria-label={t.nav.primary} className="min-w-0">
           <ul className="space-y-0.5 border-t border-hairline pt-1">{tools.map(renderItem)}</ul>
         </nav>
       )}
