@@ -75,7 +75,9 @@ export function TeamRankBlock({
                   процент из первых двух и считается. */}
               {row.standing.rank && row.standing.total ? (
                 <span className="ml-1 hidden font-semibold text-white/90 sm:inline">
-                  ({pct(row.standing.rank / row.standing.total, 0)})
+                  {/* Доля того, кого команда опережает -- #1 из 5102 значит
+                      100%, а не 0.02%, которые давала rank/total. */}
+                  ({pct((row.standing.total - row.standing.rank + 1) / row.standing.total, 0)})
                 </span>
               ) : null}
             </span>
