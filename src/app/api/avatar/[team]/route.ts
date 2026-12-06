@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { NextResponse } from 'next/server';
 import * as events from '@/lib/providers/ftcEvents';
 import { teamPhotoUrl } from '@/lib/social';
-import { LOGO_DIRS, PLACEHOLDER_MD5 } from '@/lib/teamLogo';
+import { LOGO_DIRS, GENERIC_AVATAR_MD5 } from '@/lib/teamLogo';
 import { approvedLogo } from '@/lib/adminStore';
 
 /**
@@ -74,9 +74,12 @@ async function localLogo(teamNumber: number): Promise<{ body: Buffer; type: stri
     for (const [extension, type] of LOGO_TYPES) {
       try {
         const body = await readFile(join(process.cwd(), ...dir, `${teamNumber}.${extension}`));
-        // Пустой файл -- это не картинка: отдать его значит нарисовать битую
-        // плитку там, где знак FIRST был бы честнее.
-        if (body.byteLength > 0) return { body, type };
+        // Пустой файл -- это не картинка, а стоковая заглушка конструктора
+        // аватарок FIRST (одна и та же у сотен несвязанных команд) -- не
+        // логотип команды: оба случая честнее отдать как «нет аватарки».
+        if (body.byteLength > 0 && !GENERIC_AVATAR_MD5.has(createHash('md5').update(body).digest('hex'))) {
+          return { body, type };
+        }
       } catch {
         // Не этот файл; пробуем следующее расширение, потом следующую папку.
       }
@@ -96,7 +99,7 @@ async function localLogo(teamNumber: number): Promise<{ body: Buffer; type: stri
  * фотографии должна дойти до знака FIRST, а не нарисоваться битой плиткой.
  */
 function isPlaceholder(body: ArrayBuffer): boolean {
-  return createHash('md5').update(Buffer.from(body)).digest('hex') === PLACEHOLDER_MD5;
+  return GENERIC_AVATAR_MD5.has(createHash('md5').update(Buffer.from(body)).digest('hex'));
 }
 
 async function communityPhoto(teamNumber: number): Promise<{ body: ArrayBuffer; type: string } | null> {
