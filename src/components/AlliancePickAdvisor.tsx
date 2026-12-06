@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { LocaleLink } from './LocaleLink';
 import { TeamAvatar } from './TeamAvatar';
 import type { EventTeamRow } from '@/lib/event';
@@ -43,6 +43,8 @@ export function AlliancePickAdvisor({
   t: PickAdvisorLabels;
 }) {
   const [yourTeam, setYourTeam] = useState<number | null>(null);
+  const pickerRef = useRef<HTMLDetailsElement>(null);
+  const you = teams.find((team) => team.teamNumber === yourTeam) ?? null;
 
   const candidates = useMemo(
     () => (yourTeam !== null ? rankAlliancePicks(teams, yourTeam, alliances) : []),
@@ -57,21 +59,46 @@ export function AlliancePickAdvisor({
     <div className="min-w-0">
       <p className="mb-3 text-[13px] text-muted">{t.intro}</p>
 
-      <label className="mb-4 block max-w-xs">
+      <div className="mb-4 block max-w-xs">
         <span className="label mb-1 block">{t.pickYourTeam}</span>
-        <select
-          value={yourTeam ?? ''}
-          onChange={(event) => setYourTeam(event.target.value ? Number.parseInt(event.target.value, 10) : null)}
-          className="w-full rounded-lg border border-hairline bg-panel2 px-3 py-2 text-[14px] text-ink"
-        >
-          <option value="">{t.placeholder}</option>
-          {roster.map((team) => (
-            <option key={team.teamNumber} value={team.teamNumber}>
-              {team.teamNumber} {team.name ?? ''}
-            </option>
-          ))}
-        </select>
-      </label>
+        {/* A native <select> can't put a team's avatar next to its name --
+            this opens the same list as a plain scrollable panel instead. */}
+        <details ref={pickerRef} className="group relative">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-hairline bg-panel2 px-3 py-2 text-[14px] text-ink marker:content-none">
+            {you ? (
+              <>
+                <TeamAvatar teamNumber={you.teamNumber} season={season} size={20} />
+                <span className="truncate">
+                  {you.teamNumber} {you.name ?? ''}
+                </span>
+              </>
+            ) : (
+              <span className="text-muted">{t.placeholder}</span>
+            )}
+          </summary>
+          <div className="scroll-thin absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-hairline bg-panel2 shadow-lg">
+            {roster.map((team) => (
+              <button
+                key={team.teamNumber}
+                type="button"
+                onClick={() => {
+                  setYourTeam(team.teamNumber);
+                  if (pickerRef.current) pickerRef.current.open = false;
+                }}
+                className={cx(
+                  'flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13.5px] transition hover:bg-panel',
+                  team.teamNumber === yourTeam ? 'bg-panel text-ink' : 'text-muted',
+                )}
+              >
+                <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
+                <span className="truncate">
+                  {team.teamNumber} {team.name ?? ''}
+                </span>
+              </button>
+            ))}
+          </div>
+        </details>
+      </div>
 
       {yourTeam !== null && (
         <div className="scroll-thin overflow-auto">
