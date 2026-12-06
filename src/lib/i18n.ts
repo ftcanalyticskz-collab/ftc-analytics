@@ -65,6 +65,7 @@ interface Dict {
     insights: string;
     teams: string;
     scouting: string;
+    picks: string;
     schedule: string;
     location: string;
     worldStanding: string;
@@ -124,6 +125,17 @@ interface Dict {
     howTitle: string;
     how1: string;
     how2: string;
+  };
+  picks: {
+    intro: string;
+    pickYourTeam: string;
+    placeholder: string;
+    team: string;
+    auto: string;
+    tele: string;
+    record: string;
+    rank: string;
+    noTeams: string;
   };
   events: {
     allEvents: string;
@@ -1209,6 +1221,7 @@ const en: Dict = {
     matches: 'Matches',
     awards: 'Awards',
     scouting: 'Scouting',
+    picks: 'Alliance Picks',
     rankings: 'Ranking',
     insights: 'Insights',
     teams: 'Teams',
@@ -1272,6 +1285,17 @@ const en: Dict = {
     howTitle: 'How it works',
     how1: 'A PDF with a text layer is read exactly; photographs and scans go through OCR, which downloads its language model on first use.',
     how2: 'Every parsed row is cross-checked against the official schedule, so a misread digit or a swapped alliance column is reported rather than silently trusted.',
+  },
+  picks: {
+    intro: 'Who to take next, ranked by the same npOPR the rankings use. Teams already on an alliance are left off.',
+    pickYourTeam: 'Your team',
+    placeholder: 'Choose your team…',
+    team: 'Team',
+    auto: 'Auto',
+    tele: 'TeleOp',
+    record: 'Record',
+    rank: '#',
+    noTeams: 'Not enough teams at this event yet.',
   },
   events: {
     allEvents: 'All events',

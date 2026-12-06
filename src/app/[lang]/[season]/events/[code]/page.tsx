@@ -26,6 +26,7 @@ import { ComparePicker } from '@/components/ComparePicker';
 import { getTeamPage } from '@/lib/team';
 import { matchDialogLabels, scoutingLabels, simulatorLabels } from '@/lib/matchDialog';
 import { EventScouting } from '@/components/EventScouting';
+import { AlliancePickAdvisor } from '@/components/AlliancePickAdvisor';
 import { buildScouting } from '@/lib/scouting';
 import { getEventPriorOpr } from '@/lib/priorOpr';
 import type { PriorOpr } from '@/lib/opr';
@@ -151,6 +152,9 @@ export default async function EventPage({ params, searchParams }: PageProps) {
     { id: 'playoff', label: t.predict.tabPlayoff, icon: 'trophy', available: playoffs.length > 0, count: playoffs.length || null },
     { id: 'bracket', label: t.bracket.tab, icon: 'bracket', available: bracket !== null, count: bracket?.matches.length ?? null },
     { id: 'teams', label: t.tabs.scouting, icon: 'search', count: teams.length || null },
+    // Alliance selection is a playoff-only question -- it needs the same npOPR
+    // the rankings tab shows, so it waits for quals to have produced one.
+    { id: 'picks', label: t.tabs.picks, icon: 'bulb', available: hasResults && teams.length > 2 },
     { id: 'awards', label: t.tabs.awards, icon: 'trophy', available: awards.length > 0, count: awards.length || null },
     /**
      * «Дальше» открывается и без наград.
@@ -599,6 +603,14 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               dialogLabels={matchDialogLabels(t)}
             />
           )}
+        </TabPanel>
+      )}
+
+      {tab === 'picks' && (
+        <TabPanel id="picks">
+          <Panel title={t.tabs.picks}>
+            <AlliancePickAdvisor teams={teams} alliances={alliances} season={season} t={t.picks} />
+          </Panel>
         </TabPanel>
       )}
     </main>
