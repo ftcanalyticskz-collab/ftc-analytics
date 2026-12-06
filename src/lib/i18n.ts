@@ -1424,7 +1424,7 @@ const en: Dict = {
     findTeamReset: 'Reset',
     qualMatches: 'Qualification matches',
     playoffMatches: 'Playoff matches',
-    tabRecap: 'Wrapped',
+    tabRecap: 'Event Wrapped',
     eventRank: 'Rank',
     eventRp: 'RP',
     eventBest: 'Best match',
