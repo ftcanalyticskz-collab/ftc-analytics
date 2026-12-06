@@ -9,7 +9,7 @@ import {
   isAdminToken,
 } from '@/lib/adminAuth';
 import { isEventCode } from '@/lib/eventWatch';
-import { saveEventOverride, reviewLogo, type CardKind, type MatchCard } from '@/lib/adminStore';
+import { saveEventOverride, reviewLogo, approveLogo, type CardKind, type MatchCard } from '@/lib/adminStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -131,6 +131,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (!id) return NextResponse.json({ error: 'badId' }, { status: 400 });
 
     const ok = await reviewLogo(id);
+    return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'saveFailed' }, { status: 500 });
+  }
+
+  if (action === 'approveLogo') {
+    const id = typeof body.id === 'string' ? body.id : '';
+    if (!id) return NextResponse.json({ error: 'badId' }, { status: 400 });
+
+    const ok = await approveLogo(id);
     return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'saveFailed' }, { status: 500 });
   }
 

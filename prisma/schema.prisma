@@ -508,7 +508,8 @@ model LogoSubmission {
   mimeType   String
   byteSize   Int
   imageData  Bytes
-  /// "pending", пока админ не разберёт; "reviewed" после.
+  /// "pending", пока админ не разберёт; "reviewed" -- отклонён;
+  /// "approved" -- опубликован, `/api/avatar` отдаёт его этой команде.
   status     String   @default("pending")
   createdAt  DateTime @default(now())
 

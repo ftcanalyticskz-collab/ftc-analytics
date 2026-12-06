@@ -209,6 +209,7 @@ interface Dict {
     cardsHint: string;
     logosTitle: string;
     logoReviewed: string;
+    logoApprove: string;
     none: string;
     yellow: string;
     red: string;
@@ -1357,7 +1358,8 @@ const en: Dict = {
     cardsTitle: 'Cards',
     cardsHint: 'Neither FTC Events nor FTC Scout publishes cards, so they are entered here and shown beside the team in the match list.',
     logosTitle: 'Logo submissions',
-    logoReviewed: 'Reviewed',
+    logoReviewed: 'Reject',
+    logoApprove: 'Approve',
     none: 'None',
     yellow: 'Yellow',
     red: 'Red',

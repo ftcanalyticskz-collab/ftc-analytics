@@ -54,7 +54,10 @@ export function StatusBadge({
   const styles: Record<EventStatus, string> = {
     live: 'bg-live/10 text-live border-live/20',
     upcoming: 'bg-sky/10 text-sky border-sky/20',
-    completed: 'bg-panel2 text-dim border-hairline',
+    // No border or fill: live/upcoming sit next to real buttons that share
+    // their border-hairline look, and a status that can never be clicked
+    // read as one more button to try. Plain dim text still reads as a tag.
+    completed: 'border-transparent text-dim',
   };
 
   const shell = cx(

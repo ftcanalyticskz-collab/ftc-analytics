@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import * as events from '@/lib/providers/ftcEvents';
 import { teamPhotoUrl } from '@/lib/social';
 import { LOGO_DIRS, PLACEHOLDER_MD5 } from '@/lib/teamLogo';
+import { approvedLogo } from '@/lib/adminStore';
 
 /**
  * A team's avatar.
@@ -13,15 +14,16 @@ import { LOGO_DIRS, PLACEHOLDER_MD5 } from '@/lib/teamLogo';
  * shows a broken-image box. In order:
  *
  *   1. a logo placed in `public/team-logos`, which overrides everything;
- *   2. the official avatar, if FIRST ever exposes one -- its API answers 501 to
- *      every avatar path today, verified with working credentials, so FTC has
- *      no equivalent of the FRC avatar endpoint;
+ *   2. a logo submitted from a team's profile and approved by an admin --
+ *      published straight from the database, so approving one takes effect
+ *      immediately, with no file to add and no deploy to wait for;
  *   3. the picture the snapshot names, fetched here and cached rather than
  *      linked from the page, so the host is asked once per team per cache
- *      window instead of once per visitor -- the snapshot is empty today, so
- *      this step does nothing until records come back with a source of their
- *      own;
- *   4. the FIRST mark, for the teams that have no picture anywhere.
+ *      window instead of once per visitor;
+ *   4. the official avatar, if FIRST ever exposes one -- its API answers 501 to
+ *      every avatar path today, verified with working credentials, so FTC has
+ *      no equivalent of the FRC avatar endpoint;
+ *   5. the FIRST mark, for the teams that have no picture anywhere.
  *
  * The placeholder used to be the team's own number on a tinted tile. It read
  * as branding the team had chosen, which it had not. FIRST's three shapes say
@@ -136,6 +138,17 @@ export async function GET(
     return new Response(new Uint8Array(logo.body), {
       headers: {
         'Content-Type': logo.type,
+        'Cache-Control': `public, max-age=${DAY}, s-maxage=${DAY}, stale-while-revalidate=${DAY * 7}`,
+      },
+    });
+  }
+
+  // Admin-approved submission: published from the database, no deploy needed.
+  const approved = await approvedLogo(teamNumber).catch(() => null);
+  if (approved) {
+    return new Response(new Uint8Array(approved.body), {
+      headers: {
+        'Content-Type': approved.type,
         'Cache-Control': `public, max-age=${DAY}, s-maxage=${DAY}, stale-while-revalidate=${DAY * 7}`,
       },
     });

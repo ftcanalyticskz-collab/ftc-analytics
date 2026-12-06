@@ -95,6 +95,11 @@ export default function LegalPage() {
               size and the text read out of it are stored so the result can be shown and checked. Do not upload a
               document that contains anything you would not publish.
             </Item>
+            <Item label="Logo submissions">
+              A logo submitted for a team profile is stored with the team number, file name, type and size, and is
+              reviewed before it replaces anything shown publicly. Only submit a logo your team owns or has the right
+              to use; a submission that infringes someone else’s rights will be removed.
+            </Item>
             <Item label="Server logs">
               Like any site, the hosting platform records standard technical request data — IP address, browser type,
               timestamp — for security and abuse prevention. It is not used to build profiles, is not sold or shared,

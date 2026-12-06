@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 import type { Dict } from '@/lib/i18n';
-import { CountryPicker } from './CountryPicker';
+import { CountryPicker, ListPicker } from './CountryPicker';
 import { TypePicker } from './TypePicker';
 import { parseTypes, serializeTypes } from '@/lib/eventTypes';
 import { cx } from './ui';
@@ -67,12 +67,15 @@ export function EventFilters({
         countUnit={t.common.eventsUnit}
         locale={locale}
       />
-      <Field
-        label={t.events.stateRegion}
+      <ListPicker
+        icon="pin"
+        disabled={!country || states.length === 0}
+        items={(country ? states : []).map((entry) => ({ key: entry, label: entry }))}
         value={state}
-        options={country ? states : []}
-        all={country ? t.events.allStates : t.events.chooseCountry}
-        onPick={(v) => set('state', v)}
+        label={t.events.stateRegion}
+        allLabel={country ? t.events.allStates : t.events.chooseCountry}
+        onPick={(value) => set('state', value)}
+        pending={pending}
       />
       <TypePicker
         types={types}
@@ -89,43 +92,5 @@ export function EventFilters({
         pending={pending}
       />
     </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  options,
-  all,
-  onPick,
-}: {
-  label: string;
-  value: string;
-  options: string[];
-  all: string;
-  onPick: (value: string) => void;
-}) {
-  return (
-    // Подпись слева от поля на широком экране -- как у страны рядом.
-    // Сверху и капсом она стояла только здесь, и три фильтра одной строки
-    // читались как три разные вещи.
-    <label className="flex min-w-0 flex-col gap-1 sm:flex-1 sm:flex-row sm:items-center sm:gap-2 md:flex-initial">
-      <span className="label truncate sm:hidden">{label}</span>
-      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
-      <select
-        key={value}
-        defaultValue={value}
-        onChange={(event) => onPick(event.target.value)}
-        disabled={options.length === 0}
-        className="h-9 w-full min-w-0 rounded-lg border border-hairline bg-panel2 px-1.5 text-[12.5px] text-ink outline-none transition focus:border-crimson/50 disabled:opacity-40 sm:h-10 sm:w-[11rem] sm:px-2.5 sm:text-[14px]"
-      >
-        <option value="">{all}</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

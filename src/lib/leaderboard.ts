@@ -174,11 +174,20 @@ export async function getTeamRecords({
    * этот список до фильтра, так что «1-50» часто были меньше пятидесяти разных
    * команд, а итоговое число стояло по строкам, не по командам: та же путаница,
    * которую whole rank мира уже решил through worldRanking().
+   *
+   * Команда без единого посчитанного npOPR (турнир был, но очков по нему не
+   * вышло -- сошла с квалов, данные турнира не разобраны) всё равно попадала
+   * сюда строкой, и «1-50 of N» считало N по ней, а плитка «Teams with
+   * results» -- по `worldRanking()`, который такую команду не берёт вовсе.
+   * Отсюда и разъезд чисел на одной и той же странице: `world` ниже уже
+   * хранит ровно тех, у кого есть результат, так что то же условие решает
+   * и здесь.
    */
   const seen = new Set<number>();
   const rows: TeamRecordRow[] = [];
   for (const row of ordered) {
     if (seen.has(row.teamNumber)) continue;
+    if (!world.has(row.teamNumber)) continue;
     seen.add(row.teamNumber);
 
     rows.push({

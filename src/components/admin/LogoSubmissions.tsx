@@ -9,20 +9,20 @@ import { Panel } from '../ui';
 /**
  * Логотипы, присланные с профилей команд, одним списком.
  *
- * Не публикуются сами: команда может прислать что угодно, и в файл
- * `public/team-logos` его кладёт человек, своими руками, после того как
- * посмотрел картинку. Кнопка здесь только снимает запись со счётчика.
+ * Approve публикует картинку: `/api/avatar` начинает отдавать её этой команде
+ * сразу, без файла в `public/team-logos` и без деплоя. Reject только снимает
+ * запись со счётчика, ничего не публикуя.
  */
 export function LogoSubmissions({ logos, t }: { logos: PendingLogo[]; t: Dict }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function markReviewed(id: string) {
+  async function act(action: 'reviewLogo' | 'approveLogo', id: string) {
     setBusy(id);
     await fetch('/api/admin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'reviewLogo', id }),
+      body: JSON.stringify({ action, id }),
     }).catch(() => null);
     setBusy(null);
     router.refresh();
@@ -49,14 +49,24 @@ export function LogoSubmissions({ logos, t }: { logos: PendingLogo[]; t: Dict })
                 {logo.fileName} · {(logo.byteSize / 1024).toFixed(0)} KB
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => markReviewed(logo.id)}
-              disabled={busy === logo.id}
-              className="shrink-0 rounded-lg border border-hairline px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.06em] text-muted transition hover:border-crimson/50 hover:text-crimsonText disabled:opacity-40"
-            >
-              {t.admin.logoReviewed}
-            </button>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                onClick={() => act('approveLogo', logo.id)}
+                disabled={busy === logo.id}
+                className="rounded-lg border border-flare/40 bg-flare/10 px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.06em] text-flare transition hover:bg-flare/20 disabled:opacity-40"
+              >
+                {t.admin.logoApprove}
+              </button>
+              <button
+                type="button"
+                onClick={() => act('reviewLogo', logo.id)}
+                disabled={busy === logo.id}
+                className="rounded-lg border border-hairline px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.06em] text-muted transition hover:border-crimson/50 hover:text-crimsonText disabled:opacity-40"
+              >
+                {t.admin.logoReviewed}
+              </button>
+            </div>
           </li>
         ))}
       </ul>

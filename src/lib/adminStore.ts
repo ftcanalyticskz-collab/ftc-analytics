@@ -160,7 +160,7 @@ export async function pendingLogos(): Promise<PendingLogo[]> {
   }
 }
 
-/** Отметить логотип разобранным: админ его посмотрел, решение принято руками. */
+/** Отметить логотип разобранным без публикации: админ посмотрел и отклонил. */
 export async function reviewLogo(id: string): Promise<boolean> {
   const db = await liveDb();
   if (!db) return false;
@@ -171,6 +171,53 @@ export async function reviewLogo(id: string): Promise<boolean> {
   } catch (error) {
     console.warn('[adminStore] reviewLogo failed:', error instanceof Error ? error.message : error);
     return false;
+  }
+}
+
+/**
+ * Опубликовать логотип: `/api/avatar` начинает отдавать его этой команде сразу,
+ * без похода руками в `public/team-logos` и без деплоя.
+ *
+ * У команды бывает только один опубликованный логотип -- старый, если был,
+ * снимается тем же запросом, чтобы в базе не копились прошлые решения по одной
+ * команде.
+ */
+export async function approveLogo(id: string): Promise<boolean> {
+  const db = await liveDb();
+  if (!db) return false;
+
+  try {
+    const submission = await db.logoSubmission.findUnique({ where: { id }, select: { teamNumber: true } });
+    if (!submission) return false;
+
+    await db.$transaction([
+      db.logoSubmission.updateMany({
+        where: { teamNumber: submission.teamNumber, status: 'approved' },
+        data: { status: 'reviewed' },
+      }),
+      db.logoSubmission.update({ where: { id }, data: { status: 'approved' } }),
+    ]);
+    return true;
+  } catch (error) {
+    console.warn('[adminStore] approveLogo failed:', error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
+/** Опубликованный логотип команды, если админ его одобрил. */
+export async function approvedLogo(teamNumber: number): Promise<{ body: Buffer; type: string } | null> {
+  const db = await liveDb();
+  if (!db) return null;
+
+  try {
+    const row = await db.logoSubmission.findFirst({
+      where: { teamNumber, status: 'approved' },
+      select: { imageData: true, mimeType: true },
+    });
+    return row ? { body: Buffer.from(row.imageData), type: row.mimeType } : null;
+  } catch (error) {
+    console.warn('[adminStore] approvedLogo failed:', error instanceof Error ? error.message : error);
+    return null;
   }
 }
 
