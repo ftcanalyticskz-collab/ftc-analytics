@@ -1,4 +1,5 @@
 import { POST_H, POST_W } from './postChrome';
+import { siteHost } from './site';
 
 /**
  * Светлая обвязка постеров -- вторая колодка рядом с `postChrome`.
@@ -10,7 +11,7 @@ import { POST_H, POST_W } from './postChrome';
  * в каждом узле.
  *
  * Все числа ниже сняты замером по образцам и записаны в
- * `press/posts/FTSEE_POSTER_SYSTEM.md`. Менять их здесь, не поправив там, --
+ * `press/posts/LIGHT_POSTER_SYSTEM.md`. Менять их здесь, не поправив там, --
  * значит развести описание и код.
  *
  * Satori не знает переменных CSS и наследования шрифта: цвета числами,
@@ -97,7 +98,7 @@ export function FirstMark({ size = 76 }: { size?: number }) {
  * Круг, а не квадрат: так набран бланк, и круглая плитка не сливается с
  * прямоугольной карточкой, на которой лежит.
  */
-export function FtseeAvatar({ src, size = 76 }: { src?: string | null; size?: number }) {
+export function LightAvatar({ src, size = 76 }: { src?: string | null; size?: number }) {
   if (!src) return <FirstMark size={size} />;
 
   return (
@@ -138,7 +139,7 @@ export function CalendarGlyph({ size = 66 }: { size?: number }) {
  * Шапка: знак и рубрика слева, бейдж сезона, календарь, флаг страны.
  *
  * Рубрика стоит под знаком, а не рядом: «What's Up this Week» в одной строке
- * с «FTSee» читалось бы как часть названия.
+ * с «FTCAnalytics» читалось бы как часть названия.
  *
  * Межстрочное 1.52 -- не вкус, а замер: в образце строка знака и строка
  * рубрики вместе занимают 118px по краске, и при обычном 1.2 блок выходит на
@@ -147,7 +148,7 @@ export function CalendarGlyph({ size = 66 }: { size?: number }) {
  * Адреса картинок абсолютные. Satori не знает, с какой страницы его позвали,
  * и на относительный `/seasons/2026.png` отвечает пятисоткой на весь пост.
  */
-export function FtseeHeader({
+export function LightHeader({
   title,
   accent,
   week,
@@ -190,8 +191,8 @@ export function FtseeHeader({
         >
           <RadarMark />
           <span style={{ display: 'flex' }}>
-            <span style={{ color: F.ink }}>FT</span>
-            <span style={{ color: F.red }}>See</span>
+            <span style={{ color: F.ink }}>FTC</span>
+            <span style={{ color: F.red }}>Analytics</span>
           </span>
         </div>
         <span style={{ display: 'flex', fontSize: 36, lineHeight: 1.52, fontFamily: DISPLAY }}>
@@ -224,7 +225,7 @@ export function FtseeHeader({
 }
 
 /** Бирюзовая черта под шапкой. Только у типов с двухэтажной шапкой. */
-export function FtseeRule() {
+export function LightRule() {
   return <div style={{ display: 'flex', height: 6, background: F.teal, marginTop: 33 }} />;
 }
 
@@ -235,7 +236,7 @@ export function FtseeRule() {
  * KAZAKHSTAN PLAYS / THIS WEEK» -- двумя, и перенос в них смысловой, а не по
  * месту, поэтому он задаётся вызывающим, а не шириной блока.
  */
-export function FtseeTitle({
+export function LightTitle({
   first,
   second,
   subtitle,
@@ -266,7 +267,7 @@ export function FtseeTitle({
 }
 
 /** Рубрика над списком: `TOP 7 BY COUNTRY RANK`. */
-export function FtseeEyebrow({ children, marginTop = 31 }: { children: string; marginTop?: number }) {
+export function LightEyebrow({ children, marginTop = 31 }: { children: string; marginTop?: number }) {
   return (
     <span
       style={{
@@ -288,7 +289,7 @@ export function FtseeEyebrow({ children, marginTop = 31 }: { children: string; m
  * Тень, а не рамка: семь рамок подряд на бумаге сливаются в сетку, тень
  * оставляет строки отдельными предметами.
  */
-export function FtseeCard({
+export function LightCard({
   children,
   height,
   padding = '0 14px 0 18px',
@@ -321,13 +322,13 @@ export function FtseeCard({
  * Поэтому блок центрируется целиком, а черта внутри него растягивается на
  * 100%: ширину ей задаёт строка, а не поле.
  */
-export function FtseeFooter({ label = 'see every FTC Team and Event at', host = 'FTSee.app' }) {
+export function LightFooter({ label = 'see every FTC Team and Event at', host }: { label?: string; host?: string }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'auto' }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', fontSize: 42, fontFamily: DISPLAY }}>
           <span style={{ color: F.ink }}>{label}&nbsp;</span>
-          <span style={{ color: F.red }}>{host}</span>
+          <span style={{ color: F.red }}>{host ?? siteHost()}</span>
         </div>
         <div style={{ display: 'flex', width: '100%', height: 4, background: F.ink, marginTop: 4 }} />
       </div>
@@ -336,7 +337,7 @@ export function FtseeFooter({ label = 'see every FTC Team and Event at', host = 
 }
 
 /** Внешняя рамка: бумага, поля и порядок слоёв, одинаковые для всех светлых постов. */
-export function FtseeFrame({ children }: { children: React.ReactNode }) {
+export function LightFrame({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{

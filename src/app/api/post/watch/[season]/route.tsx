@@ -9,23 +9,23 @@ import { cleanName, num } from '@/lib/postChrome';
 import * as events from '@/lib/providers/ftcEvents';
 import {
   F,
-  FtseeAvatar,
-  FtseeCard,
-  FtseeEyebrow,
-  FtseeFooter,
-  FtseeFrame,
-  FtseeHeader,
-  FtseeRule,
-  FtseeTitle,
+  LightAvatar,
+  LightCard,
+  LightEyebrow,
+  LightFooter,
+  LightFrame,
+  LightHeader,
+  LightRule,
+  LightTitle,
   POST_H,
   POST_W,
-} from '@/lib/ftseeChrome';
+} from '@/lib/lightPostChrome';
 
 /**
  * «Teams to watch» -- кого смотреть на ближайшем турнире, 1080x1350.
  *
- * Первый пост на светлом бланке FTSee (`ftseeChrome`), а не на тёмном
- * `postChrome`. Описание бланка -- `press/posts/FTSEE_POSTER_SYSTEM.md`.
+ * Первый пост на светлом бланке (`lightPostChrome`), а не на тёмном
+ * `postChrome`. Описание бланка -- `press/posts/LIGHT_POSTER_SYSTEM.md`.
  *
  * Отвечает на один вопрос: турнир на носу, за кем следить. Поэтому отбор
  * идёт не по силе вообще, а по месту в своей стране среди тех, кто на этот
@@ -131,8 +131,8 @@ export async function GET(
 
   return new ImageResponse(
     (
-      <FtseeFrame>
-        <FtseeHeader
+      <LightFrame>
+        <LightHeader
           title="What's Up"
           accent="this Week"
           week={week ? `W${week}` : undefined}
@@ -140,9 +140,9 @@ export async function GET(
           badgeSrc={`${origin}/seasons/${season}.png`}
           flagSrc={cc ? `${origin}${flagSrc(cc, 80)}` : undefined}
         />
-        <FtseeRule />
+        <LightRule />
 
-        <FtseeTitle first="TEAMS TO WATCH" />
+        <LightTitle first="TEAMS TO WATCH" />
 
         {/* Карточка турнира: когда, где и насколько он велик. */}
         <div
@@ -178,12 +178,12 @@ export async function GET(
           </span>
         </div>
 
-        <FtseeEyebrow>{`TOP ${rows.length} BY COUNTRY RANK`}</FtseeEyebrow>
+        <LightEyebrow>{`TOP ${rows.length} BY COUNTRY RANK`}</LightEyebrow>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 14 }}>
           {rows.map((row) => (
-            <FtseeCard key={row.teamNumber} height={95}>
-              <FtseeAvatar src={avatars.get(row.teamNumber)} />
+            <LightCard key={row.teamNumber} height={95}>
+              <LightAvatar src={avatars.get(row.teamNumber)} />
 
               <div style={{ display: 'flex', flexDirection: 'column', flex: 1, marginLeft: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', fontSize: 34 }}>
@@ -208,12 +208,12 @@ export async function GET(
                 </span>
                 <span style={{ fontSize: 18, color: F.muted }}>{`${seasonName} npOPR`}</span>
               </div>
-            </FtseeCard>
+            </LightCard>
           ))}
         </div>
 
-        <FtseeFooter />
-      </FtseeFrame>
+        <LightFooter />
+      </LightFrame>
     ),
     { width: POST_W, height: POST_H, fonts },
   );

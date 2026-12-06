@@ -9,9 +9,9 @@ import { teamPhotoUrl } from './social';
 const LOGO_TYPES = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
 
 /**
- * ftsee.app's own caches are deliberately left out here.
+ * A rival site's own caches are deliberately left out here.
  *
- * Their data was purged from this project at the request of FTSee's author
+ * Their data was purged from this project at the author's request
  * and is not to come back as a source, local dumps included.
  */
 export const LOGO_DIRS: string[][] = [

@@ -18,15 +18,16 @@ dependencies.
 
 1. **Data: official FIRST only.** The sole sources are the FTC Events API v2.0
    (`ftc-api.firstinspires.org`) and `firstinspires.org`. **Never** read, scrape
-   or call FTSee, FTCScout, Statbotics, Holon, The Orange Alliance, Robolyst or
-   any other third-party FTC API — not in code, scripts or schedulers. This is a
-   hard rule with history: a prior FTSee data snapshot was removed on 26 Nov 2026
-   at the author's demand (`SOURCES.md`). Every ranking, prediction and advanced
-   stat is **computed here** from official results.
+   or call FTCScout, Statbotics, Holon, The Orange Alliance, Robolyst, a prior
+   rival stats site, or any other third-party FTC API — not in code, scripts or
+   schedulers. This is a hard rule with history: a prior rival-site data
+   snapshot was removed on 26 Nov 2026 at that author's demand (`SOURCES.md`).
+   Every ranking, prediction and advanced stat is **computed here** from
+   official results.
 2. **Own identity, not a clone.** Learn from competitors' UX and structure, but
    this product keeps its own look and its own metric set. **Do not add EPA,
    CCWM or DPR** — EPA is Statbotics' signature and those three were deliberately
-   removed from the ranking as FTSee's signature set. Do not reproduce any
+   removed from the ranking as that rival site's signature set. Do not reproduce any
    competitor's page, copy or signature visual 1:1. Rank by the OPR family
    (npOPR, auOPR, teOPR, npAVG) the official data supports, plus our own clearly-
    named derived measures.
@@ -74,7 +75,7 @@ Reference only; respect §0. For each, take the *idea*, build it our way on FIRS
   with component-level predictions**, win probabilities. *Borrow:* our own
   win-probability + event-outcome simulation, built on our OPR-family, with
   honest error bars. *Avoid:* the EPA metric and brand entirely.
-- **FTSee (ftsee.app)** — presentation/storytelling benchmark. Strength:
+- **Rival stats site (sensitive relationship — name withheld)** — presentation/storytelling benchmark. Strength:
   auto-generated **shareable graphics**, **country/regional framing**, Advancement
   Report (QUAL/ALLIANCE/PLAYOFF/AWARD/TOTAL), "Teams to Watch", weekly cadence,
   Global Rookie Leaderboard. *Borrow:* keep improving our own recap/post image

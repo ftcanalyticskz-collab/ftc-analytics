@@ -14,7 +14,7 @@ It should be a comprehensive platform that helps FTC teams, students, coaches, s
 
 The product must combine:
 
-- The visual storytelling and recap experience of FTSee.
+- The visual storytelling and recap experience of a rival stats site.
 - The statistical depth and data presentation of FTCScout.
 - The accessibility and simplicity of Holon FTC.
 - The ecosystem approach of Robolyst.
@@ -44,7 +44,7 @@ Allowed sources include official FIRST resources and FIRST Tech Challenge APIs, 
 
 Strictly prohibited:
 
-- FTSee APIs.
+- Rival stats sites' APIs.
 - FTCScout APIs.
 - Holon FTC APIs.
 - Robolyst APIs.
@@ -142,7 +142,6 @@ Do not hide important functionality behind unnecessarily complicated interaction
 
 Research the following platforms regularly as design references:
 
-- FTSee: https://ftsee.app/
 - FTCScout: https://ftcscout.org/
 - Holon FTC: https://holonftc.org/
 - Robolyst: https://robolyst.org/
@@ -379,7 +378,7 @@ Possible content:
 - Instagram-friendly 4:5 format.
 - Original FTC Analytics branding.
 
-Use FTSee Recap and Season Recap as important design inspiration, not as templates to copy.
+Use a rival site's Recap and Season Recap as important design inspiration, not as templates to copy.
 
 ## 8. PERFORMANCE OPTIMIZATION
 

@@ -1,6 +1,6 @@
 {
   "takenAt": "2026-12-06",
-  "note": "Источник записей -- официальный реестр команд FIRST (/{season}/teams), поле website, которое команда заполняет сама при регистрации; хэндл берётся только из ссылки на instagram.com. Собирается scripts/fetch-team-social.mjs. Прежний снимок (3663 хэндла и 7502 фотографии) пришёл со ftsee.app и удалён 26 ноября 2026 по требованию их автора; копия лежит в .backup/ вне гита как доказательство, а не как источник. 6 декабря 2026 владелец проекта отдельно попросил добавить аватарки и Instagram-хэндлы для команд Казахстана, у которых их не было: 49 аватарок сохранены файлами в public/team-logos, 42 хэндла добавлены с источником `ftsee.app team page` и `verified: false` -- их ещё никто не сверял вручную. verified остаётся false, пока запись не сверил человек. photos -- официальные аватарки команд с портала FIRST: полный список сезона публикует сам FIRST одним CSS-спрайтом (ftc-scoring.firstinspires.org/avatars/composed/{сезон+1}.css), который подключён к каждой странице команды на ftc-events.firstinspires.org. Собирает scripts/fetch-team-avatars.mjs.",
+  "note": "Источник записей -- официальный реестр команд FIRST (/{season}/teams), поле website, которое команда заполняет сама при регистрации; хэндл берётся только из ссылки на instagram.com. Собирается scripts/fetch-team-social.mjs. Прежний снимок (3663 хэндла и 7502 фотографии) пришёл с чужого сайта-агрегатора и удалён 26 ноября 2026 по требованию их автора; копия лежит в .backup/ вне гита как доказательство, а не как источник. 6 декабря 2026 владелец проекта отдельно попросил добавить аватарки и Instagram-хэндлы для команд Казахстана, у которых их не было: 49 аватарок сохранены файлами в public/team-logos, 42 хэндла добавлены с источником `team directory page` и `verified: false` -- их ещё никто не сверял вручную. verified остаётся false, пока запись не сверил человек. photos -- официальные аватарки команд с портала FIRST: полный список сезона публикует сам FIRST одним CSS-спрайтом (ftc-scoring.firstinspires.org/avatars/composed/{сезон+1}.css), который подключён к каждой странице команды на ftc-events.firstinspires.org. Собирает scripts/fetch-team-avatars.mjs.",
   "handles": {
     "1": {
       "value": "teamunlimited0001",
@@ -3182,7 +3182,7 @@
     },
     "21062": {
       "value": "QUANT.FTC",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/QUANT.FTC",
       "takenAt": "2026-12-06",
       "verified": false
@@ -3791,7 +3791,7 @@
     },
     "22975": {
       "value": "bilorda.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/bilorda.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -3812,7 +3812,7 @@
     },
     "23088": {
       "value": "124_ftckz",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/124_ftckz",
       "takenAt": "2026-12-06",
       "verified": false
@@ -4533,7 +4533,7 @@
     },
     "24965": {
       "value": "fate_robotics",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/fate_robotics",
       "takenAt": "2026-12-06",
       "verified": false
@@ -4568,7 +4568,7 @@
     },
     "25055": {
       "value": "sirius_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/sirius_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -4603,7 +4603,7 @@
     },
     "25109": {
       "value": "naizagay.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/naizagay.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -4666,14 +4666,14 @@
     },
     "25294": {
       "value": "alash_ftckz",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/alash_ftckz",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "25301": {
       "value": "uran52_first",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/uran52_first",
       "takenAt": "2026-12-06",
       "verified": false
@@ -4729,7 +4729,7 @@
     },
     "25547": {
       "value": "spiritfgcteam",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/spiritfgcteam",
       "takenAt": "2026-12-06",
       "verified": false
@@ -5898,7 +5898,7 @@
     },
     "28588": {
       "value": "amd.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/amd.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -5954,7 +5954,7 @@
     },
     "28827": {
       "value": "96_gang_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/96_gang_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -5982,7 +5982,7 @@
     },
     "28888": {
       "value": "inspectors.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/inspectors.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -6017,7 +6017,7 @@
     },
     "29112": {
       "value": "ytech.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/ytech.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -6507,7 +6507,7 @@
     },
     "31881": {
       "value": "ftc.qazaqstyle_",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/ftc.qazaqstyle_",
       "takenAt": "2026-12-06",
       "verified": false
@@ -6703,7 +6703,7 @@
     },
     "32399": {
       "value": "n2l_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/n2l_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -6920,7 +6920,7 @@
     },
     "33030": {
       "value": "nyancat.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/nyancat.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7011,7 +7011,7 @@
     },
     "33595": {
       "value": "tolqyn.ft",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/tolqyn.ft",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7088,14 +7088,14 @@
     },
     "33830": {
       "value": "phantom.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/phantom.ftc",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "33833": {
       "value": "ftc_sunrise",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/ftc_sunrise",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7193,7 +7193,7 @@
     },
     "34212": {
       "value": "polaris_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/polaris_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7228,7 +7228,7 @@
     },
     "34283": {
       "value": "future_dynamics.ftckz",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/future_dynamics.ftckz",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7249,14 +7249,14 @@
     },
     "34444": {
       "value": "Lumi_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/Lumi_ftc",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "34446": {
       "value": "fizmat.crew.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/fizmat.crew.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7270,7 +7270,7 @@
     },
     "34730": {
       "value": "sipi6_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/sipi6_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7480,7 +7480,7 @@
     },
     "36434": {
       "value": "blackpink_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/blackpink_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7494,7 +7494,7 @@
     },
     "36465": {
       "value": "infinis_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/infinis_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7620,7 +7620,7 @@
     },
     "36969": {
       "value": "astrobot_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/astrobot_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7865,14 +7865,14 @@
     },
     "37721": {
       "value": "aqqu.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/aqqu.ftc",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "37799": {
       "value": "qazygurt_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/qazygurt_ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7893,7 +7893,7 @@
     },
     "37973": {
       "value": "galactix.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/galactix.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7914,7 +7914,7 @@
     },
     "38084": {
       "value": "kira.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/kira.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -7942,14 +7942,14 @@
     },
     "38157": {
       "value": "ftc.momentum",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/ftc.momentum",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "38166": {
       "value": "tenzai.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/tenzai.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -8068,14 +8068,14 @@
     },
     "38767": {
       "value": "atlantix.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/atlantix.ftc",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "38883": {
       "value": "ag.silicon.ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/ag.silicon.ftc",
       "takenAt": "2026-12-06",
       "verified": false
@@ -8131,7 +8131,7 @@
     },
     "39188": {
       "value": "Cyberpotatos",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/Cyberpotatos",
       "takenAt": "2026-12-06",
       "verified": false
@@ -8152,14 +8152,14 @@
     },
     "39337": {
       "value": "arys_keleshek_ftc",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/arys_keleshek_ftc",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "39343": {
       "value": "furia_ftc_1",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/furia_ftc_1",
       "takenAt": "2026-12-06",
       "verified": false
@@ -8201,28 +8201,28 @@
     },
     "39723": {
       "value": "star_line_39723",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/star_line_39723",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "39731": {
       "value": "first_nexora",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/first_nexora",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "39787": {
       "value": "ftc_kibo",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/ftc_kibo",
       "takenAt": "2026-12-06",
       "verified": false
     },
     "39802": {
       "value": "hive_mind54",
-      "source": "ftsee.app team page",
+      "source": "team directory page",
       "url": "https://instagram.com/hive_mind54",
       "takenAt": "2026-12-06",
       "verified": false

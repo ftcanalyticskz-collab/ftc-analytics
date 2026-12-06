@@ -23,9 +23,9 @@ import { NavIcon, type NavIconName } from './shell/NavIcon';
  * other rating would be a tab that cannot be filled.
  */
 
-// EPA, CCWM and DPR are ftsee.app's signature metrics, so offering the same
-// set made this a copy of their feature. We rank by the OPR family -- the
-// provider's own measures everyone in FTC uses -- and by average score.
+// EPA, CCWM and DPR are a rival site's signature metrics, so offering the
+// same set made this a copy of their feature. We rank by the OPR family --
+// the provider's own measures everyone in FTC uses -- and by average score.
 const METRICS: { id: RecordSort; label: string }[] = [
   { id: 'npOpr', label: 'npOPR' },
   { id: 'autoOpr', label: 'auOPR' },

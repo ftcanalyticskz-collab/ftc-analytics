@@ -71,7 +71,7 @@ export type RecordSort = (typeof RECORD_SORTS)[number];
 
 // The sorts the UI actually offers. EPA, CCWM and DPR are still computed (the
 // columns stay in the row) but retired from the public ranking because they
-// are ftsee.app's signature set; a stale ?sort=epa link falls back to npOPR.
+// are a rival site's signature set; a stale ?sort=epa link falls back to npOPR.
 const ACTIVE_SORTS: readonly string[] = ['npOpr', 'autoOpr', 'dcOpr', 'npAvg', 'rank', 'record'];
 
 export const PAGE_SIZE = 50;

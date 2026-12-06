@@ -7,7 +7,7 @@ import snapshot from '@/data/team-social.json';
  * has no avatar endpoint at all -- so a profile built only on official data
  * shows no way to find the team and no picture of it.
  *
- * Этот файл был снимком чужого сайта (ftsee.app) и 26 ноября 2026 очищен по
+ * Этот файл был снимком чужого сайта-агрегатора и 26 ноября 2026 очищен по
  * требованию его автора. Собран заново 30 ноября 2026 и только из
  * официального реестра FIRST: `scripts/fetch-team-social.mjs` читает поле
  * `website`, которое команда заполняет сама при регистрации, и берёт хэндл
