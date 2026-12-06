@@ -13,7 +13,7 @@ import { RegionCascade } from '@/components/RegionCascade';
 import { MetricSwitch } from '@/components/MetricSwitch';
 import { TeamRecordsTable } from '@/components/TeamRecordsTable';
 import { EmptyState, EmptyAction } from '@/components/EmptyState';
-import { Badge, Panel, pct } from '@/components/ui';
+import { Badge, Panel, cx, pct } from '@/components/ui';
 import { NavIcon, type NavIconName } from '@/components/shell/NavIcon';
 
 /**
@@ -132,8 +132,24 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
             </div>
           </div>
 
-        {summary && (
-          <div className="grid grid-cols-3 gap-1.5 border-t border-hairline px-2.5 pt-2.5 sm:grid-cols-4 sm:gap-3 sm:px-4 sm:pt-3">
+        {summary && (() => {
+          // Столько плиток, сколько реально рисуется -- иначе пустая колонка
+          // остаётся голой: долю и мировую плитку прячут при "All countries"
+          // (доля чего, если "здесь" -- это весь мир?), а "активных в мире"
+          // FIRST просто не публикует для этого сезона.
+          const tileCount =
+            1 + (!globalView ? 2 : 0) + (summary.activeWorld !== null ? 1 : 0);
+          const gridColsClass = (
+            { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4' } as const
+          )[tileCount as 1 | 2 | 3 | 4];
+
+          return (
+          <div
+            className={cx(
+              'grid grid-cols-3 gap-1.5 border-t border-hairline px-2.5 pt-2.5 sm:gap-3 sm:px-4 sm:pt-3',
+              gridColsClass,
+            )}
+          >
             <Stat
               icon="users"
               label={registered.length > 0 ? t.predict.sumRegistered : t.predict.sumTeamsHere}
@@ -141,11 +157,12 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 lang === 'ru' ? 'ru-RU' : 'en-US',
               )}
             />
-            <Stat
-              icon="chart"
-              label={t.predict.sumShare}
-              value={summary.share !== null && !globalView ? pct(summary.share, 1) : '--'}
-            />
+            {/* Доля чего, если "здесь" уже и есть весь мир? При "All
+                countries" плитка раньше всё равно рисовалась, с прочерком
+                вместо числа -- пустая плитка хуже, чем её отсутствие. */}
+            {!globalView && summary.share !== null && (
+              <Stat icon="chart" label={t.predict.sumShare} value={pct(summary.share, 1)} />
+            )}
             {/* «Сколько команд в мировом рейтинге» -- то же число, что первая
                 плитка, пока нет своего фильтра региона: показывать его рядом
                 значит повторяться. Прежде это прятали только на телефоне;
@@ -170,7 +187,8 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
               />
             )}
           </div>
-        )}
+          );
+        })()}
         </Panel>
 
         {/* The ranking, and only the ranking. A Top Matches tab lived here for
