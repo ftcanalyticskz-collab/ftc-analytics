@@ -2,7 +2,6 @@ import type { Dict, Lang } from '@/lib/i18n';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { TopBar } from '@/components/shell/TopBar';
 import { SiteFooter } from '@/components/shell/SiteFooter';
-import { SmallScreenNotice } from '@/components/shell/SmallScreenNotice';
 import { WelcomeTour } from '@/components/shell/WelcomeTour';
 import { SeasonBackdrop } from '@/components/shell/SeasonBackdrop';
 import { HtmlLang } from '@/components/shell/HtmlLang';
@@ -53,7 +52,6 @@ export function Shell({
           умолчанию, а не схлопнется в ноль под колонку. */}
       <div className="transition-[padding-left] duration-200 ease-out lg:pl-[var(--ftc-sidebar,240px)]">
         <TopBar t={t} lang={lang} season={season} />
-        <SmallScreenNotice text={t.nav.smallScreen} hide={t.nav.smallScreenHide} />
         <div className="shell min-h-[calc(100dvh-8rem)]">{children}</div>
         <div className="shell">
           <SiteFooter t={t} />

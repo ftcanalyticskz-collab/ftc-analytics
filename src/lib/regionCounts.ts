@@ -1,16 +1,17 @@
 import { teamCountsByRegion } from './teamRegistry';
+import { resultRegionCounts } from './seasonStore';
 
 /**
- * Сколько команд в каждом регионе сезона.
- *
- * Список стран, где только названия, заставляет открыть каждую, чтобы понять,
- * тысяча там команд или четыре. Числа берутся из официального реестра сезона
- * по коду региона самой команды -- одним списком на весь сезон, а не
- * запросом на каждую страну.
+ * Сколько команд в каждом регионе сезона -- для фильтра над рейтингом, где
+ * числа должны совпадать с тем, что реально в таблице: командой с результатом,
+ * а не каждой заявленной на сезон. Реестр FIRST -- запасной вариант, пока по
+ * сезону ещё нет посчитанных строк (самое начало сезона, до первых турниров).
  */
 
 export type RegionCounts = Record<string, number>;
 
 export async function getRegionCounts(season: number): Promise<RegionCounts> {
+  const results = await resultRegionCounts(season).catch(() => ({}));
+  if (Object.keys(results).length > 0) return results;
   return teamCountsByRegion(season).catch(() => ({}));
 }

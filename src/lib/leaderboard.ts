@@ -187,7 +187,11 @@ export async function getTeamRecords({
   const rows: TeamRecordRow[] = [];
   for (const row of ordered) {
     if (seen.has(row.teamNumber)) continue;
-    if (!world.has(row.teamNumber)) continue;
+    // `world` ещё не наполнен (фоновый проход не прошёл, базы нет на
+    // разработке) -- тогда он пуст целиком, и это условие убрало бы всех
+    // подряд. Фильтр по результату имеет смысл только когда есть с чем
+    // сравнивать.
+    if (world.size > 0 && !world.has(row.teamNumber)) continue;
     seen.add(row.teamNumber);
 
     rows.push({

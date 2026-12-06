@@ -359,8 +359,6 @@ interface Dict {
     tagline: string;
     primary: string;
     openMenu: string;
-    smallScreen: string;
-    smallScreenHide: string;
     home: string;
     events: string;
     teams: string;
@@ -1500,8 +1498,6 @@ const en: Dict = {
     tagline: 'Strategy. Practice. Analyze.',
     primary: 'Main navigation',
     openMenu: 'Open menu',
-    smallScreen: 'Wide tables scroll sideways here, and the 3D field is a heavy download.',
-    smallScreenHide: 'Got it',
     home: 'Home',
     events: 'Events',
     teams: 'Teams',
