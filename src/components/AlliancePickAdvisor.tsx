@@ -18,6 +18,8 @@ export interface PickAdvisorLabels {
   record: string;
   rank: string;
   noTeams: string;
+  carried: string;
+  underrated: string;
 }
 
 /**
@@ -106,6 +108,14 @@ export function AlliancePickAdvisor({
                       {candidate.fit && (
                         <Badge tone={candidate.fit === 'auto' ? 'cyan' : 'flare'}>
                           {candidate.fit === 'auto' ? t.auto : t.tele}
+                        </Badge>
+                      )}
+                      {candidate.recordNote && (
+                        <Badge
+                          tone={candidate.recordNote === 'carried' ? 'scarlet' : 'plasma'}
+                          title={candidate.recordNote === 'carried' ? t.carried : t.underrated}
+                        >
+                          {candidate.recordNote === 'carried' ? '↓' : '↑'}
                         </Badge>
                       )}
                     </LocaleLink>

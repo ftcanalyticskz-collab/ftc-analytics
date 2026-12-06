@@ -136,6 +136,8 @@ interface Dict {
     record: string;
     rank: string;
     noTeams: string;
+    carried: string;
+    underrated: string;
   };
   events: {
     allEvents: string;
@@ -1296,6 +1298,8 @@ const en: Dict = {
     record: 'Record',
     rank: '#',
     noTeams: 'Not enough teams at this event yet.',
+    carried: 'Rank > own OPR',
+    underrated: 'OPR > own rank',
   },
   events: {
     allEvents: 'All events',

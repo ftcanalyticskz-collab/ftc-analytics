@@ -20,6 +20,15 @@ export interface AlliancePickCandidate {
   record: { wins: number; losses: number; ties: number };
   /** Why this team in particular, beyond "next best OPR" -- empty when there isn't one. */
   fit: 'auto' | 'tele' | null;
+  /**
+   * Whether the qual rank matches what this team earns on its own.
+   *
+   * A good rank comes from the team's own matches *and* its partners'; OPR is
+   * solved per team and does not care who it played next to. Ranking well
+   * above where its own OPR would place it means the partners did the work --
+   * the opposite means the record undersells a team that is actually strong.
+   */
+  recordNote: 'carried' | 'underrated' | null;
 }
 
 /** The value a quarter of the field, sorted best-first, already beats. */
@@ -58,6 +67,14 @@ export function rankAlliancePicks(
   const yourAuto = you?.autoOpr ?? median(autos);
   const yourTele = you?.teleOpr ?? median(teles);
 
+  /** Where each team sits in the field by OPR alone -- the "on your own" rank. */
+  const byOpr = [...teams]
+    .filter((team) => team.opr !== null)
+    .sort((a, b) => (b.opr ?? 0) - (a.opr ?? 0));
+  const oprRank = new Map<number, number>(byOpr.map((team, index) => [team.teamNumber, index + 1]));
+  // A small field moves a rank or two on noise alone; the gap has to be a real fraction of it.
+  const gapToFlag = Math.max(3, Math.round(byOpr.length / 6));
+
   return teams
     .filter((team) => team.teamNumber !== yourTeam && !taken.has(team.teamNumber))
     .sort((a, b) => (b.opr ?? -Infinity) - (a.opr ?? -Infinity) || (a.rank ?? 9999) - (b.rank ?? 9999))
@@ -68,6 +85,16 @@ export function rankAlliancePicks(
       // Auto is the scarcer skill at most events -- when a team flags both, say auto.
       const fit = strongAuto ? 'auto' : strongTele ? 'tele' : null;
 
+      const ownRank = oprRank.get(team.teamNumber) ?? null;
+      const recordNote =
+        team.rank === null || ownRank === null
+          ? null
+          : team.rank <= ownRank - gapToFlag
+            ? 'carried'
+            : ownRank <= team.rank - gapToFlag
+              ? 'underrated'
+              : null;
+
       return {
         teamNumber: team.teamNumber,
         name: team.name,
@@ -77,6 +104,7 @@ export function rankAlliancePicks(
         teleOpr: team.teleOpr,
         record: { wins: team.wins, losses: team.losses, ties: team.ties },
         fit,
+        recordNote,
       };
     });
 }
