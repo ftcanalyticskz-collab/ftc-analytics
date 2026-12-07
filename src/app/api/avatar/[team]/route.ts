@@ -58,6 +58,7 @@ const LOGO_TYPES: [string, string][] = [
   ['jpg', 'image/jpeg'],
   ['jpeg', 'image/jpeg'],
   ['webp', 'image/webp'],
+  ['avif', 'image/avif'],
   ['svg', 'image/svg+xml'],
   ['gif', 'image/gif'],
 ];
