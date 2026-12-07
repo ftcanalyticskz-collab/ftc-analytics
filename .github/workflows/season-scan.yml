@@ -1,0 +1,19 @@
+name: Season scan
+
+# Vercel's own Hobby-plan cron can only call /api/scan once a day, which is
+# too slow to keep up with ~1700 events a season (see /api/scan's own doc
+# comment). This calls the same endpoint far more often from outside Vercel,
+# where that once-a-day limit doesn't apply.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/scan
+        run: |
+          curl -fsS "https://ftcanalytics.kz/api/scan?key=${{ secrets.CRON_SECRET }}"
