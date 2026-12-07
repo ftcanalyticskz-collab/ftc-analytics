@@ -1,63 +1,103 @@
 import { ImageResponse } from 'next/og';
 import { getSeasonRecap } from '@/lib/seasonRecap';
-import { seasonLabel } from '@/lib/seasons';
-import { recapFonts, teamAvatar } from '@/lib/recapAssets';
-import { getRegionStanding } from '@/lib/regionRank';
-import { countryCode } from '@/lib/flags';
-import { siteHost } from '@/lib/site';
+import { seasonInfo } from '@/lib/seasons';
+import { countryCode, flagSrc } from '@/lib/flags';
+import { recapFonts, teamAvatars } from '@/lib/recapAssets';
+import { cleanName, num, POST_W, POST_H } from '@/lib/postChrome';
 
 /**
- * Итоги сезона картинкой, готовой к публикации.
- *
- * На сайте эти же цифры уже есть, но их нельзя переслать в чат команды или
- * положить в сторис -- скриншот страницы для этого не годится: он несёт
- * интерфейс, а не результат.
- *
- * Карточка светлая, а не в цветах сайта. Тёмная выглядела хорошо на самом
- * сайте и плохо везде, куда её несут: в ленте, в переписке, распечатанной на
- * стенд. Светлая читается и там, и там, и это вся причина.
- *
- * Числа стоят в сетке «показатель × где он посчитан»: само по себе npOPR 68
- * ничего не говорит, а «68, это #130 в мире и #1 в области» -- говорит. Так
- * устроена и страница команды, и расхождения между ними быть не может: обе
- * считают из одного источника.
- *
- * 1080x1350 -- портрет 4:5, самый высокий кадр, который Instagram показывает
- * без обрезки.
+ * Итоги сезона картинкой -- та же карточка, что открывает кнопка «Season
+ * Wrapped» на странице команды (`SeasonRecapCard.tsx`), только запечённая в
+ * PNG. Раньше здесь лежала светлая карточка в чужой палитре (общей для всех
+ * картинок постов из `postChrome.tsx`) -- своя тёмная копия палитры и
+ * примитивов нужна здесь по той же причине, что и у турнирного разбора: не
+ * трогать `postChrome.tsx`, которым пользуются ещё восемь шаблонов.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const W = 1080;
-const H = 1350;
+const D = {
+  bg: '#0d0d0d',
+  card: '#171717',
+  line: '#2c2c2c',
+  ink: '#ededed',
+  muted: '#a3a3a3',
+  faint: '#8a8a8a',
+  red: '#ff2a1f',
+  gold: '#e0b84a',
+  win: '#22c55e',
+} as const;
 
-const PAPER = '#eef2f7';
-const CARD = '#ffffff';
-const LINE = '#dde4ec';
-const INK = '#11161d';
-const MUTED = '#5b6676';
-const FAINT = '#8b97a6';
-const RED = '#d81e2c';
-const TEAL = '#0d7490';
-const GREEN = '#15803d';
-
-function num(value: number | null | undefined, digits = 0): string {
-  return value === null || value === undefined ? '--' : value.toFixed(digits);
+function RankBlock({ label, rank, total, hero = false }: { label: string; rank: number | null; total: number | null; hero?: boolean }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <span style={{ display: 'flex', fontSize: 14, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>{label}</span>
+      <span style={{ display: 'flex', fontSize: hero ? 30 : 22, fontFamily: 'Archivo', color: D.ink }}>
+        {rank ? `#${rank}` : '--'}
+      </span>
+      {total && <span style={{ display: 'flex', fontSize: 13, color: D.muted }}>of {total.toLocaleString('en-US')}</span>}
+    </div>
+  );
 }
 
-function rank(value: number | null | undefined): string {
-  return value === null || value === undefined ? '--' : `#${value}`;
+function Block({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        padding: 18,
+        borderRadius: 14,
+        background: D.card,
+        border: `1px solid ${D.line}`,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ display: 'flex', fontSize: 15, fontFamily: 'Archivo', letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
+          {title}
+        </span>
+        {aside}
+      </div>
+      {children}
+    </div>
+  );
 }
 
-/** Доля поля, которую команда обошла: ранг из общего числа, в процентах. */
-function share(rankValue: number | null, total: number | null): string {
-  if (!rankValue || !total) return '';
-  return `${((rankValue / total) * 100).toFixed(1)}%`;
-}
-
-function compact(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '--';
-  return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value);
+function PartnerBlock({
+  title,
+  teamNumber,
+  name,
+  avatar,
+  sub,
+}: {
+  title: string;
+  teamNumber: number | null;
+  name: string | null;
+  avatar: string | undefined;
+  sub: string | null;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 10, padding: 16, borderRadius: 14, background: D.card, border: `1px solid ${D.line}` }}>
+      <span style={{ display: 'flex', fontSize: 14, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>{title}</span>
+      {teamNumber ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {avatar ? (
+            <img src={avatar} width={44} height={44} style={{ width: 44, height: 44, borderRadius: 44, objectFit: 'cover', border: `2px solid ${D.line}` }} />
+          ) : (
+            <div style={{ display: 'flex', width: 44, height: 44 }} />
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ display: 'flex', fontSize: 24, fontFamily: 'Archivo', color: D.red }}>{teamNumber}</span>
+            <span style={{ display: 'flex', fontSize: 15, color: D.muted }}>{cleanName(name, 24)}</span>
+          </div>
+        </div>
+      ) : (
+        <span style={{ display: 'flex', fontSize: 15, color: D.faint }}>--</span>
+      )}
+      {sub && <span style={{ display: 'flex', fontSize: 14, color: D.muted }}>{sub}</span>}
+    </div>
+  );
 }
 
 export async function GET(
@@ -67,363 +107,208 @@ export async function GET(
   const { season: seasonParam, team: teamParam } = await params;
   const season = Number.parseInt(seasonParam, 10);
   const teamNumber = Number.parseInt(teamParam, 10);
-
   if (!Number.isInteger(season) || !Number.isInteger(teamNumber)) {
     return new Response('Bad request', { status: 400 });
   }
 
-  const [fonts, recap, avatar] = await Promise.all([
-    recapFonts(),
-    getSeasonRecap(teamNumber, season),
-    teamAvatar(teamNumber, new URL(request.url).origin),
-  ]);
-
-  if (!recap || !recap.competed) {
-    return new Response('No season to recap', { status: 404 });
-  }
+  const origin = new URL(request.url).origin;
+  const [fonts, recap] = await Promise.all([recapFonts(), getSeasonRecap(teamNumber, season)]);
+  if (!recap || !recap.competed) return new Response('No season to recap', { status: 404 });
 
   const stats = recap.stats;
-  const scopes = stats?.scopes;
+  const peak = Math.max(1, ...recap.progression.map((point) => point.opr ?? 0));
 
-  /**
-   * Место в области запрашивается отдельно.
-   *
-   * В `stats` его нет: провайдер публикует только мировой ранг, а страновой
-   * и областной страница команды считает сама по региональным таблицам.
-   * Карточка обязана показывать то же самое, иначе она расходится со
-   * страницей, с которой её открыли.
-   */
-  const iso = countryCode(recap.country);
-  const countryRegion = iso === 'US' ? 'UnitedStates' : iso;
-  const [country, region] = await Promise.all([
-    countryRegion ? getRegionStanding(season, countryRegion, teamNumber) : { rank: null, total: null },
-    iso === 'US' && recap.state
-      ? getRegionStanding(season, `US${recap.state.toUpperCase()}`, teamNumber)
-      : countryRegion && recap.state
-        ? getRegionStanding(season, countryRegion, teamNumber, recap.state)
-        : { rank: null, total: null },
-  ]);
+  const avatarNumbers = [
+    teamNumber,
+    ...(recap.bestPartner ? [recap.bestPartner.teamNumber] : []),
+    ...(recap.mostPlayedWith && recap.mostPlayedWith.teamNumber !== recap.bestPartner?.teamNumber
+      ? [recap.mostPlayedWith.teamNumber]
+      : []),
+  ];
+  const avatars = await teamAvatars(avatarNumbers, origin);
 
-  // По всем сыгранным матчам, плей-офф включительно: турнирная запись FIRST
-  // считает одну квалификацию, и команда, проигравшая финал, выходила с 100%.
-  const { wins, losses, ties } = recap.record;
-  const played = wins + losses + ties;
-  const winRate = played > 0 ? Math.round((wins / played) * 100) : null;
-
-  /** Шкала для столбиков прогресса: самый высокий OPR сезона. */
-  const peak = Math.max(1, ...recap.events.map((event) => event.opr ?? 0));
-
-  /**
-   * Колонки строятся по явным полям ранга, а не только по `scopes`.
-   *
-   * `scopes` заполняется не для каждого поля: у команды из Акмолинской
-   * области мирового и странового среза хватает, а областного может не быть.
-   * Пока колонка зависела только от него, область просто исчезала с карточки,
-   * хотя её место известно и показано на сайте.
-   */
-  const columns = [
-    {
-      label: 'World',
-      total: stats?.worldTotal ?? scopes?.world.total ?? null,
-      place: stats?.worldRank ?? null,
-      scope: scopes?.world ?? null,
-    },
-    {
-      label: recap.country ?? 'Country',
-      total: country.total ?? stats?.countryTotal ?? null,
-      place: country.rank ?? stats?.countryRank ?? null,
-      scope: scopes?.country ?? null,
-    },
-    {
-      label: recap.state ?? 'Region',
-      total: region.total ?? stats?.regionTotal ?? null,
-      place: region.rank ?? stats?.regionRank ?? null,
-      scope: scopes?.region ?? null,
-    },
-  ].filter((column) => column.place !== null);
-
-  const today = new Date().toISOString().slice(0, 10);
+  const game = seasonInfo(season);
+  const flag = countryCode(recap.country);
 
   return new ImageResponse(
     (
       <div
         style={{
-          width: W,
-          height: H,
+          width: POST_W,
+          height: POST_H,
           display: 'flex',
           flexDirection: 'column',
-          background: PAPER,
-          padding: 34,
+          background: D.bg,
+          padding: '40px 44px 36px',
           fontFamily: 'PT Sans',
-          color: INK,
+          color: D.ink,
         }}
       >
-        {/* Шапка: кто это и за какой сезон. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
-          {avatar ? (
+        {/* Шапка. */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20 }}>
+          {avatars.get(teamNumber) ? (
             <img
-              src={avatar}
-              width={132}
-              height={132}
-              style={{ width: 132, height: 132, borderRadius: 20, objectFit: 'cover', border: `1px solid ${LINE}` }}
+              src={avatars.get(teamNumber)}
+              width={92}
+              height={92}
+              style={{ width: 92, height: 92, borderRadius: 16, objectFit: 'cover', border: `1px solid ${D.line}` }}
             />
           ) : (
-            <div
-              style={{
-                display: 'flex',
-                width: 132,
-                height: 132,
-                borderRadius: 20,
-                background: CARD,
-                border: `1px solid ${LINE}`,
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'Anton',
-                fontSize: 40,
-                color: FAINT,
-              }}
-            >
-              FTC
-            </div>
+            <div style={{ display: 'flex', width: 92, height: 92, borderRadius: 16, background: D.card, border: `1px solid ${D.line}` }} />
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 2 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
-              <span style={{ fontFamily: 'Anton', fontSize: 62, color: TEAL, lineHeight: 1 }}>{teamNumber}</span>
-              <span style={{ fontSize: 24, color: MUTED }}>
-                {[recap.state, recap.country].filter(Boolean).join(', ')}
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 2, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+              <span style={{ display: 'flex', fontSize: 50, fontFamily: 'Archivo', color: D.red, lineHeight: 1 }}>
+                {teamNumber}
               </span>
+              {flag && <img src={`${origin}${flagSrc(flag, 40)}`} width={28} height={21} style={{ borderRadius: 3 }} />}
+              {recap.state && <span style={{ display: 'flex', fontSize: 18, color: D.muted }}>{recap.state}</span>}
             </div>
-            <span style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.1 }}>{recap.name ?? ''}</span>
-            <span style={{ fontSize: 21, letterSpacing: 3, color: FAINT, textTransform: 'uppercase' }}>
-              Season recap · {seasonLabel(season)}
+            <span style={{ display: 'flex', fontSize: 28, fontFamily: 'Archivo', lineHeight: 1.1 }}>{recap.name ?? ''}</span>
+            <span style={{ display: 'flex', fontSize: 16, letterSpacing: 2, color: D.faint, textTransform: 'uppercase' }}>
+              Season Wrapped · {game.game} {game.years}
             </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-            <span style={{ fontFamily: 'Anton', fontSize: 30, color: INK, letterSpacing: 2 }}>FTC ANALYTICS</span>
-            <span style={{ fontSize: 20, color: RED }}>{siteHost()}</span>
-            <span style={{ fontSize: 18, color: FAINT }}>as of {today}</span>
+            <span style={{ display: 'flex', fontSize: 22, fontFamily: 'Archivo' }}>
+              <span style={{ color: D.ink }}>FTC</span>
+              <span style={{ color: D.red }}>Analytics</span>
+            </span>
+            <img src={`${origin}${game.logo}`} width={56} height={56} style={{ width: 56, height: 56, borderRadius: 10 }} />
           </div>
         </div>
 
-        {/* Главная таблица: показатель и его место в каждом поле. */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            marginTop: 22,
-            borderRadius: 20,
-            background: CARD,
-            border: `1px solid ${LINE}`,
-            overflow: 'hidden',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', padding: '16px 22px', borderBottom: `1px solid ${LINE}` }}>
-            <span style={{ display: 'flex', flex: 1, fontSize: 24, fontWeight: 700 }}>
-              {recap.eventsPlayed} {recap.eventsPlayed === 1 ? 'event' : 'events'} · {wins}-{losses}-{ties}
-            </span>
-            {columns.map((column) => (
-              <span
-                key={column.label}
-                style={{
-                  display: 'flex',
-                  width: 190,
-                  justifyContent: 'flex-end',
-                  gap: 8,
-                  alignItems: 'baseline',
-                  fontSize: 20,
-                  letterSpacing: 2,
-                  color: FAINT,
-                  textTransform: 'uppercase',
-                }}
-              >
-                {column.label}
-                <span style={{ fontSize: 17 }}>{compact(column.total)}</span>
+        {/* Сводка: события, рекорд, и три масштаба OPR. */}
+        <div style={{ display: 'flex', marginTop: 18 }}>
+          <Block
+            title={`${recap.eventsPlayed} events · ${recap.record.wins}-${recap.record.losses}-${recap.record.ties}`}
+            aside={
+              <span style={{ display: 'flex', fontSize: 16, fontFamily: 'Archivo', color: D.win }}>
+                {recap.winRate !== null ? `${Math.round(recap.winRate * 100)}% win` : '--'}
               </span>
-            ))}
-          </div>
-
-          <Row
-            label="Season best npOPR"
-            value={num(stats?.opr ?? null, 0)}
-            tone={TEAL}
-            columns={columns.map((column) => ({
-              main: rank(column.place),
-              note: share(column.place, column.total),
-            }))}
-          />
-          <Row
-            label="auOPR / teOPR"
-            value={`${num(stats?.auto ?? null, 0)} / ${num(stats?.teleop ?? null, 0)}`}
-            columns={columns.map((column) => ({
-              main: `${rank(column.scope?.auto.rank ?? null)} / ${rank(column.scope?.teleop.rank ?? null)}`,
-              note: '',
-            }))}
-          />
-          <Row
-            label="Season best match"
-            value={num(recap.bestMatch, 0)}
-            tone={TEAL}
-            columns={columns.map(() => ({ main: '', note: '' }))}
-          />
-          <Row
-            label="Win rate · alliance points"
-            value={`${winRate === null ? '--' : `${winRate}%`} · ${compact(recap.totalPoints)}`}
-            tone={GREEN}
-            columns={columns.map(() => ({ main: '', note: '' }))}
-            last
-          />
-        </div>
-
-        {/* Два ответа, за которыми обычно и лезут в итоги сезона. */}
-        <div style={{ display: 'flex', gap: 16, marginTop: 16 }}>
-          <Panel title="Highest OPR event">
-            <span style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.15 }}>
-              {recap.bestEvent?.name ?? '--'}
-            </span>
-            <span style={{ fontSize: 21, color: MUTED }}>
-              {[recap.bestEvent?.date, recap.bestEvent?.opr ? `npOPR ${num(recap.bestEvent.opr, 1)}` : null]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          </Panel>
-
-          <Panel title="Best partner">
-            <span style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-              <span style={{ fontFamily: 'Anton', fontSize: 34, color: TEAL }}>
-                {recap.bestPartner?.teamNumber ?? '--'}
-              </span>
-              <span style={{ fontSize: 24, fontWeight: 700 }}>{recap.bestPartner?.name ?? ''}</span>
-            </span>
-            <span style={{ fontSize: 21, color: MUTED }}>
-              {recap.mostPlayedWith
-                ? `most matches: ${recap.mostPlayedWith.teamNumber} · ${recap.mostPlayedWith.matches}`
-                : ''}
-            </span>
-          </Panel>
-        </div>
-
-        {/* Как шёл сезон: по столбику на турнир. */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            marginTop: 16,
-            padding: 22,
-            borderRadius: 20,
-            background: CARD,
-            border: `1px solid ${LINE}`,
-          }}
-        >
-          <span style={{ fontSize: 20, letterSpacing: 3, color: FAINT, textTransform: 'uppercase' }}>
-            npOPR by event
-          </span>
-
-          <div style={{ display: 'flex', flex: 1, alignItems: 'flex-end', gap: 14, marginTop: 14 }}>
-            {recap.events.map((event) => {
-              const height = Math.max(10, ((event.opr ?? 0) / peak) * 100);
-
-              return (
-                <div
-                  key={event.code}
-                  style={{ display: 'flex', flexDirection: 'column', flex: 1, alignItems: 'center', gap: 6 }}
-                >
-                  <span style={{ fontSize: 22, fontWeight: 700 }}>{num(event.opr, 0)}</span>
-                  <div
-                    style={{
-                      display: 'flex',
-                      width: '100%',
-                      height: `${height}%`,
-                      borderRadius: 8,
-                      background: TEAL,
-                      opacity: 0.85,
-                    }}
+            }
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ display: 'flex', fontSize: 44, fontFamily: 'Archivo', color: D.red, lineHeight: 1 }}>
+                  {num(stats?.opr ?? null, 0)}
+                </span>
+                <span style={{ display: 'flex', fontSize: 14, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>npOPR</span>
+              </div>
+              <div style={{ display: 'flex', gap: 28 }}>
+                <RankBlock label="World" rank={stats?.worldRank ?? null} total={stats?.worldTotal ?? null} hero />
+                {stats?.countryRank && <RankBlock label={recap.country ?? 'Country'} rank={stats.countryRank} total={stats.countryTotal} />}
+                {(recap.regionStanding?.rank ?? stats?.regionRank) && (
+                  <RankBlock
+                    label={recap.state ?? 'Region'}
+                    rank={recap.regionStanding?.rank ?? stats?.regionRank ?? null}
+                    total={recap.regionStanding?.total ?? stats?.regionTotal ?? null}
                   />
-                  <span style={{ fontSize: 17, color: FAINT }}>{event.code}</span>
-                </div>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+              <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>
+                {num(stats?.auto ?? null, 0)} <span style={{ color: D.muted, marginLeft: 5 }}>auOPR</span>
+              </span>
+              <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>
+                {num(stats?.teleop ?? null, 0)} <span style={{ color: D.muted, marginLeft: 5 }}>teOPR</span>
+              </span>
+              <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>
+                {num(recap.bestMatch, 0)} <span style={{ color: D.muted, marginLeft: 5 }}>best match</span>
+              </span>
+              <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>
+                {num(recap.totalPoints, 0)} <span style={{ color: D.muted, marginLeft: 5 }}>total points</span>
+              </span>
+            </div>
+          </Block>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginTop: 16,
-            fontSize: 21,
-            color: MUTED,
-          }}
-        >
-          every FTC team and event at&nbsp;
-          <span style={{ color: RED, fontWeight: 700 }}>{siteHost()}</span>
+        {/* Партнёры. */}
+        {(recap.bestPartner || recap.mostPlayedWith) && (
+          <div style={{ display: 'flex', gap: 14, marginTop: 14 }}>
+            <PartnerBlock
+              title="Best partner"
+              teamNumber={recap.bestPartner?.teamNumber ?? null}
+              name={recap.bestPartner?.name ?? null}
+              avatar={recap.bestPartner ? avatars.get(recap.bestPartner.teamNumber) : undefined}
+              sub={recap.bestPartner ? `avg ${num(recap.bestPartner.averageScore, 0)} · ${recap.bestPartner.matches} matches` : null}
+            />
+            <PartnerBlock
+              title="Most matches together"
+              teamNumber={recap.mostPlayedWith?.teamNumber ?? null}
+              name={recap.mostPlayedWith?.name ?? null}
+              avatar={recap.mostPlayedWith ? avatars.get(recap.mostPlayedWith.teamNumber) : undefined}
+              sub={recap.mostPlayedWith ? `${recap.mostPlayedWith.matches} matches · ${recap.mostPlayedWith.wins} wins` : null}
+            />
+          </div>
+        )}
+
+        {/* Прогрессия OPR по турнирам, с наградами на столбике рекорда. */}
+        {recap.progression.length > 0 && (
+          <div style={{ display: 'flex', marginTop: 14 }}>
+            <Block title="npOPR progression">
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, height: 190 }}>
+                {recap.progression.map((point) => {
+                  const best = (point.opr ?? 0) === peak;
+                  const height = Math.max(((point.opr ?? 0) / peak) * 100, 12);
+                  return (
+                    <div key={point.eventCode} style={{ display: 'flex', flexDirection: 'column', flex: 1, alignItems: 'center' }}>
+                      <span style={{ display: 'flex', fontSize: 18, fontFamily: 'Archivo', color: best ? D.red : D.ink }}>
+                        {num(point.opr, 0)}
+                      </span>
+                      <div style={{ display: 'flex', width: '100%', height: 130, alignItems: 'flex-end' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 3,
+                            width: '100%',
+                            height: `${height}%`,
+                            borderRadius: 8,
+                            background: best ? D.red : '#3a3a3a',
+                            paddingTop: 5,
+                          }}
+                        >
+                          {point.awards.map((badge) => (
+                            <span
+                              key={badge}
+                              style={{
+                                display: 'flex',
+                                fontSize: 10,
+                                fontFamily: 'Archivo',
+                                color: D.gold,
+                                background: 'rgba(13,13,13,0.7)',
+                                padding: '2px 6px',
+                                borderRadius: 999,
+                              }}
+                            >
+                              {badge}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <span style={{ display: 'flex', fontSize: 13, color: D.faint }}>{point.date ?? ''}</span>
+                      <span style={{ display: 'flex', fontSize: 14, fontFamily: 'Archivo', color: D.muted }}>{point.eventCode}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Block>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 'auto', paddingTop: 18 }}>
+          <div style={{ display: 'flex', width: '100%', height: 2, background: D.line }} />
+          <span style={{ display: 'flex', fontSize: 20, fontFamily: 'Archivo', color: D.faint, marginTop: 14 }}>
+            every FTC team and event at ftcanalytics.kz
+          </span>
         </div>
       </div>
     ),
-    { width: W, height: H, fonts: fonts.length > 0 ? fonts : undefined },
-  );
-}
-
-/** Строка таблицы: что измеряли, сколько вышло и какое это место. */
-function Row({
-  label,
-  value,
-  tone,
-  columns,
-  last = false,
-}: {
-  label: string;
-  value: string;
-  tone?: string;
-  columns: { main: string; note: string }[];
-  last?: boolean;
-}) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        padding: '14px 22px',
-        borderBottom: last ? 'none' : `1px solid ${LINE}`,
-      }}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-        <span style={{ fontSize: 19, letterSpacing: 2, color: FAINT, textTransform: 'uppercase' }}>{label}</span>
-        <span style={{ fontFamily: 'Anton', fontSize: 38, color: tone ?? INK, lineHeight: 1.1 }}>{value}</span>
-      </div>
-
-      {columns.map((column, index) => (
-        <div
-          key={index}
-          style={{ display: 'flex', flexDirection: 'column', width: 190, alignItems: 'flex-end' }}
-        >
-          <span style={{ fontSize: 30, fontWeight: 700 }}>{column.main}</span>
-          {column.note && <span style={{ fontSize: 18, color: FAINT }}>{column.note}</span>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        flex: 1,
-        gap: 6,
-        padding: 22,
-        borderRadius: 20,
-        background: CARD,
-        border: `1px solid ${LINE}`,
-      }}
-    >
-      <span style={{ fontSize: 20, letterSpacing: 3, color: FAINT, textTransform: 'uppercase' }}>{title}</span>
-      {children}
-    </div>
+    { width: POST_W, height: POST_H, fonts, headers: { 'Cache-Control': 'no-store' } },
   );
 }

@@ -46,8 +46,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const description =
     lang === 'ru'
-      ? 'Рейтинг команд по миру, стране и региону, расписания и результаты турниров, разведка на альянс-селекшен, прогнозы на матчи и рекорды сезона — из официальных источников, бесплатно и без регистрации.'
-      : 'Team rating worldwide, by country and by region, event schedules and results, scouting for alliance selection, match forecasts and season records — from the official sources, free and with no sign-up.';
+      ? 'OPR-рейтинг команд FIRST Tech Challenge по миру, стране и региону, разведка для альянс-селекшена, прогнозы матчей и статистика сезона. Бесплатно, без регистрации.'
+      : 'OPR team rating for FIRST Tech Challenge worldwide, by country and by region, alliance-selection scouting, match forecasts and season stats. Free, no sign-up.';
 
   return {
     title: { absolute: title },

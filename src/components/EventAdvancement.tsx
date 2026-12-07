@@ -29,6 +29,7 @@ export function EventAdvancement({
   names,
   slots,
   alreadyAdvanced,
+  destination,
   season,
   t,
 }: {
@@ -44,6 +45,8 @@ export function EventAdvancement({
    * команде, а не турниру, поэтому такие строки место здесь не занимают.
    */
   alreadyAdvanced?: Set<number>;
+  /** Куда ведёт продвижение с этого турнира -- null, если он сам никуда не ведёт. */
+  destination?: string | null;
   season: number;
   t: Dict;
 }) {
@@ -88,6 +91,12 @@ export function EventAdvancement({
           <span className="text-emerald">
             {t.advance.highlighted.replace('{count}', String(advancing))}
           </span>
+          {destination && (
+            <>
+              {' · '}
+              <span className="text-dim">{t.advance.advancesTo.replace('{dest}', destination)}</span>
+            </>
+          )}
         </p>
         <p className="mt-1 text-[12.5px] leading-relaxed text-dim">{t.advance.note}</p>
       </div>

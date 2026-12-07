@@ -362,6 +362,7 @@ export function TeamEventCard({
                 country={place?.country ?? null}
                 state={place?.state ?? null}
                 eventName={event.eventName}
+                eventStart={event.startDate}
                 eventDate={date}
                 eventPlace={where || null}
                 awards={awards}
@@ -387,27 +388,30 @@ export function TeamEventCard({
   );
 }
 
-/** Награда одной строкой: иконка, название, место. */
+/** Награда одной строкой: иконка, название, место -- в форме наградной ленты
+ * (вымпел с заострённым низом), как настоящие банеры наград на ftc-events.firstinspires.org.
+ * Цвет кодирует тип: альянсные награды -- синий, Inspire -- золотой, остальные -- серые. */
 function AwardChip({ award, lang }: { award: TeamAward; lang: Lang }) {
   const role = allianceRole(award.name, award.placement);
   const meta = awardMeta(award.name);
   const place = placementLabel(award.name, award.placement);
+  const isWin = role?.code.startsWith('W');
+  const isInspire = /inspire/i.test(award.name);
 
   return (
     <span
       className={cx(
-        'flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[13px] font-semibold',
-        role?.code.startsWith('W')
-          ? 'border-gold/40 bg-gold/10 text-gold'
-          : 'border-hairline bg-panel2 text-muted',
+        'flex max-w-full items-center gap-1.5 px-2.5 pb-[7px] pt-1.5 text-[13px] font-semibold',
+        isWin ? 'bg-[#3b82f6] text-void' : isInspire ? 'bg-gold text-void' : 'bg-panel2 text-muted',
       )}
+      style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)' }}
     >
       <span aria-hidden>{role ? '\u{1F3C6}' : meta.icon}</span>
       {/* role.label уже содержит место в альянсе («Альянс-победитель --
           капитан»), и дописывать seat рядом значило повторить его дважды. */}
       <span className="min-w-0 truncate">
         {role ? role.label[lang] : meta.label}
-        {place && <span className="ml-1 text-dim">{place}</span>}
+        {place && <span className="ml-1 opacity-70">{place}</span>}
       </span>
     </span>
   );
@@ -465,11 +469,12 @@ const CARD = {
   ink: 'rgb(var(--c-ink))',
   muted: 'rgb(var(--c-muted))',
   faint: 'rgb(var(--c-dim))',
-  /** Крупные числа -- фирменным красным, как и везде на сайте. */
-  accent: 'rgb(var(--c-crimson))',
-  red: 'rgb(var(--c-crimson))',
-  // Через переменные темы, не числами: раньше это были захардкоженные hex,
-  // которые переживали любой перекрас палитры (см. --c-live/--c-loss).
+  // Захардкожен, а не через --c-crimson: тот -- приглушённый сине-серый,
+  // фирменный для остального сайта, а цифры разбора нарочно горят
+  // огненно-красным, как в тёмном макете.
+  accent: '#ff2a1f',
+  red: '#ff2a1f',
+  gold: 'rgb(var(--c-gold))',
   win: 'rgb(var(--c-live))',
   loss: 'rgb(var(--c-loss))',
   tie: 'rgb(var(--c-hairline))',
@@ -502,7 +507,7 @@ function ResultStrip({ views }: { views: TeamMatchView[] }) {
         <span
           key={view.match.key}
           title={`${view.match.label}: ${view.ourScore ?? '--'} : ${view.theirScore ?? '--'}`}
-          className="flex h-[18px] min-w-0 flex-1 items-center justify-center rounded-[3px] text-[10.5px] font-extrabold text-white"
+          className="flex h-[22px] min-w-0 flex-1 items-center justify-center rounded-[4px] text-[11.5px] font-extrabold text-white"
           style={{
             background:
               view.outcome === 'win'
@@ -524,7 +529,7 @@ function Big({ value, label, sub }: { value: string; label: string; sub?: ReactN
   return (
     <div className="min-w-0">
       <Cap>{label}</Cap>
-      <span className="nums block text-[25px] font-extrabold leading-none" style={{ color: CARD.accent }}>
+      <span className="nums block text-[28px] font-extrabold leading-none" style={{ color: CARD.accent }}>
         {value}
       </span>
       {sub && <span className="mt-0.5 block text-[11.5px]" style={{ color: CARD.muted }}>{sub}</span>}
@@ -665,6 +670,7 @@ function EventRecap({
   country,
   state,
   eventName,
+  eventStart,
   eventDate,
   eventPlace,
   awards,
@@ -683,6 +689,8 @@ function EventRecap({
   country?: string | null;
   state?: string | null;
   eventName: string;
+  /** Сырая дата старта -- по ней считается неделя сезона, `eventDate` уже отформатирован для показа. */
+  eventStart?: string | null;
   eventDate: string | null;
   eventPlace: string | null;
   awards: TeamAward[];
@@ -841,7 +849,7 @@ function EventRecap({
       {/* Та же карточка файлом -- её можно переслать в чат команды. */}
       <div className="flex flex-wrap justify-center gap-1.5">
         <a
-          href={`/api/recap/${season}/${teamNumber}`}
+          href={`/api/recap/team-event/${season}/${code}/${teamNumber}`}
           target="_blank"
           rel="noreferrer noopener"
           className="rounded-lg bg-crimson px-3 py-1.5 text-[13px] font-bold text-white transition hover:bg-crimson/85 active:scale-[0.97]"
@@ -849,7 +857,7 @@ function EventRecap({
           {t.predict.recapDownload}
         </a>
         <CopyLink
-          href={`/api/recap/${season}/${teamNumber}`}
+          href={`/api/recap/team-event/${season}/${code}/${teamNumber}`}
           label={t.event.recapShare}
           done={t.event.recapShared}
         />
@@ -863,7 +871,7 @@ function EventRecap({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="nums text-[23px] font-extrabold leading-none" style={{ color: CARD.accent }}>
+              <span className="nums text-[27px] font-extrabold leading-none" style={{ color: CARD.accent }}>
                 {teamNumber}
               </span>
               {flag && <Flag code={flag} title={country ?? ''} size="sm" />}
@@ -882,8 +890,9 @@ function EventRecap({
             <p className="truncate text-[13px] leading-tight" style={{ color: CARD.muted }}>
               {eventName}
             </p>
-            <p className="truncate text-[11.5px]" style={{ color: CARD.faint }}>
-              {[eventDate, eventPlace].filter(Boolean).join(' · ')}
+            <p className="flex flex-wrap items-center gap-1 truncate text-[11.5px]" style={{ color: CARD.faint }}>
+              <span className="truncate">{[eventDate, eventPlace].filter(Boolean).join(' · ')}</span>
+              <WeekBadge season={season} start={eventStart} title={t.nav.week} />
             </p>
           </div>
 
@@ -984,7 +993,7 @@ function EventRecap({
                   {champion && (
                     <span
                       className="rounded-full px-2 py-0.5 text-[11px] font-extrabold"
-                      style={{ background: '#f5c842', color: '#4a3b00' }}
+                      style={{ background: CARD.gold, color: '#241a02' }}
                     >
                       {t.event.champions}
                     </span>
@@ -1038,29 +1047,12 @@ function EventRecap({
 
           {awards.length > 0 && (
             <RecapBlock title={t.compare.awards}>
-              <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                {awards.map((award) => {
-                  const role = allianceRole(award.name, award.placement);
-                  const meta = awardMeta(award.name);
-                  const place = placementLabel(award.name, award.placement);
-                  return (
-                    <li
-                      key={`${award.name}-${award.placement}`}
-                      className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold"
-                      style={{ color: CARD.ink }}
-                    >
-                      <span aria-hidden>{role ? '\u{1F3C6}' : meta.icon}</span>
-                      <span className="min-w-0 truncate">
-                        {role ? role.label[lang] : meta.label}
-                        {place && (
-                          <span className="ml-1 font-normal" style={{ color: CARD.muted }}>
-                            {place}
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
+              <ul className="flex flex-wrap items-center gap-1.5">
+                {awards.map((award) => (
+                  <li key={`${award.name}-${award.placement}`} className="min-w-0">
+                    <AwardChip award={award} lang={lang} />
+                  </li>
+                ))}
               </ul>
             </RecapBlock>
           )}

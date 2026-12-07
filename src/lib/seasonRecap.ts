@@ -10,6 +10,24 @@ import {
   toTeamMatchViews,
 } from './sync';
 import { seasonTeams } from './teamRegistry';
+import * as events from './providers/ftcEvents';
+import { allianceRole, awardMeta } from './awards';
+
+/**
+ * Короткий значок награды для столбика прогрессии -- «WIN», «FIN», «INSP».
+ *
+ * Полное название не влезает на узкий бейдж над столбиком, а обрезанное
+ * наугад теряет смысл. Для ролей альянса и топ-3 Inspire берётся
+ * устоявшееся сокращение; для остальных -- первые буквы названия награды.
+ */
+function awardBadge(name: string, series: number): string {
+  const role = allianceRole(name, series);
+  if (role?.code.startsWith('W')) return 'WIN';
+  if (role?.code.startsWith('F')) return 'FIN';
+  if (/inspire/i.test(name)) return series > 1 ? `INSP ${series}` : 'INSPIRE';
+  const label = awardMeta(name).label.replace(/ Award$/, '');
+  return label.length > 10 ? label.slice(0, 9).toUpperCase() : label.toUpperCase();
+}
 
 /**
  * One season, as a report.
@@ -35,6 +53,8 @@ export interface RecapEvent {
   wins: number;
   losses: number;
   ties: number;
+  /** Short badges for this event's team awards -- "WIN", "INSPIRE", "FIN". */
+  awards: string[];
 }
 
 export interface RecapPartner {
@@ -52,6 +72,7 @@ export interface RecapPoint {
   eventCode: string;
   date: string | null;
   opr: number | null;
+  awards: string[];
 }
 
 export interface SeasonRecap {
@@ -89,12 +110,25 @@ export interface SeasonRecap {
   totalPoints: number | null;
   /** The best single alliance score of the season. */
   bestMatch: number | null;
+  /** The event and opposing alliance behind that score. */
+  bestMatchDetail: {
+    eventCode: string;
+    eventName: string | null;
+    /** The team's own alliance mates in that match, itself excluded. */
+    partners: { teamNumber: number; name: string | null }[];
+    opponents: { teamNumber: number; name: string | null }[];
+  } | null;
   /**
    * Место среди команд своей области. Провайдер ранжирует только мир и страну,
    * поэтому региональное место считается отдельно -- тем же способом, что и на
    * странице команды.
    */
   regionStanding: RegionStanding | null;
+  /** Same region, ranked by auto/teleop OPR instead of npOPR -- the provider
+   *  never publishes this split for a region, so it's computed the same way
+   *  as `regionStanding` rather than left blank. */
+  regionAutoRank: number | null;
+  regionTeleopRank: number | null;
   progression: RecapPoint[];
 }
 
@@ -142,8 +176,19 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
      * прочитан целиком и лежит в кэше.
      */
     const sync = newSyncStats();
-    const discovery = await discoverCareerEvents(sync, teamNumber, season, null).catch(() => null);
+    const [discovery, seasonAwards] = await Promise.all([
+      discoverCareerEvents(sync, teamNumber, season, null).catch(() => null),
+      events.getTeamAwards(season, teamNumber).catch(() => []),
+    ]);
     const inSeason = (discovery?.events ?? []).filter((entry) => entry.summary.season === season);
+
+    const awardsByEvent = new Map<string, string[]>();
+    for (const award of seasonAwards) {
+      if (!award.eventCode || award.person) continue;
+      const list = awardsByEvent.get(award.eventCode) ?? [];
+      list.push(awardBadge(award.name, award.series));
+      awardsByEvent.set(award.eventCode, list);
+    }
 
     const recapEvents: RecapEvent[] = inSeason.map((entry) => ({
       code: entry.summary.code,
@@ -155,6 +200,7 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
       wins: entry.performance.record.wins,
       losses: entry.performance.record.losses,
       ties: entry.performance.record.ties,
+      awards: awardsByEvent.get(entry.summary.code) ?? [],
     }));
 
     const registry = await seasonTeams(season).catch(() => []);
@@ -163,7 +209,9 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
     const perEvent = await Promise.all(
       inSeason.map(async (entry) => {
         const matches = await loadMatches(sync, season, entry.summary.code).catch(() => []);
-        return toTeamMatchViews(matches, teamNumber);
+        // `MatchRecord` carries no event code of its own -- matches are loaded
+        // one event at a time, so the code known here is attached per view.
+        return toTeamMatchViews(matches, teamNumber).map((view) => ({ ...view, eventCode: entry.summary.code }));
       }),
     );
     const views = perEvent.flat();
@@ -174,6 +222,7 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
     let totalPoints = 0;
     let scored = 0;
     let bestMatch: number | null = null;
+    let bestMatchView: (typeof views)[number] | null = null;
     const record = { wins: 0, losses: 0, ties: 0 };
 
     for (const view of views) {
@@ -192,7 +241,10 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
       if (typeof value === 'number') {
         totalPoints += value;
         scored += 1;
-        if (bestMatch === null || value > bestMatch) bestMatch = value;
+        if (bestMatch === null || value > bestMatch) {
+          bestMatch = value;
+          bestMatchView = view;
+        }
       }
 
       const won = typeof value === 'number' && typeof theirs === 'number' && value > theirs;
@@ -215,6 +267,15 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
       bestScore: found.scores.length > 0 ? Math.max(...found.scores) : null,
     }));
 
+    const bestMatchDetail = bestMatchView
+      ? {
+          eventCode: bestMatchView.eventCode,
+          eventName: recapEvents.find((event) => event.code === bestMatchView!.eventCode)?.name ?? null,
+          partners: bestMatchView.partners.map((number) => ({ teamNumber: number, name: names.get(number) ?? null })),
+          opponents: bestMatchView.opponents.map((number) => ({ teamNumber: number, name: names.get(number) ?? null })),
+        }
+      : null;
+
     const bestEvent = recapEvents.reduce<RecapEvent | null>(
       (found, event) => (!found || (event.opr ?? 0) > (found.opr ?? 0) ? event : found),
       null,
@@ -222,12 +283,20 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
 
     const iso = countryCode(evolution.country);
     const countryRegion = iso === 'US' ? 'UnitedStates' : iso;
-    const regionStanding =
+    const [regionCode, withinState] =
       countryRegion && evolution.state
         ? iso === 'US'
-          ? await getRegionStanding(season, `US${evolution.state.toUpperCase()}`, teamNumber)
-          : await getRegionStanding(season, countryRegion, teamNumber, evolution.state)
-        : null;
+          ? [`US${evolution.state.toUpperCase()}`, undefined]
+          : [countryRegion, evolution.state]
+        : [null, undefined];
+
+    const [regionStanding, regionAuto, regionTeleop] = regionCode
+      ? await Promise.all([
+          getRegionStanding(season, regionCode, teamNumber, withinState),
+          getRegionStanding(season, regionCode, teamNumber, withinState, 'autoOpr'),
+          getRegionStanding(season, regionCode, teamNumber, withinState, 'teleOpr'),
+        ])
+      : [null, null, null];
 
     return {
       teamNumber,
@@ -249,11 +318,14 @@ export async function getSeasonRecap(teamNumber: number, season: number): Promis
       mostPlayedWith: [...partnerRows].sort((a, b) => b.matches - a.matches)[0] ?? null,
       totalPoints: scored > 0 ? totalPoints : null,
       bestMatch,
+      bestMatchDetail,
       regionStanding: regionStanding?.rank ? regionStanding : null,
+      regionAutoRank: regionAuto?.rank ?? null,
+      regionTeleopRank: regionTeleop?.rank ?? null,
       // The season's shape, event by event, in the order they happened.
       progression: [...recapEvents]
         .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
-        .map((event) => ({ eventCode: event.code, date: event.date, opr: event.opr })),
+        .map((event) => ({ eventCode: event.code, date: event.date, opr: event.opr, awards: event.awards })),
     };
   });
 }

@@ -13,5 +13,9 @@ import { RecapOverlay } from './RecapOverlay';
 export function EventRecapModal({ closeHref, children }: { closeHref: string; children: ReactNode }) {
   const router = useRouter();
 
-  return <RecapOverlay onClose={() => router.push(closeHref, { scroll: false })}>{children}</RecapOverlay>;
+  return (
+    <RecapOverlay wide onClose={() => router.push(closeHref, { scroll: false })}>
+      {children}
+    </RecapOverlay>
+  );
 }

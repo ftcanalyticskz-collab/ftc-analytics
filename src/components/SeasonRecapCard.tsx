@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { SeasonRecap } from '@/lib/seasonRecap';
 import { countryCode } from '@/lib/flags';
 import { seasonInfo } from '@/lib/seasons';
+import { weekOf } from '@/lib/seasonWeeks';
 import { Flag } from './Flag';
 import { TeamAvatar } from './TeamAvatar';
 import { cx, fmt, pct } from './ui';
@@ -30,6 +31,7 @@ export interface RecapLabels {
   progression: string;
   points: string;
   bestMatch: string;
+  versus: string;
   noSeason: string;
   copied: string;
   matches: string;
@@ -249,7 +251,7 @@ export function SeasonRecapCard({
  * в ней читается как незагрузившийся блок. Рисунок лежит одним слоем под
  * содержимым: на вёрстку он не влияет и кликам не мешает.
  */
-function Backdrop() {
+export function Backdrop() {
   const combs =
     'url("data:image/svg+xml;utf8,' +
     "<svg xmlns='http://www.w3.org/2000/svg' width='56' height='97'>" +
@@ -265,9 +267,13 @@ function Backdrop() {
       style={{
         backgroundImage: [
           'radial-gradient(900px 480px at 12% -8%, rgba(255,77,77,0.06), transparent 64%)',
-          'radial-gradient(1.7px 1.7px at 30px 40px, rgba(255,255,255,0.45), transparent 62%)',
+          // Самые яркие звёзды -- чуть холоднее белого, тем же синим, что и
+          // альянс на поле (--c-alliance-blue): настоящие звёзды светят не
+          // чисто-белым, и лого команды -- белая искра, а не цветная. Крупнее
+          // и с мягким ореолом вокруг -- на 1.7px точке цвет было не разглядеть.
+          'radial-gradient(3.5px 3.5px at 30px 40px, rgba(190,210,255,0.9) 0%, rgba(190,210,255,0.25) 45%, transparent 70%)',
           'radial-gradient(1.2px 1.2px at 150px 95px, rgba(255,255,255,0.3), transparent 62%)',
-          'radial-gradient(1.5px 1.5px at 85px 190px, rgba(255,255,255,0.38), transparent 62%)',
+          'radial-gradient(3px 3px at 85px 190px, rgba(190,210,255,0.8) 0%, rgba(190,210,255,0.2) 45%, transparent 70%)',
           'radial-gradient(1.1px 1.1px at 215px 230px, rgba(255,255,255,0.26), transparent 62%)',
           'radial-gradient(1.3px 1.3px at 55px 300px, rgba(255,255,255,0.32), transparent 62%)',
           combs,
@@ -346,22 +352,63 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
   const region = recap.regionStanding;
 
   const columns = [
-    { key: 'world', label: labels.world, total: scopes.world.total, standing: scopes.world },
+    {
+      key: 'world',
+      label: labels.world,
+      total: scopes.world.total,
+      standing: scopes.world,
+      autoRank: null as number | null,
+      teleopRank: null as number | null,
+    },
     {
       key: 'country',
       label: countryCode(recap.country) ?? recap.country ?? labels.country,
       total: scopes.country?.total ?? null,
       standing: scopes.country,
+      autoRank: null as number | null,
+      teleopRank: null as number | null,
     },
     {
       key: 'region',
       label: recap.state ?? labels.region,
       total: region?.total ?? null,
       standing: null,
-      /** У области провайдер не публикует разбивку -- только общее место. */
+      /** The provider never publishes a region breakdown -- these three are
+       *  computed the same way the overall region rank already is. */
       oprRank: region?.rank ?? null,
+      autoRank: recap.regionAutoRank,
+      teleopRank: recap.regionTeleopRank,
     },
   ].filter((column) => (column.key === 'region' ? Boolean(region?.rank) : Boolean(column.standing?.opr.rank)));
+
+  // A season just started: no scope has ranked the team yet, and the matrix
+  // below would collapse to one stretched full-width column with nothing to
+  // its right -- the "broken table" look. Fall back to the same tile grid
+  // the rest of the card already uses for its other stats.
+  if (columns.length === 0) {
+    return (
+      <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+        <Tile label={`${recap.eventsPlayed} ${labels.events} · ${recap.record.wins}-${recap.record.losses}-${recap.record.ties}`}>
+          <span className="nums text-[22px] font-black leading-none text-crimsonText">{fmt(scopes.world.opr.value, 1)}</span>
+          <span className="ml-1.5 text-[12.5px] font-bold text-muted">{labels.opr}</span>
+        </Tile>
+        <Tile label={`${labels.auto} / ${labels.teleop}`}>
+          <span className="nums text-[16px] font-bold text-ink">
+            {fmt(scopes.world.auto.value, 1)} / {fmt(scopes.world.teleop.value, 1)}
+          </span>
+        </Tile>
+        <Tile label={labels.bestMatch}>
+          <span className="nums text-[18px] font-black text-crimsonText">{fmt(recap.bestMatch, 0)}</span>
+        </Tile>
+        <Tile label={`${labels.winRate} · ${labels.points}`}>
+          <span className="nums text-[18px] font-black text-crimsonText">
+            {recap.winRate != null ? pct(recap.winRate, 1) : labels.noData}
+          </span>
+          <span className="ml-1.5 nums text-[13px] font-bold text-muted">{fmt(recap.totalPoints, 0)} {labels.points}</span>
+        </Tile>
+      </div>
+    );
+  }
 
   const headRow = 'border-b border-hairline';
   const cell = 'nums flex flex-col items-center justify-center gap-0.5 px-1 py-2.5 text-center';
@@ -427,25 +474,49 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
               <i className="ml-1 text-[12px] font-bold not-italic text-muted">{labels.teleop}</i>
             </span>
           }
-          cells={columns.map((column) =>
-            column.standing?.auto.rank || column.standing?.teleop.rank ? (
+          cells={columns.map((column) => {
+            const auto = column.key === 'region' ? column.autoRank : (column.standing?.auto.rank ?? null);
+            const teleop = column.key === 'region' ? column.teleopRank : (column.standing?.teleop.rank ?? null);
+
+            return auto || teleop ? (
               <span className="whitespace-nowrap text-[12.5px] font-bold text-ink sm:text-[16px]">
-                {column.standing.auto.rank ? `#${column.standing.auto.rank}` : '—'}
+                {auto ? `#${auto}` : '—'}
                 {' / '}
-                {column.standing.teleop.rank ? `#${column.standing.teleop.rank}` : '—'}
+                {teleop ? `#${teleop}` : '—'}
               </span>
             ) : (
               <span className="text-[12.5px] font-bold text-dim">{'—'}</span>
-            ),
-          )}
+            );
+          })}
         />
 
         {/* Лучший матч и итог сезона идут полосой во всю ширину: рангов для
             них провайдер не публикует, и три клетки «нет данных» подряд
             выглядели как сломанная таблица, а не как честный пропуск. */}
-        <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-hairline px-2 py-2.5 sm:px-3">
+        <div className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-hairline px-2 py-2.5 sm:px-3">
           <span className="nums text-[20px] font-black leading-none text-crimsonText">{fmt(recap.bestMatch, 0)}</span>
           <span className="text-[12.5px] font-bold text-muted">{labels.bestMatch}</span>
+          {/* Who it was with and against -- a score alone invites "against
+              what?", and a bare team number says less than its avatar does. */}
+          {recap.bestMatchDetail && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {recap.bestMatchDetail.partners.length > 0 && (
+                <TeamStrip teams={recap.bestMatchDetail.partners} season={recap.season} />
+              )}
+              {recap.bestMatchDetail.opponents.length > 0 && (
+                <>
+                  <span className="text-[11px] font-black uppercase tracking-[0.08em] text-dim">{labels.versus}</span>
+                  <TeamStrip teams={recap.bestMatchDetail.opponents} season={recap.season} />
+                </>
+              )}
+              {recap.bestMatchDetail.eventName && (
+                <span className="nums truncate text-[12.5px] font-semibold text-dim">
+                  {'· '}
+                  {recap.bestMatchDetail.eventName}
+                </span>
+              )}
+            </span>
+          )}
         </div>
 
         <div className="col-span-full flex flex-wrap items-baseline gap-x-5 gap-y-1 px-2 py-2.5 sm:px-3">
@@ -504,6 +575,10 @@ function EventTiles({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels
             </span>
             <span className="nums block truncate text-[11px] font-semibold text-dim sm:text-[12.5px]">
               {recap.bestEvent.date ?? ''} {'·'} {recap.bestEvent.code}
+              {(() => {
+                const week = weekOf(recap.season, recap.bestEvent!.date);
+                return week !== null ? ` · W${week}` : '';
+              })()}
             </span>
           </>
         ) : (
@@ -518,8 +593,21 @@ function EventTiles({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels
               {best.rank ? `#${best.rank}` : labels.noData}
             </span>
             <span className="block truncate text-[12.5px] font-bold text-ink sm:text-[14px]">{best.name ?? best.code}</span>
-            <span className="nums block truncate text-[11px] font-semibold text-dim sm:text-[12.5px]">
-              {best.wins}-{best.losses}-{best.ties} {'·'} {labels.awards} {recap.stats?.awards.length ?? 0}
+            <span className="mt-0.5 flex items-center justify-between gap-1.5">
+              <span className="nums truncate text-[11px] font-semibold text-dim sm:text-[12.5px]">
+                {best.wins}-{best.losses}-{best.ties}
+                {(() => {
+                  const week = weekOf(recap.season, best.date);
+                  return week !== null ? ` · W${week}` : '';
+                })()}
+              </span>
+              {best.awards.length > 0 && (
+                <span className="flex shrink-0 gap-1">
+                  {best.awards.map((badge) => (
+                    <AwardRibbon key={badge} badge={badge} />
+                  ))}
+                </span>
+              )}
             </span>
           </>
         ) : (
@@ -536,6 +624,20 @@ function Tile({ label, children }: { label: string; children: ReactNode }) {
       <span className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted sm:text-[11.5px]">{label}</span>
       <div className="mt-1 min-w-0">{children}</div>
     </div>
+  );
+}
+
+/** A small row of avatar + number, for the teams on one side of a match. */
+function TeamStrip({ teams, season }: { teams: { teamNumber: number }[]; season: number }) {
+  return (
+    <span className="flex items-center gap-1">
+      {teams.map((team) => (
+        <span key={team.teamNumber} className="flex items-center gap-1">
+          <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
+          <span className="nums text-[12.5px] font-bold text-ink">{team.teamNumber}</span>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -600,19 +702,27 @@ function TrendBox({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels }
 
           return (
             <div key={point.eventCode} className="flex min-w-0 flex-1 flex-col items-center">
-              <span className={cx('nums text-[16px] font-black', best ? 'text-crimsonText' : 'text-ink')}>
+              <span className={cx('nums text-[16px] font-black', best ? 'text-blush' : 'text-ink')}>
                 {fmt(point.opr, 1)}
               </span>
-              <div className="mt-1.5 flex h-[96px] w-full items-end border-b border-hairline sm:h-[124px]">
+              {/* Столбик рекорда светлее остальных -- так "лучший турнир" виден
+                  с одного взгляда, не читая чисел. Бейджи наград лежат прямо
+                  на столбике: это те же данные, что в блоке «Awards» выше, но
+                  здесь они отвечают на вопрос "что команда взяла именно тут",
+                  глядя на график. Форма ленточки -- как на реальных наградных
+                  лентах FIRST, а не просто пилюля. */}
+              <div className="mt-1.5 flex h-[96px] w-full flex-col-reverse items-center border-b border-hairline sm:h-[124px]">
                 <div
                   className={cx(
-                    'w-full rounded-t-lg transition-all duration-700',
-                    best
-                      ? 'bg-gradient-to-b from-[#ff5366] to-crimson shadow-[0_0_24px_rgba(232,56,79,0.35)]'
-                      : 'bg-gradient-to-b from-[#5b6878] to-[#39414c]',
+                    'relative flex w-full flex-col items-center gap-1 rounded-t-lg pt-1.5 transition-all duration-700',
+                    best ? 'bg-blush shadow-[0_0_20px_rgba(204,204,204,0.25)]' : 'bg-muted/70',
                   )}
-                  style={{ height: `${(((point.opr ?? 0) / peak) * 100).toFixed(1)}%` }}
-                />
+                  style={{ height: `${Math.max(((point.opr ?? 0) / peak) * 100, 14).toFixed(1)}%` }}
+                >
+                  {point.awards.map((badge) => (
+                    <AwardRibbon key={badge} badge={badge} />
+                  ))}
+                </div>
               </div>
               <span className="nums mt-1.5 w-full truncate text-center text-[11.5px] font-semibold text-dim">
                 {point.date ?? ''}
@@ -625,6 +735,24 @@ function TrendBox({ recap, labels }: { recap: SeasonRecap; labels: RecapLabels }
         })}
       </div>
     </div>
+  );
+}
+
+/** Бейдж награды в форме наградной ленты (вымпел с заострённым низом), а не пилюли.
+ * Цвет кодирует тип: альянсные награды (WIN/FIN) -- синий, Inspire -- золотой/оранжевый,
+ * остальные -- приглушённый серый. Цвета захардкожены как у остального recap-набора. */
+function AwardRibbon({ badge }: { badge: string }) {
+  const isAlliance = badge === 'WIN' || badge === 'FIN';
+  const isInspire = badge.startsWith('INSP');
+  const color = isAlliance ? '#3b82f6' : isInspire ? '#e0b84a' : '#6b6b6b';
+
+  return (
+    <span
+      className="inline-flex items-center justify-center px-1.5 pb-[3px] pt-[2px] text-[8px] font-extrabold uppercase leading-none tracking-[0.03em] text-void"
+      style={{ backgroundColor: color, clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%)' }}
+    >
+      {badge}
+    </span>
   );
 }
 

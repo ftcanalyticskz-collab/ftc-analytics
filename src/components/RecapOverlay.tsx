@@ -13,7 +13,16 @@ import { useEffect, useState, type ReactNode } from 'react';
  * Запорталено в `body`: панели на сайте используют `backdrop-blur`, а это
  * становится containing block для `position: fixed` внутри них.
  */
-export function RecapOverlay({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+export function RecapOverlay({
+  children,
+  onClose,
+  wide,
+}: {
+  children: ReactNode;
+  onClose: () => void;
+  /** Турнирный разбор несёт таблицы шире сезонной карточки -- `2xl` их обрезает. */
+  wide?: boolean;
+}) {
   /**
    * Разбор турнира решает открыться прямо в адресе (`?recap=1`), а не только
    * по клику на клиенте, как было у разбора сезона -- значит, этот компонент
@@ -67,7 +76,7 @@ export function RecapOverlay({ children, onClose }: { children: ReactNode; onClo
           верхний отступ только под safe-area), от `sm` и выше -- карточка
           с полями, как и раньше. */}
       <div
-        className="recap-in flex h-[100dvh] w-full flex-col overflow-y-auto pt-[env(safe-area-inset-top)] sm:my-auto sm:h-auto sm:max-w-2xl sm:pt-0"
+        className={`recap-in flex h-[100dvh] w-full flex-col overflow-y-auto pt-[env(safe-area-inset-top)] sm:my-auto sm:h-auto sm:pt-0 ${wide ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}`}
       >
         {children}
       </div>

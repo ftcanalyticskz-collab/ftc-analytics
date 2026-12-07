@@ -997,6 +997,8 @@ interface Dict {
     highlighted: string;
     /** Плашка на команде, которая прошла дальше с прошлого турнира. */
     alreadyAdvanced: string;
+    /** Куда ведёт продвижение с этого турнира -- подпись рядом с заголовком таблицы. */
+    advancesTo: string;
     /** Те же заголовки колонок, укороченные для узкого экрана. */
     shortQual: string;
     shortAlliance: string;
@@ -1415,7 +1417,7 @@ const en: Dict = {
   event: {
     watchStream: 'Watch stream',
     eventWebsite: 'Event website',
-    recapPng: 'Analysis',
+    recapPng: 'Wrapped',
     watchLive: 'Watch live',
     colMatch: 'Match',
     colWhen: 'When',
@@ -2247,6 +2249,7 @@ const en: Dict = {
     teamsInQual: '{count} teams in qualification',
     highlighted: 'highlighted: {count} advance to a higher-level event',
     alreadyAdvanced: 'already advanced',
+    advancesTo: 'Advances to {dest}',
     shortQual: 'QUAL',
     shortAlliance: 'ALLI',
     shortPlayoff: 'PLAY',

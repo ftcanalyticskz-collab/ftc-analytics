@@ -19,7 +19,8 @@ import { ForecastBoard } from '@/components/ForecastBoard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EventAdvancement } from '@/components/EventAdvancement';
 import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
-import { eventAdvances } from '@/lib/eventTypes';
+import { eventAdvances, advancesTo } from '@/lib/eventTypes';
+import { countryCode } from '@/lib/flags';
 import { AllianceSimulator } from '@/components/AllianceSimulator';
 import { CompareBoard } from '@/components/CompareBoard';
 import { ComparePicker } from '@/components/ComparePicker';
@@ -288,6 +289,9 @@ export default async function EventPage({ params, searchParams }: PageProps) {
     ADVANCE_SLOTS,
   );
 
+  /** Куда ведёт продвижение с этого турнира -- показывается рядом с таблицей Advance. */
+  const advanceDestination = advancesTo(event.type, countryCode(event.country));
+
 
   return (
     <main className="px-3 py-5 sm:px-5">
@@ -408,6 +412,8 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             alliances={alliances}
             season={season}
             closeHref={`/${season}/events/${code}?${recapQuery.toString()}`}
+            alreadyAdvanced={alreadyAdvanced}
+            slots={ADVANCE_SLOTS}
             t={t}
           />
         </EventRecapModal>
@@ -473,6 +479,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             names={new Map(teams.map((row) => [row.teamNumber, row.name ?? null]))}
             slots={ADVANCE_SLOTS}
             alreadyAdvanced={alreadyAdvanced}
+            destination={advanceDestination}
             season={season}
             t={t}
           />
