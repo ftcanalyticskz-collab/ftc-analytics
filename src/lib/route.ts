@@ -12,8 +12,20 @@ const SEASONLESS = new Set(['about', 'methodology', 'legal', 'api-docs', 'admin'
  * применяются здесь вместе, поэтому цепочки редиректов не возникает в
  * принципе: ответ сразу окончательный.
  */
+/**
+ * Языки, которые сайт раньше отдавал, а теперь нет -- `ru` снят, но старые
+ * ссылки на `/ru/...` разошлись (поиск, закладки) и приходят до сих пор.
+ * Без этого списка `ru` в начале пути принимался бы за обычный раздел
+ * страницы, а не за снятый язык, и склеивался бы в адрес вида
+ * `/en/2026/ru/2026` вместо того, чтобы просто уйти на английскую версию.
+ */
+const DROPPED_LANGS = new Set(['ru']);
+
 export function normalizePath(parts: string[], asked: string | null): string {
-  const withLang = LANGS.includes(parts[0] as (typeof LANGS)[number]) ? parts : [DEFAULT_LANG, ...parts];
+  const withoutDroppedLang = DROPPED_LANGS.has(parts[0] ?? '') ? parts.slice(1) : parts;
+  const withLang = LANGS.includes(withoutDroppedLang[0] as (typeof LANGS)[number])
+    ? withoutDroppedLang
+    : [DEFAULT_LANG, ...withoutDroppedLang];
   const [lang, second, ...rest] = withLang;
 
   // Страницы без сезона -- «О проекте», админка -- трогать нечем.
