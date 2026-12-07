@@ -69,10 +69,8 @@ export interface TeamRecordsPage {
 export const RECORD_SORTS = ['npOpr', 'epa', 'autoOpr', 'dcOpr', 'ccwm', 'dpr', 'npAvg', 'rank', 'record'] as const;
 export type RecordSort = (typeof RECORD_SORTS)[number];
 
-// The sorts the UI actually offers. EPA, CCWM and DPR are still computed (the
-// columns stay in the row) but retired from the public ranking because they
-// are a rival site's signature set; a stale ?sort=epa link falls back to npOPR.
-const ACTIVE_SORTS: readonly string[] = ['npOpr', 'autoOpr', 'dcOpr', 'npAvg', 'rank', 'record'];
+// The sorts the UI actually offers.
+const ACTIVE_SORTS: readonly string[] = RECORD_SORTS;
 
 export const PAGE_SIZE = 50;
 

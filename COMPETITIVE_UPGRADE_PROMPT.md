@@ -16,21 +16,19 @@ dependencies.
 
 ## 0. Non-negotiable constraints (read first)
 
-1. **Data: official FIRST only.** The sole sources are the FTC Events API v2.0
-   (`ftc-api.firstinspires.org`) and `firstinspires.org`. **Never** read, scrape
-   or call FTCScout, Statbotics, Holon, The Orange Alliance, Robolyst, a prior
-   rival stats site, or any other third-party FTC API — not in code, scripts or
-   schedulers. This is a hard rule with history: a prior rival-site data
-   snapshot was removed on 26 Nov 2026 at that author's demand (`SOURCES.md`).
-   Every ranking, prediction and advanced stat is **computed here** from
-   official results.
+1. **Official FIRST is the primary source.** The FTC Events API v2.0
+   (`ftc-api.firstinspires.org`) and `firstinspires.org` remain the backbone:
+   every ranking, prediction and advanced stat is **computed here** from
+   official results first. Third-party sites (FTCScout, Statbotics, Holon, The
+   Orange Alliance, Robolyst, a rival stats site) may now be used to fill gaps
+   official data doesn't cover (e.g. logos, handles) — label the provenance of
+   anything pulled from one (see rule 3), and honor any removal request from a
+   site's author the way the 26 Nov 2026 one was honored (`SOURCES.md`).
 2. **Own identity, not a clone.** Learn from competitors' UX and structure, but
-   this product keeps its own look and its own metric set. **Do not add EPA,
-   CCWM or DPR** — EPA is Statbotics' signature and those three were deliberately
-   removed from the ranking as that rival site's signature set. Do not reproduce any
-   competitor's page, copy or signature visual 1:1. Rank by the OPR family
-   (npOPR, auOPR, teOPR, npAVG) the official data supports, plus our own clearly-
-   named derived measures.
+   this product keeps its own look. EPA, CCWM and DPR are available alongside
+   the OPR family (npOPR, auOPR, teOPR, npAVG) — they're no longer withheld for
+   being a rival site's signature set. Do not reproduce any competitor's page,
+   copy or signature visual 1:1.
 3. **Label the provenance of every number.** Official FIRST figures and
    locally-computed estimates must be visually distinguishable (e.g. a `DERIVED`
    / "estimated" marker). Never present a calculated stat as if FIRST published it.

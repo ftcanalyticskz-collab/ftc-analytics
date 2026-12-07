@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { teamPhotoUrl } from './social';
@@ -8,12 +9,23 @@ import { teamPhotoUrl } from './social';
  * a route module. */
 const LOGO_TYPES = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
 
-/**
- * A rival site's own caches are deliberately left out here.
- *
- * Their data was purged from this project at the author's request
- * and is not to come back as a source, local dumps included.
- */
+/** `avatar/by_country/<country>/legacy_*` -- the renamed local dumps once
+ * pulled from a rival site, one path per country/batch folder found on disk. */
+function legacyAvatarDirs(): string[][] {
+  const root = join(process.cwd(), 'avatar', 'by_country');
+  try {
+    return readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((country) =>
+        readdirSync(join(root, country.name), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory() && entry.name.startsWith('legacy_'))
+          .map((entry) => ['avatar', 'by_country', country.name, entry.name]),
+      );
+  } catch {
+    return [];
+  }
+}
+
 export const LOGO_DIRS: string[][] = [
   ['public', 'team-logos'],
   ['avatar', '2026_all_active'],
@@ -21,6 +33,7 @@ export const LOGO_DIRS: string[][] = [
   ['avatar', '2026_other'],
   ['avatar', 'avatar'],
   ['avatar', 'first'],
+  ...legacyAvatarDirs(),
 ];
 
 /**

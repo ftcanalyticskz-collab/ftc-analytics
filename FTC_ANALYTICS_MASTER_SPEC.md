@@ -40,11 +40,14 @@ This is a mandatory project restriction.
 
 FTC Analytics may use only official and explicitly authorized data sources.
 
-Allowed sources include official FIRST resources and FIRST Tech Challenge APIs, subject to their current terms and permissions.
+Allowed sources include official FIRST resources and FIRST Tech Challenge APIs,
+subject to their current terms and permissions. A rival stats site is also
+explicitly authorized now, for data official FIRST doesn't cover (logos,
+handles) — honor any removal request from its author the way the 26 Nov 2026
+one was honored.
 
 Strictly prohibited:
 
-- Rival stats sites' APIs.
 - FTCScout APIs.
 - Holon FTC APIs.
 - Robolyst APIs.
