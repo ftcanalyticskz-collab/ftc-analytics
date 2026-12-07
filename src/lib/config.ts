@@ -60,7 +60,7 @@ export const config = {
   },
 
   ttl: {
-    live: int(process.env.LIVE_TTL_SECONDS, 15),
+    live: int(process.env.LIVE_TTL_SECONDS, 25),
     static: int(process.env.STATIC_TTL_SECONDS, 900),
     /**
      * The whole-season team registry -- ~15,000 teams across 31 paginated
