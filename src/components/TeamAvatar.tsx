@@ -22,7 +22,10 @@ export function TeamAvatar({
     <img
       // No season in the URL: the route never read it, and a query string
       // that varies per season split the cache for the same picture.
-      src={`/api/avatar/${teamNumber}`}
+      // `?v=` is the one exception -- a single fixed value, bumped only to
+      // force every edge node to drop what it cached before a bulk logo
+      // change, not to vary per request.
+      src={`/api/avatar/${teamNumber}?v=2`}
       width={size}
       height={size}
       alt=""
