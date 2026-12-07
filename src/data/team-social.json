@@ -1,5 +1,5 @@
 {
-  "takenAt": "2026-12-06",
+  "takenAt": "2026-12-07",
   "note": "Источник записей -- официальный реестр команд FIRST (/{season}/teams), поле website, которое команда заполняет сама при регистрации; хэндл берётся только из ссылки на instagram.com. Собирается scripts/fetch-team-social.mjs. Прежний снимок (3663 хэндла и 7502 фотографии) пришёл с чужого сайта-агрегатора и удалён 26 ноября 2026 по требованию их автора; копия лежит в .backup/ вне гита как доказательство, а не как источник. 6 декабря 2026 владелец проекта отдельно попросил добавить аватарки и Instagram-хэндлы для команд Казахстана, у которых их не было: 49 аватарок сохранены файлами в public/team-logos, 42 хэндла добавлены с источником `team directory page` и `verified: false` -- их ещё никто не сверял вручную. verified остаётся false, пока запись не сверил человек. photos -- официальные аватарки команд с портала FIRST: полный список сезона публикует сам FIRST одним CSS-спрайтом (ftc-scoring.firstinspires.org/avatars/composed/{сезон+1}.css), который подключён к каждой странице команды на ftc-events.firstinspires.org. Собирает scripts/fetch-team-avatars.mjs.",
   "handles": {
     "1": {
@@ -8108,6 +8108,13 @@
       "takenAt": "2026-12-01",
       "verified": false
     },
+    "39033": {
+      "value": "syntor39033",
+      "source": "connect.ustem.kz team page",
+      "url": "https://connect.ustem.kz/teams/simpapa",
+      "takenAt": "2026-12-07",
+      "verified": false
+    },
     "39076": {
       "value": "rmhs_spartans",
       "source": "team website",
@@ -8218,6 +8225,13 @@
       "source": "team directory page",
       "url": "https://instagram.com/ftc_kibo",
       "takenAt": "2026-12-06",
+      "verified": false
+    },
+    "39798": {
+      "value": "htadarwinteam",
+      "source": "connect.ustem.kz team page",
+      "url": "https://connect.ustem.kz/teams/darvin-team",
+      "takenAt": "2026-12-07",
       "verified": false
     },
     "39802": {
