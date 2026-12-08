@@ -19,6 +19,7 @@ import { ForecastBoard } from '@/components/ForecastBoard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EventAdvancement } from '@/components/EventAdvancement';
 import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
+import { getOfficialAdvancement } from '@/lib/officialAdvancement';
 import { eventAdvances, advancesTo } from '@/lib/eventTypes';
 import { countryCode } from '@/lib/flags';
 import { AllianceSimulator } from '@/components/AllianceSimulator';
@@ -275,19 +276,28 @@ export default async function EventPage({ params, searchParams }: PageProps) {
     : '--';
 
   /**
-   * Сколько мест турниру выделено.
+   * Сколько мест турниру выделено, и кто уже прошёл.
    *
-   * Четыре -- обычная квота отборочного; точное число зависит от региона, и
-   * провайдер его не публикует. Вынесено в константу, чтобы тот же счёт шёл и
-   * в расчёт прошлых турниров.
+   * Официальный отчёт о продвижении (ftc-events.firstinspires.org) публикует
+   * оба числа напрямую -- считать самим смысла нет, когда есть готовый ответ
+   * того же FIRST. Он же и правит давний изъян: мы предполагали четыре места
+   * для любого турнира, а на деле их число у каждого региона своё (например,
+   * у St. Catharines Qualifier 2026 -- три, не четыре), и без ручной отметки
+   * в админке таблица Advance молча врала. Админ сильнее официального отчёта
+   * (ставит точное число, когда знает его раньше сайта), а наш старый расчёт
+   * по прошлым турнирам -- запасной вариант, когда сайт недоступен или ещё не
+   * опубликовал отчёт для этого турнира.
    */
-  const ADVANCE_SLOTS = override.slots ?? 4;
+  const official = await getOfficialAdvancement(season, code).catch(() => null);
+  const ADVANCE_SLOTS = override.slots ?? official?.slots ?? 4;
 
-  const alreadyAdvanced = await teamsAlreadyAdvanced(
-    season,
-    { code: event.code, start: event.startDate, state: event.state, country: event.country },
-    ADVANCE_SLOTS,
-  );
+  const alreadyAdvanced =
+    official?.alreadyAdvanced ??
+    (await teamsAlreadyAdvanced(
+      season,
+      { code: event.code, start: event.startDate, state: event.state, country: event.country },
+      ADVANCE_SLOTS,
+    ));
 
   /** Куда ведёт продвижение с этого турнира -- показывается рядом с таблицей Advance. */
   const advanceDestination = advancesTo(event.type, countryCode(event.country));
