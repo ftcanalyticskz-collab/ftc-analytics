@@ -169,7 +169,7 @@ export function SeasonRecapCard({
   const others = seasons.filter((entry) => entry !== season);
 
   return (
-    <section className="relative overflow-hidden rounded-xl border border-hairline bg-void shadow-2xl">
+    <section className="relative shrink-0 overflow-hidden rounded-xl border border-hairline bg-void shadow-2xl">
       <Backdrop />
 
       <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">

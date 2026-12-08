@@ -156,7 +156,7 @@ export function EventRecapPanel({
       : event.startDate ?? '';
 
   return (
-    <section className="mx-auto mb-4 max-w-2xl overflow-hidden rounded-xl p-2.5 sm:p-3.5" style={{ background: '#0d0d0d', color: D.ink }}>
+    <section className="mx-auto mb-4 max-w-2xl shrink-0 overflow-hidden rounded-xl p-2.5 sm:p-3.5" style={{ background: '#0d0d0d', color: D.ink }}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex shrink-0 flex-col items-start gap-1.5">
           <span className="text-[12.5px] font-extrabold tracking-[-0.01em]">
