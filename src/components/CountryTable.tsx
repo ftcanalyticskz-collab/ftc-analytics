@@ -207,20 +207,25 @@ export function CountryTable({
                         <span className="hidden min-w-0 max-w-[11rem] truncate text-muted sm:inline">
                           {row.best.name ?? ''}
                         </span>
-                        <span className="nums ml-auto pl-2 font-bold text-ink">{fmt(row.best.npOpr, 0)}</span>
                       </LocaleLink>
                     ) : (
                       <span className="text-dim">--</span>
                     )}
                   </td>
 
-                  <td className="nums hidden px-1.5 py-1.5 text-right md:table-cell sm:px-3 sm:py-2">
+                  <td className="nums hidden py-1.5 pl-1.5 pr-1 text-right md:table-cell sm:py-2 sm:pl-3 sm:pr-2">
                     {row.worldsQuota ? (
                       <span
                         className="font-bold text-ink"
                         title={`${row.worldsQuota.total} slots total, Houston and Premier Events combined`}
                       >
                         {row.worldsQuota.houston}
+                        {!!row.worldsQuota.change && (
+                          <span className={cx('ml-1 font-semibold', row.worldsQuota.change > 0 ? 'text-emerald' : 'text-blush')}>
+                            {row.worldsQuota.change > 0 ? '▲' : '▼'}
+                            {Math.abs(row.worldsQuota.change)}
+                          </span>
+                        )}
                       </span>
                     ) : (
                       <span className="text-dim">--</span>
@@ -261,7 +266,8 @@ function Head({
     <th
       title={hint}
       className={cx(
-        'px-1.5 py-1 font-semibold sm:px-3 sm:py-2',
+        column === 'quota' ? 'pl-1.5 pr-1 sm:pl-3 sm:pr-2' : 'px-1.5 sm:px-3',
+        'py-1 font-semibold sm:py-2',
         align === 'left' ? 'text-left' : 'text-right',
         hide === 'sm' && 'hidden sm:table-cell',
         hide === 'md' && 'hidden md:table-cell',
