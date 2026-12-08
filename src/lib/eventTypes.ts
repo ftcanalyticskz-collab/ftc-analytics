@@ -190,6 +190,20 @@ export function isNationalChampionshipType(value: string | null | undefined): bo
   return !!value && canonical(value) === 'championship';
 }
 
+/**
+ * National or Premier championship -- the two types whose own Advance tab is
+ * meant to answer "who gets a Houston seat", not "who gets to the next
+ * regional step". Often split into divisions that the official site never
+ * publishes a report for on their own code, only under the parent's -- and
+ * for a country FIRST has not yet published a quota for, there is no number
+ * at all to fall back on. Until that is solid, the tab is better hidden here
+ * than shown with a number nobody can vouch for.
+ */
+export function isChampionshipLevel(value: string | null | undefined): boolean {
+  const level = canonical(value ?? '');
+  return level === 'championship' || level === 'premier';
+}
+
 /** The short code FIRST uses on a schedule: QT, LM, FCMP. */
 const SHORT_CODE: Record<string, string> = {
   firstchampionship: 'FCMP',

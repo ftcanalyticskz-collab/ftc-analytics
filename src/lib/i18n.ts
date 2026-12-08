@@ -989,6 +989,8 @@ interface Dict {
     note: string;
     empty: string;
     tab: string;
+    /** Показывается вместо таблицы на чемпионатах, пока квота на Хьюстон не надёжна. */
+    unavailable: string;
     /** Из чего складываются очки -- подпись под таблицей. */
     scale: string;
     colQual: string;
@@ -2246,6 +2248,7 @@ const en: Dict = {
     note: 'Section 4 of the Competition Manual: teams are ranked by the advancement points they earned at this event, and the top ones take the slots the event was allocated. How many slots that is depends on the region; four is the usual number for a qualifier. Teams that already advanced from an earlier event in the same region are skipped: a slot goes to a team, not to an event.',
     empty: 'This event has no qualification results yet.',
     tab: 'Advance',
+    unavailable: 'Temporarily unavailable. A championship’s real Houston quota is not something we can reliably compute yet — check back once FIRST publishes it.',
     scale: 'Table 4-1: qualification points follow the manual’s inverse-error-function curve, 16 down to 2 by rank; an alliance lead and the team it drafts both get 21 minus the pick order; 40 / 20 / 10 / 5 for the top four playoff finishes; 60 / 30 / 15 for Inspire and 12 / 6 / 3 for every other judged team award.',
     colQual: 'Qual',
     colAlliance: 'Alliance',

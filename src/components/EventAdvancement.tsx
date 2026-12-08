@@ -31,6 +31,7 @@ export function EventAdvancement({
   alreadyAdvanced,
   destination,
   season,
+  unavailable,
   t,
 }: {
   awards: AwardRow[];
@@ -48,8 +49,18 @@ export function EventAdvancement({
   /** Куда ведёт продвижение с этого турнира -- null, если он сам никуда не ведёт. */
   destination?: string | null;
   season: number;
+  /** Чемпионат: своя квота на Хьюстон у нас пока не надёжна -- таблица скрыта. */
+  unavailable?: boolean;
   t: Dict;
 }) {
+  if (unavailable) {
+    return (
+      <Panel title={t.advance.title}>
+        <Empty>{t.advance.unavailable}</Empty>
+      </Panel>
+    );
+  }
+
   const points = advancePoints({ awards, alliances, matches, ranking: rankedTeams });
 
   if (points.length === 0) {

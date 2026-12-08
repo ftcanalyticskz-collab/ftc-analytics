@@ -20,7 +20,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { EventAdvancement } from '@/components/EventAdvancement';
 import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
 import { getOfficialAdvancement } from '@/lib/officialAdvancement';
-import { eventAdvances, advancesTo } from '@/lib/eventTypes';
+import { eventAdvances, advancesTo, isChampionshipLevel } from '@/lib/eventTypes';
 import { countryCode } from '@/lib/flags';
 import { AllianceSimulator } from '@/components/AllianceSimulator';
 import { CompareBoard } from '@/components/CompareBoard';
@@ -499,6 +499,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             alreadyAdvanced={alreadyAdvanced}
             destination={advanceDestination}
             season={season}
+            unavailable={isChampionshipLevel(event.type)}
             t={t}
           />
         </TabPanel>

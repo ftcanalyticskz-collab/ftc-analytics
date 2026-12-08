@@ -2,7 +2,7 @@ import { LocaleLink } from '@/components/LocaleLink';
 import { advancePoints } from '@/lib/advancePoints';
 import { allianceRole, awardMeta } from '@/lib/awards';
 import { seasonInfo } from '@/lib/seasons';
-import { eventTypeLabel, advancesTo } from '@/lib/eventTypes';
+import { eventTypeLabel, advancesTo, isChampionshipLevel } from '@/lib/eventTypes';
 import { countryCode } from '@/lib/flags';
 import { fill } from '@/lib/i18n';
 import { weekOf } from '@/lib/seasonWeeks';
@@ -238,7 +238,7 @@ export function EventRecapPanel({
 
       {judged.length > 0 && <InspireCard judged={judged} names={names} season={season} event={event} />}
 
-      {queue.length > 0 && (
+      {queue.length > 0 && !isChampionshipLevel(event.type) && (
         <AdvanceTable
           rows={queue}
           teamByNumber={teamByNumber}
