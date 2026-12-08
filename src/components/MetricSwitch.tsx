@@ -28,9 +28,6 @@ const METRICS: { id: RecordSort; label: string }[] = [
   { id: 'autoOpr', label: 'auOPR' },
   { id: 'dcOpr', label: 'teOPR' },
   { id: 'npAvg', label: 'npAVG' },
-  { id: 'epa', label: 'EPA' },
-  { id: 'ccwm', label: 'CCWM' },
-  { id: 'dpr', label: 'DPR' },
 ];
 
 export function MetricSwitch({
