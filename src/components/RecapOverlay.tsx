@@ -76,7 +76,7 @@ export function RecapOverlay({
           затемнённый фон по краям, как маленькое фото, а не разбор во весь
           экран. */}
       <div
-        className={`recap-in flex max-h-[85dvh] w-full flex-col overflow-y-auto rounded-xl ${wide ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}`}
+        className={`recap-in flex max-h-[94dvh] w-full flex-col overflow-y-auto rounded-xl ${wide ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}`}
       >
         {children}
       </div>
