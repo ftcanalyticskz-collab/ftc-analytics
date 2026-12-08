@@ -24,12 +24,16 @@ const FONTS = {
    * русские названия команд подхватит PT Sans Bold из того же набора.
    */
   heavy: 'https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf',
+  /** Manrope -- шрифт карточки Team Card Wrapped (референс-шаблон). Без
+   * кириллицы: Satori подберёт недостающие глифы из PT Sans, тоже в наборе. */
+  manropeBold: 'https://fonts.gstatic.com/s/manrope/v23/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk4aE-_F.ttf',
+  manropeExtraBold: 'https://fonts.gstatic.com/s/manrope/v23/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk59E-_F.ttf',
 } as const;
 
 export interface RecapFont {
   name: string;
   data: ArrayBuffer;
-  weight: 400 | 700;
+  weight: 400 | 700 | 800;
   style: 'normal';
 }
 
@@ -49,11 +53,13 @@ async function load(url: string): Promise<ArrayBuffer | null> {
  * системным шрифтом, но выйдет. Падать из-за шрифта тут нечему.
  */
 export async function recapFonts(): Promise<RecapFont[]> {
-  const [text, bold, display, heavy] = await Promise.all([
+  const [text, bold, display, heavy, manropeBold, manropeExtraBold] = await Promise.all([
     load(FONTS.text),
     load(FONTS.bold),
     load(FONTS.display),
     load(FONTS.heavy),
+    load(FONTS.manropeBold),
+    load(FONTS.manropeExtraBold),
   ]);
 
   const fonts: RecapFont[] = [];
@@ -61,6 +67,8 @@ export async function recapFonts(): Promise<RecapFont[]> {
   if (bold) fonts.push({ name: 'PT Sans', data: bold, weight: 700, style: 'normal' });
   if (display) fonts.push({ name: 'Anton', data: display, weight: 400, style: 'normal' });
   if (heavy) fonts.push({ name: 'Archivo', data: heavy, weight: 400, style: 'normal' });
+  if (manropeBold) fonts.push({ name: 'Manrope', data: manropeBold, weight: 700, style: 'normal' });
+  if (manropeExtraBold) fonts.push({ name: 'Manrope', data: manropeExtraBold, weight: 800, style: 'normal' });
   return fonts;
 }
 

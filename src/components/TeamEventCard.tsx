@@ -620,31 +620,29 @@ function BestMatch({
   );
 }
 
-/** Столбец таблицы «лучшее за сезон»: где считали и сколько там команд. */
-function Head({ label, total }: { label: string; total: number | null }) {
+/**
+ * Столбец таблицы «лучшее за сезон»: место среди команд одного охвата
+ * (мир / страна / регион), со счётом участников над ним и чертой слева --
+ * так колонки читаются как ряд, а не как случайный список чисел.
+ */
+function RankCol({ label, total, rank }: { label: string; total: number | null; rank: number | null }) {
   return (
-    <th className="pb-1 text-left font-normal">
+    <div className="min-w-0 border-l pl-3 text-center" style={{ borderColor: CARD.edge }}>
       <span
-        className="text-[10px] font-bold uppercase tracking-[0.12em]"
+        className="text-[11.5px] font-bold uppercase tracking-[0.1em]"
         style={{ color: CARD.muted }}
       >
         {label}
+        {total !== null && (
+          <span className="nums ml-1 normal-case tracking-normal" style={{ color: CARD.faint }}>
+            {total}
+          </span>
+        )}
       </span>
-      {total !== null && (
-        <span className="nums ml-1.5 text-[11px]" style={{ color: CARD.faint }}>
-          {total}
-        </span>
-      )}
-    </th>
-  );
-}
-
-/** Клетка с местом. */
-function Place({ rank }: { rank: number | null }) {
-  return (
-    <td className="nums py-1.5 text-[20px] font-extrabold" style={{ color: CARD.ink }}>
-      {rank ? `#${rank}` : '--'}
-    </td>
+      <span className="nums mt-1.5 block text-[26px] font-extrabold leading-none" style={{ color: CARD.ink }}>
+        {rank ? `#${rank}` : '--'}
+      </span>
+    </div>
   );
 }
 
@@ -937,18 +935,31 @@ function EventRecap({
             >
               <ResultStrip views={quals} />
 
-              <div className="mt-2.5 grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">
-                <div className="flex items-start gap-3">
-                  <Big value={rankText} label={t.event.rpRank} />
-                  <div className="mt-[14px] min-w-0 flex-1 space-y-0.5">
+              {/* Четыре колонки, каждая со своей чертой слева: место в RP,
+                  место по OPR, сами показатели OPR, жребий -- так видно, что
+                  это четыре разных ответа, а не один блок цифр. */}
+              <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+                <div className="min-w-0">
+                  <Cap>{t.event.rpRank}</Cap>
+                  <span className="nums mt-1.5 block text-[26px] font-extrabold leading-none" style={{ color: CARD.accent }}>
+                    {rankText}
+                  </span>
+                  <div className="mt-1.5 space-y-0.5">
                     <Line label={t.event.avgRp} value={rpPerMatch !== null ? fmt(rpPerMatch, 2) : '--'} />
                     <Line label={t.event.avgTotal} value={avgQual !== null ? fmt(avgQual, 0) : '--'} />
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <Big value={fmt(performance?.opr ?? null, 0)} label="npOPR" sub={oprRankText} />
-                  <div className="mt-[14px] min-w-0 flex-1 space-y-0.5">
+                <div className="min-w-0 border-l pl-4" style={{ borderColor: CARD.edge }}>
+                  <Cap>{t.event.oprRank}</Cap>
+                  <span className="nums mt-1.5 block text-[26px] font-extrabold leading-none" style={{ color: CARD.ink }}>
+                    {oprRankText ? oprRankText.replace('#', '').replace(' / ', '/') : '--'}
+                  </span>
+                </div>
+
+                <div className="min-w-0 border-l pl-4" style={{ borderColor: CARD.edge }}>
+                  <div className="space-y-0.5">
+                    <Line label="npOPR" value={fmt(performance?.opr ?? null, 0)} />
                     <Line label="auOPR" value={fmt(performance?.autoOpr ?? null, 0)} />
                     <Line label="teOPR" value={fmt(performance?.teleOpr ?? null, 0)} />
                     <Line label={t.event.matches} value={String(quals.length)} />
@@ -956,10 +967,10 @@ function EventRecap({
                 </div>
 
                 {schedule && (
-                  <div className="min-w-0">
+                  <div className="min-w-0 border-l pl-4" style={{ borderColor: CARD.edge }}>
                     <Cap>{t.event.schedLabel}</Cap>
                     <span
-                      className="mt-1 inline-block rounded-full px-2.5 py-1 text-[13px] font-extrabold"
+                      className="mt-1.5 inline-block rounded-full px-2.5 py-1 text-[13px] font-extrabold"
                       style={{ background: schedule.bg, color: schedule.ink }}
                       title={fill(t.event.schedHint, {
                         opp: fmt(facedOpr, 0),
@@ -968,7 +979,7 @@ function EventRecap({
                     >
                       {schedule.word}
                     </span>
-                    <span className="nums mt-0.5 block text-[11.5px]" style={{ color: CARD.muted }}>
+                    <span className="nums mt-1 block text-[11.5px]" style={{ color: CARD.muted }}>
                       {fmt(facedOpr, 0)}
                       <span className="mx-1" style={{ color: CARD.faint }}>
                         vs
@@ -1006,21 +1017,26 @@ function EventRecap({
             >
               <ResultStrip views={playoffs} />
 
-              <div className="mt-2.5 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
+              <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
                 <Big
                   value={fmt(avgPlayoff, 0)}
                   label={t.event.avgTotalPts}
                   sub={`${playoffs.length} · ${t.event.matches}`}
                 />
                 {synergy !== null && (
-                  <Big
-                    value={`${fmt(synergy, 2)}×`}
-                    label={t.event.synergy}
-                    sub={avgQual !== null ? `${t.event.avgTotal} ${fmt(avgQual, 0)}` : null}
-                  />
+                  <div className="min-w-0 border-l pl-4" style={{ borderColor: CARD.edge }}>
+                    <Big
+                      value={`${fmt(synergy, 2)}×`}
+                      label={t.event.synergy}
+                      sub={avgQual !== null ? `${t.event.avgTotal} ${fmt(avgQual, 0)}` : null}
+                    />
+                  </div>
                 )}
                 {partners.size > 0 && (
-                  <div className="col-span-2 min-w-0 sm:col-span-1">
+                  <div
+                    className="col-span-2 min-w-0 border-t pt-3 sm:col-span-1 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"
+                    style={{ borderColor: CARD.edge }}
+                  >
                     <Cap>{t.event.alliancePartners}</Cap>
                     <ul className="mt-0.5 space-y-0.5">
                       {[...partners.entries()].slice(0, 3).map(([number, name]) => (
@@ -1066,59 +1082,54 @@ function EventRecap({
                 </span>
               }
             >
-              {/* Показатель по строкам, где он посчитан -- по столбцам.
-                  Четырьмя отдельными числами было непонятно, что #9, #1 и #1
-                  относятся к одному и тому же npOPR. */}
-              <table className="w-full text-left">
-                <thead>
-                  <tr>
-                    <th className="pb-1 pr-3 font-normal" />
-                    <Head label={t.event.world} total={seasonBest.world.total} />
-                    <Head
-                      label={seasonBest.country.name ?? t.events.country}
-                      total={seasonBest.country.total}
-                    />
-                    <Head
-                      label={seasonBest.region.name ?? t.events.stateRegion}
-                      total={seasonBest.region.total}
-                    />
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-t" style={{ borderColor: CARD.edge }}>
-                    <th className="py-1.5 pr-3 text-left align-middle font-normal">
-                      <span
-                        className="nums block text-[23px] font-extrabold leading-none"
-                        style={{ color: CARD.accent }}
-                      >
-                        {fmt(seasonBest.opr, 0)}
-                      </span>
-                      <Cap>npOPR</Cap>
-                    </th>
-                    <Place rank={seasonBest.world.rank} />
-                    <Place rank={seasonBest.country.rank} />
-                    <Place rank={seasonBest.region.rank} />
-                  </tr>
-                  <tr className="border-t" style={{ borderColor: CARD.edge }}>
-                    <th colSpan={4} className="py-1.5 text-left font-normal">
-                      <span className="nums text-[13px] font-bold" style={{ color: CARD.ink }}>
-                        {fmt(seasonBest.autoOpr, 0)}{' '}
-                        <span style={{ color: CARD.muted }}>auOPR</span>
-                      </span>
-                      <span className="nums ml-3 text-[13px] font-bold" style={{ color: CARD.ink }}>
-                        {fmt(seasonBest.teleOpr, 0)}{' '}
-                        <span style={{ color: CARD.muted }}>teOPR</span>
-                      </span>
-                      {seasonBest.bestMatch !== null && (
-                        <span className="nums ml-4 text-[13px] font-bold" style={{ color: CARD.ink }}>
-                          {fmt(seasonBest.bestMatch, 0)}{' '}
-                          <span style={{ color: CARD.muted }}>{t.event.highestMatchScore}</span>
-                        </span>
-                      )}
-                    </th>
-                  </tr>
-                </tbody>
-              </table>
+              {/* npOPR крупно слева, места -- тремя колонками справа, каждая
+                  со своей чертой: так видно, что #9, #1 и #1 -- места одного
+                  и того же числа, а не три разных показателя. */}
+              <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4">
+                <div className="min-w-0 pr-3">
+                  <span
+                    className="nums block text-[30px] font-extrabold leading-none"
+                    style={{ color: CARD.accent }}
+                  >
+                    {fmt(seasonBest.opr, 0)}
+                  </span>
+                  <Cap>npOPR</Cap>
+                </div>
+                <RankCol label={t.event.world} total={seasonBest.world.total} rank={seasonBest.world.rank} />
+                <RankCol
+                  label={seasonBest.country.name ?? t.events.country}
+                  total={seasonBest.country.total}
+                  rank={seasonBest.country.rank}
+                />
+                <RankCol
+                  label={seasonBest.region.name ?? t.events.stateRegion}
+                  total={seasonBest.region.total}
+                  rank={seasonBest.region.rank}
+                />
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 border-t pt-2.5" style={{ borderColor: CARD.edge }}>
+                <span className="text-[15px] font-bold" style={{ color: CARD.ink }}>
+                  <b className="nums text-[18px]" style={{ color: CARD.accent }}>
+                    {fmt(seasonBest.autoOpr, 0)}
+                  </b>{' '}
+                  <span style={{ color: CARD.muted }}>auOPR</span>
+                </span>
+                <span className="text-[15px] font-bold" style={{ color: CARD.ink }}>
+                  <b className="nums text-[18px]" style={{ color: CARD.accent }}>
+                    {fmt(seasonBest.teleOpr, 0)}
+                  </b>{' '}
+                  <span style={{ color: CARD.muted }}>teOPR</span>
+                </span>
+                {seasonBest.bestMatch !== null && (
+                  <span className="text-[15px] font-bold" style={{ color: CARD.ink }}>
+                    <b className="nums text-[18px]" style={{ color: CARD.accent }}>
+                      {fmt(seasonBest.bestMatch, 0)}
+                    </b>{' '}
+                    <span style={{ color: CARD.muted }}>{t.event.highestMatchScore}</span>
+                  </span>
+                )}
+              </div>
             </RecapBlock>
           )}
         </div>

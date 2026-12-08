@@ -29,12 +29,9 @@ import {
  * ленте он пролежит год, и без даты в заголовке через месяц его не отличить от
  * свежего. Неделя в шапке -- не украшение, а срок годности.
  *
- * Раскладка «герой и список», а не ровная таблица. Десять одинаковых строк не
- * сообщают ничего: пост в ленте смотрят секунду, и за эту секунду он обязан
- * выдать один факт -- кто первый и насколько оторвался. Поэтому сверху стоит
- * заголовок-вывод, под ним первая команда вдвое крупнее остальных, и только
- * потом шесть компактных строк. Вывод считается из тех же чисел, что и
- * таблица: придумывать нечего.
+ * Раскладка -- ровная таблица, десять одинаковых строк на слайд, без героя:
+ * так читается как бланк, а не как геройская карточка, и ровно десять строк
+ * умещаются в три слайда без остатка -- «топ-30», а не «топ-24 плюс хвост».
  *
  * Регион берётся параметром, чтобы тем же маршрутом делать и мировой рейтинг,
  * и рейтинг страны: «кто первый в Казахстане» -- это тот же пост, просто с
@@ -43,8 +40,8 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Герой плюс семь строк: ровно столько занимает холст между шапкой и сноской. */
-const ROWS = 8;
+/** Десять строк на слайд: три слайда -- ровно топ-30. */
+const ROWS = 10;
 
 /**
  * Флаг строки: страна, а для США ещё и штат -- как на бланке.
@@ -140,25 +137,7 @@ export async function GET(
   // на первом, и картинки подряд врали бы о масштабе.
   const best = ranked[0]?.npOpr ?? 1;
   const worldwide = region === 'All';
-  const where = worldwide ? 'the world' : regionName(region);
 
-  /**
-   * Герой -- только на первом слайде.
-   *
-   * На втором и третьем первая строка слайда ничем не выдающаяся: это
-   * восьмая команда рейтинга, и поднимать её до героя значило бы врать.
-   */
-  const hero = slide === 1 ? rows[0] : null;
-  const rest = hero ? rows.slice(1) : rows;
-
-  /**
-   * Заголовок -- вывод, а не название рубрики.
-   *
-   * На первом слайде это отрыв лидера: единственное число, ради которого пост
-   * стоит открыть. На остальных -- какие места показаны, потому что никакого
-   * вывода в середине таблицы нет.
-   */
-  const lead = hero && ranked[1]?.npOpr != null ? (hero.npOpr ?? 0) - (ranked[1].npOpr ?? 0) : null;
   const firstPlace = (rows[0]?.place ?? (slide - 1) * ROWS + 1);
   const lastPlace = (rows[rows.length - 1]?.place ?? firstPlace + rows.length - 1);
 
@@ -181,66 +160,27 @@ export async function GET(
         <div
           style={{
             display: 'flex',
-            fontSize: 62,
+            fontSize: 50,
             fontFamily: 'Archivo',
             color: C.onDark,
             lineHeight: 1.0,
             textTransform: 'uppercase',
-            marginTop: 34,
+            marginTop: 30,
           }}
         >
-          {hero && lead !== null ? (
-            <span style={{ display: 'flex', flexWrap: 'wrap' }}>
-              <span>{cleanName(hero.name, 16) || `Team ${hero.teamNumber}`}&nbsp;leads&nbsp;by&nbsp;</span>
-              <span style={{ color: C.red }}>{num(lead, 1)} points</span>
-            </span>
-          ) : (
-            <span style={{ display: 'flex' }}>
-              Ranks&nbsp;<span style={{ color: C.red }}>{firstPlace}–{lastPlace}</span>
-            </span>
+          {worldwide ? 'Top 30 teams' : `${regionName(region)} leaderboard`}
+          {slide > 1 && (
+            <span style={{ color: C.faint, marginLeft: 14 }}>Ranks {firstPlace}–{lastPlace}</span>
           )}
         </div>
 
-        <div style={{ display: 'flex', fontSize: 24, color: C.onDarkMuted, marginTop: 14 }}>
+        <div style={{ display: 'flex', fontSize: 22, color: C.onDarkMuted, marginTop: 10 }}>
           npOPR across every event played this season
         </div>
 
-        {hero && (
-          <div style={{ display: 'flex', width: '100%', marginTop: 26 }}>
-            <Pill tone="hero">
-              <Avatar
-                src={avatars.get(hero.teamNumber)}
-                tag={teamTag(hero.name, hero.teamNumber)}
-                size={92}
-              />
-              <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', paddingLeft: 8 }}>
-                <Eyebrow>{`#${hero.place} in ${where}`}</Eyebrow>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 6 }}>
-                  <span style={{ fontSize: 48, fontFamily: 'Archivo', color: C.muted }}>{hero.teamNumber}</span>
-                  <span style={{ fontSize: 48, fontFamily: 'Archivo', color: C.ink }}>{cleanName(hero.name, 18)}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 8 }}>
-                  <Flags country={hero.country} state={hero.state} origin={origin} />
-                  <span style={{ fontSize: 21, color: C.muted }}>
-                    {[shortDate(hero.eventEnd ?? hero.eventStart), cleanName(hero.eventName, 28)]
-                      .filter(Boolean)
-                      .join(' • ')}
-                  </span>
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', paddingRight: 6 }}>
-                <span style={{ fontSize: 88, fontFamily: 'Archivo', color: C.red, lineHeight: 1 }}>
-                  {num(hero.npOpr, 1)}
-                </span>
-                <span style={{ fontSize: 20, fontFamily: 'Archivo', color: C.faint, marginTop: 4 }}>npOPR</span>
-              </div>
-            </Pill>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
-          {rest.map((row, index) => {
-            const place = row.place ?? index + 2;
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 20 }}>
+          {rows.map((row, index) => {
+            const place = row.place ?? firstPlace + index;
 
             return (
               <Pill key={row.teamNumber}>

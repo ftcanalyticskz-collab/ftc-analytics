@@ -1,37 +1,27 @@
-import { ImageResponse } from 'next/og';
 import { getTeamPage } from '@/lib/team';
+import { getSeasonRecap } from '@/lib/seasonRecap';
+import { getEventPage } from '@/lib/event';
 import { getRegionStanding } from '@/lib/regionRank';
 import { allianceRole, placementLabel } from '@/lib/awards';
 import { countryCode, flagSrc } from '@/lib/flags';
 import { seasonInfo } from '@/lib/seasons';
 import { weekOf } from '@/lib/seasonWeeks';
-import { recapFonts, teamAvatars } from '@/lib/recapAssets';
-import { cleanName, dateRange, num, POST_W, POST_H } from '@/lib/postChrome';
+import { teamAvatars } from '@/lib/recapAssets';
+import { cleanName, dateRange } from '@/lib/postChrome';
+import { buildTeamCardHtml, type MiniTeamData, type TeamCardData } from '@/lib/teamCardHtml';
+import { renderHtmlToPng } from '@/lib/htmlCardRender';
 import type { TeamMatchView } from '@/lib/types';
 
 /**
  * Разбор одного турнира команды картинкой -- тот же макет, что открывает
  * кнопка «Скачать PNG» под карточкой турнира на странице команды
- * (`EventRecap` в `TeamEventCard.tsx`). Отдельный от `/api/recap/[season]/[team]`
- * маршрут: тот отдаёт разбор сезона целиком для кнопки «Season Wrapped», и
- * раньше обе кнопки указывали на один и тот же адрес -- после переделки под
- * конкретный турнир это сломало бы скачивание в разборе сезона.
+ * (`EventRecap` в `TeamEventCard.tsx`). Рендерится настоящим Chromium
+ * (`htmlCardRender.ts`) по разметке эталонного артефакта (`teamCardHtml.ts`),
+ * а не Satori -- так все CSS-возможности референса (grid, clip-path) работают
+ * без приближения на flexbox.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const D = {
-  bg: '#0d0d0d',
-  card: '#171717',
-  line: '#2c2c2c',
-  ink: '#ededed',
-  muted: '#a3a3a3',
-  faint: '#8a8a8a',
-  red: '#ff2a1f',
-  gold: '#e0b84a',
-  win: '#22c55e',
-  loss: '#ff2a1f',
-} as const;
 
 function tally(views: TeamMatchView[]) {
   return {
@@ -80,189 +70,6 @@ function matchSides(view: TeamMatchView) {
   return { partner, opponents };
 }
 
-function Pill({ outcome }: { outcome: 'win' | 'loss' | 'tie' | 'unplayed' }) {
-  const bg = outcome === 'win' ? D.win : outcome === 'loss' ? D.loss : '#3a3a3a';
-  const label = outcome === 'win' ? 'W' : outcome === 'loss' ? 'L' : outcome === 'tie' ? 'T' : '--';
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: 40,
-        borderRadius: 8,
-        background: bg,
-        color: outcome === 'unplayed' ? D.faint : '#0d0d0d',
-        fontSize: 18,
-        fontFamily: 'Archivo',
-      }}
-    >
-      {label}
-    </div>
-  );
-}
-
-function Stat({ value, label, sub, color = D.ink }: { value: string; label: string; sub?: string | null; color?: string }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
-      <span style={{ display: 'flex', fontSize: 34, fontFamily: 'Archivo', color, lineHeight: 1.1 }}>{value}</span>
-      <span style={{ display: 'flex', fontSize: 14, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
-        {label}
-      </span>
-      {sub && (
-        <span style={{ display: 'flex', fontSize: 13, color: D.muted, marginTop: 2 }}>{sub}</span>
-      )}
-    </div>
-  );
-}
-
-function Block({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        padding: 18,
-        borderRadius: 14,
-        background: D.card,
-        border: `1px solid ${D.line}`,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ display: 'flex', fontSize: 15, fontFamily: 'Archivo', letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
-          {title}
-        </span>
-        {aside}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/** Колонка места: сумма сверху, большое место снизу -- как на наградном
- * референсе, а не место сверху и сумма мелко снизу, как было раньше. */
-function RankCol({ label, rank, total }: { label: string; rank: number | null; total: number | null }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 130 }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: D.muted }}>
-        {label} <span style={{ display: 'flex', color: D.ink }}>{total ?? '--'}</span>
-      </span>
-      <span style={{ display: 'flex', fontSize: 28, fontFamily: 'Archivo', color: D.ink, marginTop: 2 }}>
-        {rank ? `#${rank}` : '--'}
-      </span>
-      <span style={{ display: 'flex', fontSize: 11, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
-        OPR rank
-      </span>
-    </div>
-  );
-}
-
-/** Команда одной строкой: аватар, номер, имя -- для партнёров и соперников в разборе матча. */
-function MiniTeam({ teamNumber, name, avatar }: { teamNumber: number; name: string | null; avatar: string | undefined }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-      {avatar ? (
-        <img src={avatar} width={22} height={22} style={{ width: 22, height: 22, borderRadius: 22, objectFit: 'cover' }} />
-      ) : (
-        <div style={{ display: 'flex', width: 22, height: 22 }} />
-      )}
-      <span style={{ display: 'flex', fontSize: 14, fontFamily: 'Archivo', color: D.ink }}>{teamNumber}</span>
-      {name && <span style={{ display: 'flex', fontSize: 13, color: D.muted }}>{cleanName(name, 16)}</span>}
-    </div>
-  );
-}
-
-/** Разбор одного матча: наш счёт слева, "с" партнёром, "против" соперников справа с их суммой. */
-function MatchLine({
-  label,
-  score,
-  partner,
-  opponents,
-  opponentScore,
-  avatars,
-}: {
-  label: string;
-  score: number | null;
-  partner: { teamNumber: number; name: string | null } | null;
-  opponents: { teamNumber: number; name: string | null }[];
-  opponentScore: number | null;
-  avatars: Map<number, string | undefined>;
-}) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <span style={{ display: 'flex', fontSize: 13, color: D.faint, textTransform: 'uppercase', letterSpacing: 1 }}>
-          {label}
-        </span>
-        <span style={{ display: 'flex', fontSize: 30, fontFamily: 'Archivo', color: D.red }}>{num(score, 0)}</span>
-      </div>
-      {partner && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ display: 'flex', fontSize: 12, color: D.faint }}>with</span>
-          <MiniTeam teamNumber={partner.teamNumber} name={partner.name} avatar={avatars.get(partner.teamNumber)} />
-        </div>
-      )}
-      {opponents.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ display: 'flex', fontSize: 12, color: D.faint }}>
-            vs <span style={{ color: D.red, fontFamily: 'Archivo' }}>Total {num(opponentScore, 0)}</span>
-          </span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {opponents.map((team) => (
-              <MiniTeam key={team.teamNumber} teamNumber={team.teamNumber} name={team.name} avatar={avatars.get(team.teamNumber)} />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Значок награды наградной лентой (SVG-полигон -- Satori не умеет clip-path):
- * вымпел с заострённым низом, как настоящие банеры на ftc-events.firstinspires.org. */
-function AwardRibbon({ season, title, sub, color }: { season: number; title: string; sub: string; color: string }) {
-  const w = 92;
-  const h = 108;
-  return (
-    <div style={{ display: 'flex', width: w, height: h, position: 'relative' }}>
-      <svg width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }}>
-        <polygon points={`0,0 ${w},0 ${w},${h} ${w / 2},${h - 20} 0,${h}`} fill={color} />
-      </svg>
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          width: w,
-          paddingTop: 10,
-          position: 'relative',
-        }}
-      >
-        <span style={{ display: 'flex', fontSize: 12, fontFamily: 'Archivo', color: '#0d0d0d' }}>{season}</span>
-        <span
-          style={{
-            display: 'flex',
-            marginTop: 2,
-            fontSize: 11,
-            fontFamily: 'Archivo',
-            color: '#0d0d0d',
-            textAlign: 'center',
-            lineHeight: 1.15,
-            textTransform: 'uppercase',
-          }}
-        >
-          {title}
-        </span>
-        <span style={{ display: 'flex', marginTop: 3, fontSize: 9, color: '#0d0d0d', opacity: 0.75, textAlign: 'center', lineHeight: 1.2 }}>
-          {sub}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ season: string; code: string; team: string }> },
@@ -275,7 +82,7 @@ export async function GET(
   }
 
   const origin = new URL(request.url).origin;
-  const [fonts, page] = await Promise.all([recapFonts(), getTeamPage(teamNumber, season)]);
+  const page = await getTeamPage(teamNumber, season);
   if (!page) return new Response('No such team', { status: 404 });
 
   const event = page.seasonMatches.find((entry) => entry.eventCode === code) ?? page.seasonMatches[0] ?? null;
@@ -319,48 +126,95 @@ export async function GET(
     const field = Object.values(event.fieldOpr).filter((v) => Number.isFinite(v));
     if (field.length === 0) return null;
     const place = field.filter((v) => v > own).length + 1;
-    return `#${place} / ${field.length}`;
+    return `${place}/${field.length}`;
   })();
 
   const tilt = performance?.scheduleTilt ?? null;
   const schedule =
     tilt !== null
       ? tilt >= 0.08
-        ? { word: 'Tough', bg: 'rgb(255, 42, 31, 0.18)', ink: D.red }
+        ? { word: 'Tough', bg: 'rgba(255, 42, 31, 0.18)', ink: '#ff2a1f' }
         : tilt <= -0.08
-          ? { word: 'Easy', bg: 'rgb(34, 197, 94, 0.18)', ink: D.win }
-          : { word: 'Fair', bg: D.line, ink: D.muted }
+          ? { word: 'Easy', bg: 'rgba(52, 211, 153, 0.18)', ink: '#34d399' }
+          : { word: 'Fair', bg: '#2c2c2c', ink: '#a3a3a3' }
       : null;
 
   const rankText = performance?.rank ? `${performance.rank}/${event.teamsAtEvent ?? '?'}` : '--';
-  const champion = awards.some((a) => /winner/i.test(a.name));
-  const finalist = awards.some((a) => /finalist/i.test(a.name));
 
   const iso = countryCode(page.profile.country);
   const countryRegion = iso === 'US' ? 'UnitedStates' : iso;
-  const [country, region] = await Promise.all([
-    countryRegion ? getRegionStanding(season, countryRegion, teamNumber) : Promise.resolve({ rank: null, total: null }),
+  const noStanding = Promise.resolve({ rank: null, total: null });
+  const [country, region, countryAuto, countryTele, regionAuto, regionTele, seasonRecap, eventPage] = await Promise.all([
+    countryRegion ? getRegionStanding(season, countryRegion, teamNumber) : noStanding,
     countryRegion && page.profile.state
       ? getRegionStanding(season, countryRegion, teamNumber, page.profile.state)
-      : Promise.resolve({ rank: null, total: null }),
+      : noStanding,
+    countryRegion ? getRegionStanding(season, countryRegion, teamNumber, undefined, 'autoOpr') : noStanding,
+    countryRegion ? getRegionStanding(season, countryRegion, teamNumber, undefined, 'teleOpr') : noStanding,
+    countryRegion && page.profile.state
+      ? getRegionStanding(season, countryRegion, teamNumber, page.profile.state, 'autoOpr')
+      : noStanding,
+    countryRegion && page.profile.state
+      ? getRegionStanding(season, countryRegion, teamNumber, page.profile.state, 'teleOpr')
+      : noStanding,
+    getSeasonRecap(teamNumber, season).catch(() => null),
+    getEventPage(season, code).catch(() => null),
   ]);
 
   const seasonBest = {
     opr: page.analytics.opr,
     autoOpr: page.analytics.autoOpr,
     teleOpr: page.analytics.teleOpr,
-    bestMatch: page.records.highestScore,
+    autoRank: page.analytics.autoRank,
+    teleRank: page.analytics.teleRank,
+    bestMatch: seasonRecap?.bestMatch ?? page.records.highestScore,
     world: { rank: page.analytics.worldRank, total: page.analytics.rankedTeams },
-    country: { name: page.profile.country, rank: country.rank, total: country.total },
-    region: { name: page.profile.state, rank: region.rank, total: region.total },
+    country: { name: page.profile.country, rank: country.rank, total: country.total, autoRank: countryAuto.rank, teleRank: countryTele.rank },
+    region: { name: page.profile.state, rank: region.rank, total: region.total, autoRank: regionAuto.rank, teleRank: regionTele.rank },
   };
   const bestOprHere = performance?.opr !== null && performance?.opr !== undefined && performance.opr === seasonBest.opr;
+
+  /** Партнёр и турнир лучшего матча сезона -- из общесезонного разбора, а не
+   * только этого турнира: лучший матч мог случиться и на другом этапе. */
+  const seasonBestMatch = seasonRecap?.bestMatchDetail ?? null;
+  const seasonBestMatchHere = seasonBestMatch?.eventCode === code;
+  const seasonBestPartner = seasonBestMatch?.partners[0] ?? null;
+  const seasonBestView = seasonBestMatchHere
+    ? event.played.find((v) => v.match.played && npOf(v) === seasonBest.bestMatch) ?? null
+    : null;
+  const seasonBestRawTotal = seasonBestView ? ourSide(seasonBestView).total : null;
+
+  /** Место этой команды в альянсе на этом турнире -- «Alliance N (1st Pick)». */
+  const seatLabel = (placement: number): string =>
+    placement <= 1 ? 'Captain' : placement === 2 ? '1st Pick' : placement === 3 ? '2nd Pick' : 'Backup';
+
+  let allianceSeat: { number: number; role: string } | null = null;
+  let alliancePartner: { teamNumber: number; name: string | null } | null = null;
+  if (eventPage) {
+    for (const alliance of eventPage.alliances) {
+      const pickIndex = alliance.picks.indexOf(teamNumber);
+      const onSeat = alliance.captain === teamNumber || pickIndex >= 0 || alliance.backup === teamNumber;
+      if (!onSeat) continue;
+      const placement = alliance.captain === teamNumber ? 1 : pickIndex >= 0 ? pickIndex + 2 : alliance.picks.length + 2;
+      allianceSeat = { number: alliance.number, role: seatLabel(placement) };
+      const otherNumber = alliance.captain === teamNumber ? alliance.picks[0] : alliance.captain;
+      if (typeof otherNumber === 'number') {
+        alliancePartner = {
+          teamNumber: otherNumber,
+          name: eventPage.teams.find((row) => row.teamNumber === otherNumber)?.name ?? null,
+        };
+      }
+      break;
+    }
+  }
 
   const avatarNumbers = [
     teamNumber,
     ...[...partners.keys()].slice(0, 3),
     ...(bestQualSides ? [bestQualSides.partner?.teamNumber, ...bestQualSides.opponents.map((o) => o.teamNumber)] : []),
     ...(bestPlayoffSides ? [bestPlayoffSides.partner?.teamNumber, ...bestPlayoffSides.opponents.map((o) => o.teamNumber)] : []),
+    seasonBestPartner?.teamNumber,
+    alliancePartner?.teamNumber,
   ].filter((n): n is number => typeof n === 'number');
   const avatars = await teamAvatars(avatarNumbers, origin);
 
@@ -368,296 +222,91 @@ export async function GET(
   const flag = countryCode(page.profile.country);
   const where = [summary?.city, summary?.state, summary?.country].filter(Boolean).join(', ');
   const dates = summary?.startDate ? dateRange(summary.startDate, summary.endDate ?? summary.startDate) : null;
-  const week = weekOf(season, summary?.startDate ?? null);
 
-  /* Один турнир даёт куда меньше контента, чем разбор всего сезона -- в
-   * фиксированном холсте POST_H (1350, под сезонные картинки с графиком
-   * прогрессии) карточка повисала в чёрной пустоте одним куском внизу.
-   * Сначала считаем, сколько реально нужно, потом берём ближайший из двух
-   * стандартных для Instagram размеров (квадрат 1080×1080 или портрет
-   * 1080×1350 -- их максимум без обрезки) и центрируем контент по высоте,
-   * чтобы остаток распределился сверху и снизу, а не висел одним пятном. */
-  let contentHeight = 96; // верх+низ паддинга
-  contentHeight += 118; // шапка
-  contentHeight += 18 + (bestOprHere ? 182 : 160); // Season best (теперь первым блоком)
-  if (quals.length > 0) contentHeight += 14 + (bestQualSides ? 250 : 196);
-  if (playoffs.length > 0) contentHeight += 14 + (bestPlayoffSides || awards.length > 0 ? 230 : 166);
-  contentHeight += 18 + 66; // разделитель + подвал
+  const flagSvg = flag ? `<img src="${origin}${flagSrc(flag, 40)}" width="16" height="12" style="border-radius:2px; display:inline-block; vertical-align:middle;">` : null;
 
-  const height = contentHeight <= 1215 ? 1080 : POST_H;
+  const mini = (team: { teamNumber: number; name: string | null } | null | undefined): MiniTeamData | null =>
+    team ? { teamNumber: team.teamNumber, name: team.name, avatar: avatars.get(team.teamNumber) ?? null } : null;
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: POST_W,
-          height,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: contentHeight < height ? 'center' : 'flex-start',
-          background: D.bg,
-          padding: '40px 44px 36px',
-          fontFamily: 'PT Sans',
-          color: D.ink,
-        }}
-      >
-        {/* Шапка: команда и турнир. */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20 }}>
-          {avatars.get(teamNumber) ? (
-            <img
-              src={avatars.get(teamNumber)}
-              width={92}
-              height={92}
-              style={{ width: 92, height: 92, borderRadius: 16, objectFit: 'cover', border: `1px solid ${D.line}` }}
-            />
-          ) : (
-            <div style={{ display: 'flex', width: 92, height: 92, borderRadius: 16, background: D.card, border: `1px solid ${D.line}` }} />
-          )}
+  const faAward = awards.some((a) => !/inspire/i.test(a.name));
+  const inspireRaw = awards.find((a) => /inspire/i.test(a.name));
+  const inspireAward = inspireRaw ? { season, place: placementLabel(inspireRaw.name, inspireRaw.placement) ?? 'Winner' } : null;
 
-          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 2, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-              <span style={{ display: 'flex', fontSize: 50, fontFamily: 'Archivo', color: D.red, lineHeight: 1 }}>
-                {teamNumber}
-              </span>
-              {flag && <img src={`${origin}${flagSrc(flag, 40)}`} width={28} height={21} style={{ borderRadius: 3 }} />}
-              {page.profile.state && <span style={{ display: 'flex', fontSize: 18, color: D.muted }}>{page.profile.state}</span>}
-            </div>
-            <span style={{ display: 'flex', fontSize: 28, fontFamily: 'Archivo', lineHeight: 1.1 }}>
-              {page.profile.name}
-            </span>
-            <span style={{ display: 'flex', fontSize: 18, color: D.muted }}>{cleanName(summary?.name ?? event.eventName, 40)}</span>
-            {(where || dates || week !== null) && (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, color: D.faint }}>
-                <span style={{ display: 'flex' }}>{[where, dates].filter(Boolean).join(' · ')}</span>
-                {week !== null && (
-                  <span style={{ display: 'flex', fontFamily: 'Archivo', fontSize: 12, padding: '2px 6px', borderRadius: 4, background: D.card, color: D.faint }}>
-                    W{week}
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
+  const qualTotal = qualRecord.wins + qualRecord.losses + qualRecord.ties;
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-            <span style={{ display: 'flex', fontSize: 22, fontFamily: 'Archivo' }}>
-              <span style={{ color: D.ink }}>FTC</span>
-              <span style={{ color: D.red }}>Analytics</span>
-            </span>
-            <img src={`${origin}${game.logo}`} width={56} height={56} style={{ width: 56, height: 56, borderRadius: 10 }} />
-          </div>
-        </div>
+  const data: TeamCardData = {
+    teamNumber,
+    teamName: page.profile.name,
+    avatar: avatars.get(teamNumber) ?? null,
+    flagSvg,
+    region: page.profile.state ?? page.profile.country ?? null,
+    eventName: cleanName(summary?.name ?? event.eventName, 40),
+    eventDate: dates,
+    eventLocation: where || null,
+    seasonLogo: `${origin}${game.logo}`,
+    asOf: new Date().toISOString().slice(0, 10),
 
-        {/* Лучшее за сезон -- первым блоком, как на референсе: сначала "что команда
-            уже показала в сезоне", потом разбор именно этого турнира. */}
-        <div style={{ display: 'flex', marginTop: 18 }}>
-          <Block
-            title="Season best OPR/match"
-            aside={<span style={{ display: 'flex', fontSize: 13, color: D.faint }}>so far</span>}
-          >
-            {bestOprHere && (
-              <span style={{ display: 'flex', fontSize: 14, color: D.muted }}>Best OPR happened at this event</span>
-            )}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ display: 'flex', fontSize: 44, fontFamily: 'Archivo', color: D.red, lineHeight: 1 }}>
-                  {num(seasonBest.opr, 0)}
-                </span>
-                <span style={{ display: 'flex', fontSize: 14, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>npOPR</span>
-              </div>
-              <div style={{ display: 'flex', gap: 24 }}>
-                <RankCol label="World" rank={seasonBest.world.rank} total={seasonBest.world.total} />
-                <RankCol label={seasonBest.country.name ?? 'Country'} rank={seasonBest.country.rank} total={seasonBest.country.total} />
-                <RankCol label={seasonBest.region.name ?? 'Region'} rank={seasonBest.region.rank} total={seasonBest.region.total} />
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-              <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>
-                {num(seasonBest.autoOpr, 0)} <span style={{ color: D.muted, marginLeft: 5 }}>auOPR</span>
-              </span>
-              <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>
-                {num(seasonBest.teleOpr, 0)} <span style={{ color: D.muted, marginLeft: 5 }}>teOPR</span>
-              </span>
-              {seasonBest.bestMatch !== null && (
-                <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>
-                  {num(seasonBest.bestMatch, 0)} <span style={{ color: D.muted, marginLeft: 5 }}>highest match</span>
-                </span>
-              )}
-            </div>
-          </Block>
-        </div>
+    bestOprHere,
+    npOpr: seasonBest.opr,
+    world: { label: 'World', total: seasonBest.world.total, rank: seasonBest.world.rank },
+    country: { label: seasonBest.country.name ?? 'Country', total: seasonBest.country.total, rank: seasonBest.country.rank },
+    region2: { label: seasonBest.region.name ?? 'Region', total: seasonBest.region.total, rank: seasonBest.region.rank },
+    autoOpr: seasonBest.autoOpr,
+    teleOpr: seasonBest.teleOpr,
+    worldAutoTeleRank: [seasonBest.autoRank, seasonBest.teleRank],
+    countryAutoTeleRank: [seasonBest.country.autoRank, seasonBest.country.teleRank],
+    regionAutoTeleRank: [seasonBest.region.autoRank, seasonBest.region.teleRank],
+    bestMatchScore: seasonBest.bestMatch,
+    bestMatchRawTotal: seasonBestRawTotal,
+    bestMatchAtThisEvent: seasonBestRawTotal !== null,
+    bestMatchPartner: mini(seasonBestPartner),
 
-        {/* Квалификация. */}
-        {quals.length > 0 && (
-          <div style={{ display: 'flex', marginTop: 14 }}>
-            <Block
-              title="Qualification"
-              aside={
-                <span style={{ display: 'flex', fontSize: 16, fontFamily: 'Archivo', color: D.ink }}>
-                  {`${qualRecord.wins}-${qualRecord.losses}-${qualRecord.ties}`}
-                </span>
-              }
-            >
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {quals.map((v) => (
-                  <Pill key={v.match.key} outcome={v.outcome === 'unplayed' ? 'unplayed' : v.outcome} />
-                ))}
-              </div>
+    quals: quals.length > 0 ? quals.map((v) => ({ outcome: v.outcome === 'unplayed' ? 'unplayed' : v.outcome })) : null,
+    qualRecord: quals.length > 0 ? `${qualRecord.wins}-${qualRecord.losses}-${qualRecord.ties}` : null,
+    qualWinPct: qualTotal > 0 ? qualRecord.wins / qualTotal : null,
+    rpRank: quals.length > 0 ? rankText : null,
+    avgRp: performance?.rankingPoints ?? null,
+    avgQualTotal: avgQual,
+    oprRank: oprRankText,
+    qualNpOpr: performance?.opr ?? null,
+    qualAuOpr: performance?.autoOpr ?? null,
+    qualTeOpr: performance?.teleOpr ?? null,
+    schedule,
+    bestQual:
+      bestQual && bestQualSides
+        ? {
+            label: `Best qual match Q${bestQual.match.matchNumber}`,
+            score: npOf(bestQual),
+            partner: mini(bestQualSides.partner),
+            opponents: bestQualSides.opponents.map((o) => mini(o) as MiniTeamData),
+            opponentScore: theirNpOf(bestQual),
+          }
+        : null,
 
-              <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
-                <Stat value={rankText} label="RP Rank" sub={performance ? `avg RP ${num(performance.rankingPoints, 2)}` : null} />
-                <Stat value={num(performance?.opr ?? null, 0)} label="npOPR" color={D.red} sub={oprRankText ? `${oprRankText}` : null} />
-                <Stat value={num(performance?.autoOpr ?? null, 0)} label="auOPR" />
-                <Stat value={num(performance?.teleOpr ?? null, 0)} label="teOPR" />
-                {schedule && (
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ display: 'flex', fontSize: 14, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
-                      Schedule
-                    </span>
-                    <span
-                      style={{
-                        display: 'flex',
-                        marginTop: 4,
-                        padding: '4px 12px',
-                        borderRadius: 999,
-                        fontSize: 15,
-                        fontFamily: 'Archivo',
-                        background: schedule.bg,
-                        color: schedule.ink,
-                      }}
-                    >
-                      {schedule.word}
-                    </span>
-                  </div>
-                )}
-              </div>
+    playoffs: playoffs.length > 0 ? playoffs.map((v) => ({ outcome: v.outcome === 'unplayed' ? 'unplayed' : v.outcome })) : null,
+    playoffRecord: playoffs.length > 0 ? `${playoffRecord.wins}-${playoffRecord.losses}-${playoffRecord.ties}` : null,
+    allianceSeat: allianceSeat ? `Alliance ${allianceSeat.number} (${allianceSeat.role})` : null,
+    avgPlayoffPts: avgPlayoff,
+    playoffMultiplier: synergy,
+    playoffPartner: mini(alliancePartner),
+    bestPlayoff:
+      bestPlayoff && bestPlayoffSides
+        ? {
+            label: `Best match ${bestPlayoff.match.label}`,
+            score: npOf(bestPlayoff),
+            partner: mini(bestPlayoffSides.partner),
+            opponents: bestPlayoffSides.opponents.map((o) => mini(o) as MiniTeamData),
+            opponentScore: theirNpOf(bestPlayoff),
+          }
+        : null,
+    faAward,
+    inspireAward,
+  };
 
-              {bestQual && bestQualSides && (
-                <MatchLine
-                  label={`Best qual match Q${bestQual.match.matchNumber}`}
-                  score={npOf(bestQual)}
-                  partner={bestQualSides.partner}
-                  opponents={bestQualSides.opponents}
-                  opponentScore={theirNpOf(bestQual)}
-                  avatars={avatars}
-                />
-              )}
-            </Block>
-          </div>
-        )}
+  const html = buildTeamCardHtml(data);
+  const png = await renderHtmlToPng(html, 940, 1600);
 
-        {/* Плей-офф. */}
-        {playoffs.length > 0 && (
-          <div style={{ display: 'flex', marginTop: 14 }}>
-            <Block
-              title="Playoff"
-              aside={
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {champion && (
-                    <span style={{ display: 'flex', fontSize: 13, fontFamily: 'Archivo', color: '#1a1200', background: D.gold, padding: '3px 9px', borderRadius: 999 }}>
-                      CHAMPION
-                    </span>
-                  )}
-                  {!champion && finalist && (
-                    <span style={{ display: 'flex', fontSize: 13, fontFamily: 'Archivo', color: D.muted, background: D.line, padding: '3px 9px', borderRadius: 999 }}>
-                      FINALIST
-                    </span>
-                  )}
-                  <span style={{ display: 'flex', fontSize: 16, fontFamily: 'Archivo', color: D.ink }}>
-                    {`${playoffRecord.wins}-${playoffRecord.losses}-${playoffRecord.ties}`}
-                  </span>
-                </div>
-              }
-            >
-              <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
-                <Stat value={num(avgPlayoff, 0)} label="Avg score" sub={`${playoffs.length} matches`} />
-                {synergy !== null && <Stat value={`${num(synergy, 2)}×`} label="Synergy" color={D.red} />}
-                {partners.size > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span style={{ display: 'flex', fontSize: 14, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
-                      Partners
-                    </span>
-                    <div style={{ display: 'flex', gap: 12 }}>
-                      {[...partners.entries()].slice(0, 3).map(([number, name]) => (
-                        <span key={number} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ display: 'flex', fontSize: 16, fontFamily: 'Archivo', color: D.ink }}>{number}</span>
-                          <span style={{ display: 'flex', fontSize: 14, color: D.muted }}>{cleanName(name, 14)}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                {bestPlayoff && bestPlayoffSides ? (
-                  <MatchLine
-                    label={`Best match ${bestPlayoff.match.label}`}
-                    score={npOf(bestPlayoff)}
-                    partner={bestPlayoffSides.partner}
-                    opponents={bestPlayoffSides.opponents}
-                    opponentScore={theirNpOf(bestPlayoff)}
-                    avatars={avatars}
-                  />
-                ) : (
-                  <div />
-                )}
-
-                {awards.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                    <span style={{ display: 'flex', fontSize: 12, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
-                      Awards
-                    </span>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      {awards.map((award) => {
-                        const role = allianceRole(award.name, award.placement);
-                        const isInspire = /inspire/i.test(award.name);
-                        if (isInspire) {
-                          const place = placementLabel(award.name, award.placement);
-                          return (
-                            <AwardRibbon
-                              key={`${award.name}-${award.placement}`}
-                              season={season}
-                              title="Inspire"
-                              sub={place ? `${place} place` : 'Winner'}
-                              color={D.gold}
-                            />
-                          );
-                        }
-                        return (
-                          <span
-                            key={`${award.name}-${award.placement}`}
-                            style={{
-                              display: 'flex',
-                              alignSelf: 'flex-start',
-                              fontSize: 13,
-                              fontFamily: 'Archivo',
-                              color: role ? '#0d0d0d' : D.ink,
-                              background: role ? '#3b82f6' : D.card,
-                              border: role ? 'none' : `1px solid ${D.line}`,
-                              padding: '5px 10px',
-                              borderRadius: 999,
-                            }}
-                          >
-                            {role ? role.code : award.name}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </Block>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 'auto', paddingTop: 18 }}>
-          <div style={{ display: 'flex', width: '100%', height: 2, background: D.line }} />
-          <span style={{ display: 'flex', fontSize: 20, fontFamily: 'Archivo', color: D.faint, marginTop: 14 }}>
-            every FTC team and event at ftcanalytics.kz
-          </span>
-        </div>
-      </div>
-    ),
-    { width: POST_W, height, fonts, headers: { 'Cache-Control': 'no-store' } },
-  );
+  return new Response(png, {
+    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' },
+  });
 }

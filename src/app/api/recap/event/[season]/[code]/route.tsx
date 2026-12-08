@@ -1,6 +1,8 @@
 import { ImageResponse } from 'next/og';
 import { getEventPage } from '@/lib/event';
 import { advancePoints } from '@/lib/advancePoints';
+import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
+import { getEventOverride, type EventOverride } from '@/lib/adminStore';
 import { allianceRole, awardMeta } from '@/lib/awards';
 import { eventTypeLabel, advancesTo } from '@/lib/eventTypes';
 import { countryCode, flagSrc } from '@/lib/flags';
@@ -235,8 +237,20 @@ export async function GET(
   if (!Number.isInteger(season) || !code) return new Response('Bad request', { status: 400 });
 
   const origin = new URL(request.url).origin;
-  const [fonts, page] = await Promise.all([recapFonts(), getEventPage(season, code)]);
+  const [fonts, page, override] = await Promise.all([
+    recapFonts(),
+    getEventPage(season, code),
+    getEventOverride(code).catch((): EventOverride => ({})),
+  ]);
   if (!page) return new Response('No such event', { status: 404 });
+
+  /** Та же квота и тот же расчёт «уже прошли», что на странице турнира (page.tsx). */
+  const slots = override.slots ?? 4;
+  const alreadyAdvanced = await teamsAlreadyAdvanced(
+    season,
+    { code: page.event.code, start: page.event.startDate, state: page.event.state, country: page.event.country },
+    slots,
+  );
 
   const names = new Map(page.teams.map((row) => [row.teamNumber, row.name ?? null]));
   const teamByNumber = new Map(page.teams.map((row) => [row.teamNumber, row]));
@@ -272,12 +286,20 @@ export async function GET(
     }
   }
 
-  const queue = advancePoints({
+  /**
+   * Кандидаты режутся по реальной квоте плюс тем, кто уже занял место раньше
+   * -- тот же алгоритм, что в `EventRecapPanel.tsx` (живая панель турнира):
+   * иначе картинка показывала бы ровно семь строк вне зависимости от квоты.
+   */
+  const fullQueue = advancePoints({
     awards: page.awards,
     alliances: page.alliances,
     matches: page.matches,
     ranking: page.teams.map((row) => ({ teamNumber: row.teamNumber, rank: row.rank, avgScore: row.avgScore })),
-  }).slice(0, ADVANCE_ROWS);
+  });
+  const queue = fullQueue
+    .filter((row) => !alreadyAdvanced.has(row.teamNumber))
+    .slice(0, Math.min(slots, ADVANCE_ROWS));
 
   const topOpr = page.teams
     .filter((row) => row.opr !== null)
@@ -434,11 +456,13 @@ export async function GET(
             {queue.map((row, index) => {
               const seed = seedOf.get(row.teamNumber) ?? null;
               const playoffLabel = winnerSet.has(row.teamNumber) ? 'Winner' : finalistSet.has(row.teamNumber) ? 'Finalist' : '';
+              const already = alreadyAdvanced.has(row.teamNumber);
               const breakdown = [
                 row.qualRank ? `Rank ${row.qualRank}` : null,
                 seed !== null ? `Alliance ${seed}` : null,
                 playoffLabel || null,
                 awardLabelOf.get(row.teamNumber) ?? null,
+                already ? 'already advanced' : null,
               ]
                 .filter(Boolean)
                 .join('  ·  ');
@@ -451,6 +475,7 @@ export async function GET(
                     gap: 8,
                     padding: '9px 0',
                     borderTop: `1px solid ${D.line}`,
+                    opacity: already ? 0.55 : 1,
                   }}
                 >
                   <div style={{ display: 'flex', width: 44 }}>

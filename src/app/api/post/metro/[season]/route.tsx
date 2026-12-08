@@ -58,63 +58,34 @@ const DEPTH = 6000;
 const MIN_TEAMS = 5;
 
 /**
- * Карта мира равнопромежуточной проекцией.
+ * Плоская карта непрерывным heatmap, без глобуса.
  *
- * Самая простая из проекций: долгота и широта ложатся на оси линейно, без
- * тригонометрии. Для радарной карты этого достаточно -- она отвечает на
- * вопрос «где», а не «какой площади Гренландия», и ради честных площадей
- * тащить сюда проекцию посложнее значило бы платить за то, чего на картинке
- * никто не измеряет.
- *
- * Окно по широте обрезано сверху и снизу: на полной карте треть кадра
- * занимают Антарктида и пустая Арктика, где команд FTC нет ни одной.
+ * Глобус честно показывал охват, но прятал половину точек за горизонтом и
+ * требовал вращения, которого в статичной картинке нет. Сплошное пятно вместо
+ * изолированных точек свечения -- потому что сила города размазана по его
+ * окрестности, а не висит в одной координате; `feGaussianBlur` на слое пятен
+ * (примитив подтверждён отдельной проверкой) сливает соседние города в одно
+ * пятно именно там, где они и правда кучкуются.
  */
-const MAP_W = 1012;
-const MAP_H = 376;
+const MAP_W = 984;
+const MAP_H = 480;
 
-/**
- * Окно проекции: какой кусок глобуса попадает в кадр.
- *
- * У мировой карты верх и низ обрезаны -- на полной треть кадра занимают
- * Антарктида и пустая Арктика, где команд FTC нет ни одной. У американской
- * окно своё: показывать весь мир ради списка из одних штатов бессмысленно,
- * на нём не видно даже, какой город где.
- *
- * Высота кадра одна на оба окна, а ширина подгоняется под неё, чтобы карта не
- * растягивалась: у США окно вытянуто иначе, чем у мира.
- */
 interface Window {
   lonMin: number;
   lonMax: number;
-  latTop: number;
-  latBottom: number;
+  latMin: number;
+  latMax: number;
 }
 
-const WORLD: Window = { lonMin: -180, lonMax: 180, latTop: 76, latBottom: -58 };
-const US: Window = { lonMin: -127, lonMax: -66, latTop: 50, latBottom: 24 };
-
-function frameWidth(win: Window): number {
-  const wide = (MAP_H * (win.lonMax - win.lonMin)) / (win.latTop - win.latBottom);
-  return Math.min(MAP_W, Math.round(wide));
-}
+const WORLD: Window = { lonMin: -170, lonMax: 150, latMin: -40, latMax: 68 };
+const US: Window = { lonMin: -125, lonMax: -66, latMin: 24, latMax: 49 };
 
 function projectX(lon: number, win: Window): number {
-  return ((lon - win.lonMin) / (win.lonMax - win.lonMin)) * frameWidth(win);
+  return ((lon - win.lonMin) / (win.lonMax - win.lonMin)) * MAP_W;
 }
 
 function projectY(lat: number, win: Window): number {
-  return ((win.latTop - lat) / (win.latTop - win.latBottom)) * MAP_H;
-}
-
-/** Контур страны одной командой пути; точки уже округлены в файле. */
-function ringPath(ring: number[][], win: Window): string {
-  let d = '';
-  for (let i = 0; i < ring.length; i += 1) {
-    const x = projectX(ring[i][0], win).toFixed(1);
-    const y = projectY(ring[i][1], win).toFixed(1);
-    d += `${i === 0 ? 'M' : 'L'}${x},${y}`;
-  }
-  return `${d}Z`;
+  return ((win.latMax - lat) / (win.latMax - win.latMin)) * MAP_H;
 }
 
 /** Координаты города из таблицы, собранной один раз скриптом. */
@@ -126,129 +97,131 @@ function lonLat(metro: Metro): [number, number] | null {
   return hit && hit.length === 2 ? [hit[0], hit[1]] : null;
 }
 
-/**
- * Карта со свечением в точках городов.
- *
- * Размер пятна -- по числу команд, цвет -- по силе. Две величины в одном
- * знаке, как на бланке, с которого это списано: большое бледное пятно значит
- * «тут много команд, но средних», маленькое яркое -- «мало, но сильные».
- */
-function RadarMap({ metros, marked, win }: { metros: Metro[]; marked: number; win: Window }) {
+/** Цвет пятна по доле силы: холоднее -- слабее, краснее -- сильнее, как в легенде. */
+function heatColor(share: number): string {
+  const cool: [number, number, number] = [58, 99, 140];
+  const mid: [number, number, number] = [242, 184, 74];
+  const hot: [number, number, number] = [216, 35, 42];
+  const lerp = (a: [number, number, number], b: [number, number, number], t: number) =>
+    a.map((v, i) => Math.round(v + (b[i] - v) * t)) as [number, number, number];
+  const [r, g, b] = share < 0.5 ? lerp(cool, mid, share / 0.5) : lerp(mid, hot, (share - 0.5) / 0.5);
+  return `rgb(${r},${g},${b})`;
+}
+
+function Heatmap({ metros, marked, win, worldwide }: { metros: Metro[]; marked: number; win: Window; worldwide: boolean }) {
   const strongest = metros[0]?.strength ?? 1;
   const mostTeams = Math.max(...metros.map((m) => m.teams), 1);
 
   const placed = metros
     .map((metro) => ({ metro, at: lonLat(metro) }))
-    .filter((row): row is { metro: Metro; at: [number, number] } => row.at !== null);
-
-  const map = (
-    <svg
-      width={frameWidth(win)}
-      height={MAP_H}
-      viewBox={`0 0 ${frameWidth(win)} ${MAP_H}`}
-      style={{ display: 'flex' }}
-    >
-      <defs>
-        {['hot', 'warm', 'mild'].map((tone, index) => (
-          <radialGradient key={tone} id={`glow-${tone}`}>
-            <stop
-              offset="0%"
-              stopColor={['rgba(216,35,42,0.95)', 'rgba(230,110,40,0.85)', 'rgba(245,190,60,0.7)'][index]}
-            />
-            <stop
-              offset="100%"
-              stopColor={['rgba(216,35,42,0)', 'rgba(230,110,40,0)', 'rgba(245,190,60,0)'][index]}
-            />
-          </radialGradient>
-        ))}
-      </defs>
-
-      {/* Суша. Тёмно-серая, а не чёрная: на чёрном небе её край пропадает,
-          и свечение повисает в пустоте. */}
-      {(worldOutline as { rings: number[][][] }).rings.map((ring, index) => (
-        <path key={index} d={ringPath(ring, win)} fill="#23242b" stroke="#34363f" strokeWidth={0.7} />
-      ))}
-
-      {/* Свечение -- под номерами, чтобы цифры не тонули в нём. */}
-      {placed.map(({ metro, at }) => {
-        const share = metro.strength / strongest;
-        const tone = share > 0.82 ? 'hot' : share > 0.62 ? 'warm' : 'mild';
-        const radius = 16 + 30 * Math.sqrt(metro.teams / mostTeams);
-        return (
-          <circle
-            key={`${metro.city}:${metro.country}:glow`}
-            cx={projectX(at[0], win)}
-            cy={projectY(at[1], win)}
-            r={radius}
-            fill={`url(#glow-${tone})`}
-          />
-        );
-      })}
-
-    </svg>
-  );
+    .filter((row): row is { metro: Metro; at: [number, number] } => row.at !== null)
+    .map((row) => ({ ...row, x: projectX(row.at[0], win), y: projectY(row.at[1], win) }));
 
   /**
-   * Номера -- обычными блоками поверх карты, а не текстом внутри SVG.
-   *
-   * Satori отвечает на `<text>` отказом: «nodes are not currently supported,
-   * please convert them to <path>». Переводить цифры в кривые ради трёх
-   * десятков плашек -- работа на ровном месте; блок с тем же шрифтом встаёт
-   * туда же и остаётся редактируемым.
-   *
-   * Подписаны только верхние: тридцать плашек на такой карте слипаются в одно
-   * пятно и перестают что-либо подписывать.
+   * Пины, которые не налезают друг на друга -- место по силе, не по тесноте.
    */
-  /**
-   * Пины, которые не налезают друг на друга.
-   *
-   * В Мичигане шесть городов из двадцати лежат в сорока километрах друг от
-   * друга: на карте шириной в тысячу точек это одна клякса, из которой торчит
-   * верхний номер, а пять нижних не видно вовсе -- и подписи перестают
-   * подписывать. Пин ставится, только если рядом ещё никого нет; у кого место
-   * занято, остаётся свечение, но без номера.
-   *
-   * Порядок обхода -- по силе, так что место достаётся тому, кто выше в
-   * списке: пропасть может двадцатый, но не первый.
-   */
-  const MIN_GAP = 26;
-  const labelled: { metro: Metro; at: [number, number]; place: number }[] = [];
-  placed.slice(0, marked).forEach(({ metro, at }, index) => {
-    const x = projectX(at[0], win);
-    const y = projectY(at[1], win);
-    const crowded = labelled.some(
-      (other) =>
-        Math.hypot(projectX(other.at[0], win) - x, projectY(other.at[1], win) - y) < MIN_GAP,
-    );
-    if (!crowded) labelled.push({ metro, at, place: index + 1 });
+  const MIN_GAP = 22;
+  const labelled: { metro: Metro; x: number; y: number; place: number }[] = [];
+  placed.slice(0, marked).forEach((row, index) => {
+    const crowded = labelled.some((other) => Math.hypot(other.x - row.x, other.y - row.y) < MIN_GAP);
+    if (!crowded) labelled.push({ metro: row.metro, x: row.x, y: row.y, place: index + 1 });
   });
 
+  const legendW = 260;
+
   return (
-    <div style={{ display: 'flex', position: 'relative', width: frameWidth(win), height: MAP_H }}>
-      {map}
-      {labelled.map(({ metro, at, place }) => (
-        <div
-          key={`${metro.city}:${metro.country}:pin`}
-          style={{
-            display: 'flex',
-            position: 'absolute',
-            left: projectX(at[0], win) - 14,
-            top: projectY(at[1], win) - 14,
-            width: 28,
-            height: 28,
-            borderRadius: 28,
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: place <= 3 ? C.red : '#14151a',
-            border: '2px solid #ffffff',
-            color: '#ffffff',
-            fontSize: 15,
-            fontFamily: 'Archivo',
-          }}
-        >
-          {place}
-        </div>
-      ))}
+    <div style={{ display: 'flex', flexDirection: 'column', width: MAP_W }}>
+      <div style={{ display: 'flex', position: 'relative', width: MAP_W, height: MAP_H }}>
+        <svg width={MAP_W} height={MAP_H} viewBox={`0 0 ${MAP_W} ${MAP_H}`} style={{ display: 'flex' }}>
+          <defs>
+            <filter id="heat-blur" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="13" />
+            </filter>
+          </defs>
+
+          <rect x={0} y={0} width={MAP_W} height={MAP_H} rx={18} fill="#14151e" />
+
+          {/* Контуры суши -- под пятнами, чтобы читалось «где», а не только «насколько». */}
+          {(worldOutline as { rings: number[][][] }).rings.map((ring, index) => (
+            <path
+              key={`land-${index}`}
+              d={ring.map(([lon, lat], i) => `${i ? 'L' : 'M'}${projectX(lon, win).toFixed(1)},${projectY(lat, win).toFixed(1)}`).join(' ')}
+              fill="none"
+              stroke="#363a4e"
+              strokeWidth={1}
+            />
+          ))}
+
+          {/* Непрерывное пятно: размытые круги по силе города сливаются в один рельеф. */}
+          <g filter="url(#heat-blur)">
+            {placed.map(({ metro, x, y }) => {
+              const share = metro.strength / strongest;
+              const radius = 20 + 30 * Math.sqrt(metro.teams / mostTeams);
+              return (
+                <circle key={`${metro.city}:${metro.country}:blob`} cx={x} cy={y} r={radius} fill={heatColor(share)} fillOpacity={0.8} />
+              );
+            })}
+          </g>
+
+          {/* Тонкие связи между городами -- только в мировом варианте: карта сетей, а не список точек. */}
+          {worldwide &&
+            labelled.slice(1).map((row) => (
+              <line
+                key={`link-${row.metro.city}:${row.metro.country}`}
+                x1={labelled[0].x}
+                y1={labelled[0].y}
+                x2={row.x}
+                y2={row.y}
+                stroke="#9aa0c0"
+                strokeWidth={1.4}
+                strokeOpacity={0.7}
+                strokeDasharray="2 5"
+              />
+            ))}
+        </svg>
+
+        {labelled.map(({ metro, x, y, place }) => {
+          const topTier = place <= 10;
+          return (
+            <div
+              key={`${metro.city}:${metro.country}:pin`}
+              style={{
+                display: 'flex',
+                position: 'absolute',
+                left: x - 13,
+                top: y - 13,
+                width: 26,
+                height: 26,
+                borderRadius: 26,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: topTier ? (worldwide ? '#14151a' : place <= 3 ? C.red : '#14151a') : 'transparent',
+                border: topTier ? '2px solid #ffffff' : '2px solid #9aa0b8',
+                color: topTier ? '#ffffff' : '#9aa0b8',
+                fontSize: 13,
+                fontFamily: 'Archivo',
+              }}
+            >
+              {place}
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+        <span style={{ fontSize: 13, color: C.onDarkMuted }}>weaker</span>
+        <svg width={legendW} height={10} style={{ display: 'flex' }}>
+          <defs>
+            <linearGradient id="legend-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={heatColor(0)} />
+              <stop offset="50%" stopColor={heatColor(0.5)} />
+              <stop offset="100%" stopColor={heatColor(1)} />
+            </linearGradient>
+          </defs>
+          <rect x={0} y={0} width={legendW} height={10} rx={5} fill="url(#legend-grad)" />
+        </svg>
+        <span style={{ fontSize: 13, color: C.onDarkMuted }}>stronger</span>
+      </div>
     </div>
   );
 }
@@ -417,9 +390,9 @@ export async function GET(
           </span>
         </div>
 
-        {/* Карта над списком: она отвечает на «где», список -- на «сколько». */}
+        {/* Карта над списком: она отвечает на «где» и «насколько широко», список -- на «сколько». */}
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
-          <RadarMap metros={shown} marked={PER_COLUMN * 2} win={usOnly ? US : WORLD} />
+          <Heatmap metros={shown} marked={PER_COLUMN * 2} win={usOnly ? US : WORLD} worldwide={!usOnly} />
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>

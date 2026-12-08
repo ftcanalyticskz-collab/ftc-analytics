@@ -1,12 +1,11 @@
 import { ImageResponse } from 'next/og';
-import { getLandingOverview } from '@/lib/landing';
+import { storedMatchPage } from '@/lib/seasonStore';
 import { countryCode, flagSrc } from '@/lib/flags';
 import { weekNow } from '@/lib/seasonWeeks';
 import { recapFonts, teamAvatars } from '@/lib/recapAssets';
 import {
   Avatar,
   C,
-  Eyebrow,
   FreshArrow,
   isFresh,
   POST_H,
@@ -33,15 +32,14 @@ import {
  * Полный счёт по табло стоит рядом мелко -- когда он отличается, разница и
  * есть штрафы соперника.
  *
- * Раскладка «герой и список»: сверху заголовок-вывод, под ним лучший матч
- * вдвое крупнее остальных. Десять одинаковых строк не сообщают ничего, а пост
- * в ленте смотрят секунду.
+ * Раскладка -- ровная таблица, десять строк на слайд, без героя: три слайда
+ * дают ровно топ-30 матчей, без остатка.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Герой плюс шесть строк: строка матча выше строки рейтинга -- в ней два имени. */
-const ROWS = 7;
+/** Десять строк на слайд: три слайда -- ровно топ-30. */
+const ROWS = 10;
 
 /** Дорожка со шкалой: видно, насколько матч отстал от лучшего в сезоне. */
 function Bar({ share, width }: { share: number; width: number }) {
@@ -82,12 +80,17 @@ export async function GET(
 
   const url = new URL(request.url);
   const origin = url.origin;
-  /** Весь топ -- это несколько слайдов карусели по семь матчей. */
+  /** Весь топ -- это несколько слайдов карусели по десять матчей. */
   const slide = Math.max(1, Math.min(3, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1));
-  const [fonts, overview] = await Promise.all([recapFonts(), getLandingOverview(season)]);
+  const [fonts, page, top] = await Promise.all([
+    recapFonts(),
+    storedMatchPage(season, 'All', 'npPoints', true, (slide - 1) * ROWS, ROWS),
+    // Лучший в мире отдельным запросом: на втором и третьем слайде его нет
+    // среди строк, а дорожка-шкала меряется именно от него.
+    storedMatchPage(season, 'All', 'npPoints', true, 0, 1),
+  ]);
 
-  const all = overview.featured;
-  const rows = all.slice((slide - 1) * ROWS, slide * ROWS);
+  const rows = page?.rows ?? [];
   if (rows.length === 0) return new Response('No matches yet', { status: 404 });
 
   const avatars = await teamAvatars(
@@ -104,16 +107,10 @@ export async function GET(
     timeZone: 'UTC',
   });
 
-  // От лучшего в сезоне, а не на слайде: иначе картинки подряд врали бы о
+  // От лучшего в мире, а не на слайде: иначе картинки подряд врали бы о
   // масштабе -- восьмой матч выглядел бы как первый.
-  const best = all[0]?.value ?? 1;
+  const best = top?.rows[0]?.npPoints ?? 1;
 
-  /**
-   * Герой -- только на первом слайде. На втором и третьем первый матч слайда
-   * ничем не выдающийся, и поднимать его до героя значило бы врать.
-   */
-  const hero = slide === 1 ? rows[0] : null;
-  const rest = hero ? rows.slice(1) : rows;
   const firstPlace = (slide - 1) * ROWS + 1;
   const lastPlace = firstPlace + rows.length - 1;
 
@@ -129,75 +126,27 @@ export async function GET(
         <div
           style={{
             display: 'flex',
-            fontSize: 62,
+            fontSize: 50,
             fontFamily: 'Archivo',
             color: C.onDark,
             lineHeight: 1.0,
             textTransform: 'uppercase',
-            marginTop: 34,
+            marginTop: 30,
           }}
         >
-          {hero ? (
-            <span style={{ display: 'flex', flexWrap: 'wrap' }}>
-              <span style={{ color: C.red }}>{hero.value} points&nbsp;</span>
-              <span>is the best match of the season</span>
-            </span>
-          ) : (
-            <span style={{ display: 'flex' }}>
-              Matches&nbsp;<span style={{ color: C.red }}>{firstPlace}–{lastPlace}</span>
-            </span>
+          Top 30 matches
+          {slide > 1 && (
+            <span style={{ color: C.faint, marginLeft: 14 }}>{firstPlace}–{lastPlace}</span>
           )}
         </div>
 
-        <div style={{ display: 'flex', fontSize: 24, color: C.onDarkMuted, marginTop: 14 }}>
+        <div style={{ display: 'flex', fontSize: 22, color: C.onDarkMuted, marginTop: 10 }}>
           Alliance points scored, penalties excluded
         </div>
 
-        {hero && (
-          <div style={{ display: 'flex', width: '100%', marginTop: 26 }}>
-            <Pill tone="hero">
-              {/* Оба логотипа рядом -- это альянс, а не две отдельные строки. */}
-              <div style={{ display: 'flex', gap: 6 }}>
-                {hero.teams.slice(0, 2).map((team) => (
-                  <Avatar key={team.number} src={avatars.get(team.number)} size={62} />
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', paddingLeft: 8 }}>
-                <Eyebrow>{`#1 of the season`}</Eyebrow>
-                {hero.teams.slice(0, 2).map((team) => (
-                  <div key={team.number} style={{ display: 'flex', alignItems: 'baseline', gap: 11, marginTop: 4 }}>
-                    <span style={{ fontSize: 33, fontFamily: 'Archivo', color: C.muted }}>{team.number}</span>
-                    <span style={{ fontSize: 33, fontFamily: 'Archivo', color: C.ink }}>
-                      {cleanName(team.name, 18)}
-                    </span>
-                  </div>
-                ))}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 8 }}>
-                  <Flag country={hero.teams[0]?.country ?? null} origin={origin} />
-                  <span style={{ fontSize: 20, color: C.muted }}>
-                    {[cleanName(hero.eventName, 30), shortDate(hero.date)].filter(Boolean).join(' • ')}
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', paddingRight: 6 }}>
-                <span style={{ fontSize: 88, fontFamily: 'Archivo', color: C.red, lineHeight: 1 }}>
-                  {hero.value}
-                </span>
-                <span style={{ fontSize: 20, fontFamily: 'Archivo', color: C.faint, marginTop: 4 }}>
-                  {hero.matchTotal !== null && hero.matchTotal !== hero.value
-                    ? `npPts · ${hero.matchTotal} on the board`
-                    : 'npPts'}
-                </span>
-              </div>
-            </Pill>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
-          {rest.map((row, index) => (
-            <Pill key={`${row.eventCode}:${row.matchNumber}:${row.value}`}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 20 }}>
+          {rows.map((row, index) => (
+            <Pill key={`${row.eventCode}:${row.matchNumber}:${row.series}`}>
               <span
                 style={{
                   display: 'flex',
@@ -208,7 +157,7 @@ export async function GET(
                   color: C.faint,
                 }}
               >
-                {firstPlace + (hero ? index + 1 : index)}
+                {firstPlace + index}
               </span>
 
               <div style={{ display: 'flex', gap: 5 }}>
@@ -218,19 +167,19 @@ export async function GET(
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 9 }}>
-                  <span style={{ fontSize: 24, fontFamily: 'Archivo', color: C.muted }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 9, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                  <span style={{ display: 'flex', fontSize: 24, fontFamily: 'Archivo', color: C.muted }}>
                     {row.teams[0]?.number}
                   </span>
-                  <span style={{ fontSize: 24, fontFamily: 'Archivo', color: C.ink }}>
-                    {cleanName(row.teams[0]?.name, 16)}
+                  <span style={{ display: 'flex', fontSize: 24, fontFamily: 'Archivo', color: C.ink }}>
+                    {cleanName(row.teams[0]?.name, 12)}
                   </span>
-                  <span style={{ fontSize: 22, fontFamily: 'Archivo', color: C.faint }}>+</span>
-                  <span style={{ fontSize: 24, fontFamily: 'Archivo', color: C.muted }}>
+                  <span style={{ display: 'flex', fontSize: 22, fontFamily: 'Archivo', color: C.faint }}>+</span>
+                  <span style={{ display: 'flex', fontSize: 24, fontFamily: 'Archivo', color: C.muted }}>
                     {row.teams[1]?.number}
                   </span>
-                  <span style={{ fontSize: 24, fontFamily: 'Archivo', color: C.ink }}>
-                    {cleanName(row.teams[1]?.name, 16)}
+                  <span style={{ display: 'flex', fontSize: 24, fontFamily: 'Archivo', color: C.ink }}>
+                    {cleanName(row.teams[1]?.name, 12)}
                   </span>
                   {/* Стрелка стоит при именах, а не отдельной колонкой: пустая
                       колонка у шести строк из семи сообщала ровно ничего. */}
@@ -244,7 +193,7 @@ export async function GET(
                 </div>
               </div>
 
-              <Bar share={best > 0 ? row.value / best : 0} width={130} />
+              <Bar share={best > 0 ? (row.npPoints ?? 0) / best : 0} width={130} />
 
               <span
                 style={{
@@ -256,7 +205,7 @@ export async function GET(
                   color: C.ink,
                 }}
               >
-                {row.value}
+                {row.npPoints}
               </span>
             </Pill>
           ))}

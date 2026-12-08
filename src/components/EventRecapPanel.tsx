@@ -136,16 +136,7 @@ export function EventRecapPanel({
    * строки остаются видны, просто не в счёт квоты.
    */
   const take = slots ?? 4;
-  let taken = 0;
-  let cutoff = fullQueue.length;
-  for (const [index, row] of fullQueue.entries()) {
-    if (taken >= take) {
-      cutoff = index;
-      break;
-    }
-    if (!alreadyAdvanced?.has(row.teamNumber)) taken += 1;
-  }
-  const queue = fullQueue.slice(0, cutoff);
+  const queue = fullQueue.filter((row) => !alreadyAdvanced?.has(row.teamNumber)).slice(0, take);
 
   const topOpr = teams
     .filter((row) => row.opr !== null)

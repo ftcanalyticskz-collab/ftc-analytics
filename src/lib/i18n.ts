@@ -317,6 +317,8 @@ interface Dict {
     bestSetHere: string;
     world: string;
     rpRank: string;
+    /** Место по npOPR среди участников турнира -- рядом с местом по RP. */
+    oprRank: string;
     avgRp: string;
     avgTotal: string;
     avgTotalPts: string;
@@ -1473,6 +1475,7 @@ const en: Dict = {
     bestSetHere: 'set at this event',
     world: 'World',
     rpRank: 'RP rank',
+    oprRank: 'OPR rank',
     avgRp: 'avg RP',
     avgTotal: 'avg total',
     avgTotalPts: 'Avg total pts',
