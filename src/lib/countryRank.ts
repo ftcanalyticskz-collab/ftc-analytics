@@ -2,6 +2,7 @@ import { cached } from './cache';
 import { config } from './config';
 import { storedTeamRows } from './seasonStore';
 import { getEliteTeams } from './eliteTeams';
+import { getWorldsQuotas, type WorldsQuota } from './worldsQuota';
 
 /**
  * Рейтинг стран.
@@ -50,6 +51,8 @@ export interface CountryRow {
    * какова обычная команда этой страны, а не какова её лучшая.
    */
   medianOpr: number | null;
+  /** Квота страны на следующий чемпионат мира в Хьюстоне, с официального отчёта FIRST. */
+  worldsQuota: WorldsQuota | null;
 }
 
 export interface CountryRanking {
@@ -60,9 +63,9 @@ export interface CountryRanking {
   eliteCutoff: number | null;
 }
 
-export type CountrySort = 'ranked' | 'share' | 'elite' | 'worlds' | 'nationals' | 'events' | 'best' | 'median';
+export type CountrySort = 'ranked' | 'share' | 'elite' | 'worlds' | 'nationals' | 'events' | 'best' | 'median' | 'quota';
 
-const SORTS: CountrySort[] = ['ranked', 'share', 'elite', 'worlds', 'nationals', 'events', 'best', 'median'];
+const SORTS: CountrySort[] = ['ranked', 'share', 'elite', 'worlds', 'nationals', 'events', 'best', 'median', 'quota'];
 
 export function isCountrySort(value: string | undefined): value is CountrySort {
   return SORTS.includes(value as CountrySort);
@@ -77,10 +80,11 @@ function median(values: number[]): number | null {
 
 export async function getCountryRanking(season: number): Promise<CountryRanking> {
   return cached(`countryRank:${season}`, config.ttl.static, async () => {
-    const [rows, eliteNow, elitePrev] = await Promise.all([
+    const [rows, eliteNow, elitePrev, worldsQuotas] = await Promise.all([
       storedTeamRows(season, 'All'),
       getEliteTeams(season),
       getEliteTeams(season - 1),
+      getWorldsQuotas(season).catch(() => new Map<string, WorldsQuota>()),
     ]);
 
     if (!rows || rows.length === 0) return { rows: [], rankedWorld: 0, eliteCutoff: null };
@@ -157,6 +161,7 @@ export async function getCountryRanking(season: number): Promise<CountryRanking>
       events: eventsOf.get(country)?.size ?? 0,
       best: bucket.best,
       medianOpr: median(bucket.oprs),
+      worldsQuota: worldsQuotas.get(country) ?? null,
     }));
 
     return { rows: list, rankedWorld, eliteCutoff };
@@ -181,6 +186,8 @@ export function sortCountries(rows: CountryRow[], sort: CountrySort, desc: boole
         return row.best?.npOpr ?? -1;
       case 'median':
         return row.medianOpr ?? -1;
+      case 'quota':
+        return row.worldsQuota?.houston ?? -1;
       default:
         return row.ranked;
     }

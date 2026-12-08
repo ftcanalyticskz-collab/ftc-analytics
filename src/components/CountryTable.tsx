@@ -107,6 +107,15 @@ export function CountryTable({
                 hide="sm"
               />
               <Head column="best" label={t.countries.colBest} sort={sort} desc={desc} href={href} align="left" />
+              <Head
+                column="quota"
+                label={t.countries.colQuota}
+                hint={t.countries.colQuotaHint}
+                sort={sort}
+                desc={desc}
+                href={href}
+                hide="md"
+              />
             </tr>
           </thead>
 
@@ -200,6 +209,19 @@ export function CountryTable({
                         </span>
                         <span className="nums ml-auto pl-2 font-bold text-ink">{fmt(row.best.npOpr, 0)}</span>
                       </LocaleLink>
+                    ) : (
+                      <span className="text-dim">--</span>
+                    )}
+                  </td>
+
+                  <td className="nums hidden px-1.5 py-1.5 text-right md:table-cell sm:px-3 sm:py-2">
+                    {row.worldsQuota ? (
+                      <span
+                        className="font-bold text-ink"
+                        title={`${row.worldsQuota.total} slots total, Houston and Premier Events combined`}
+                      >
+                        {row.worldsQuota.houston}
+                      </span>
                     ) : (
                       <span className="text-dim">--</span>
                     )}

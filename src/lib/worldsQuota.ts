@@ -1,0 +1,81 @@
+import { cached } from './cache';
+import { config } from './config';
+import { groupRegions, COUNTRY_SENTINEL } from './regions';
+
+export interface WorldsQuota {
+  /** Slots the region's championship grants in total, Worlds and Premier combined. */
+  total: number;
+  /** Of those, how many are reserved for the FIRST Championship in Houston. */
+  houston: number;
+}
+
+/**
+ * Каждой стране -- её квота на Хьюстон, с того же сайта, что и остальные
+ * цифры продвижения.
+ *
+ * Разовый отчёт о продвижении конкретного турнира (`officialAdvancement.ts`)
+ * отвечает «кто с этого турнира», а не «сколько у страны мест вообще» -- и у
+ * растущей страны с несколькими дивизионами чемпионата своего отчёта может
+ * не быть вовсе. Здесь другая страница: `FTCCMP1/advancement` одним списком
+ * отдаёт квоту каждого региона на сезон вперёд, до того как сами турниры
+ * сыграны. США и Канада в нём -- штаты и провинции по отдельности, как и
+ * всюду у FIRST, поэтому они суммируются в страну той же функцией, что
+ * группирует регион в выбор по странам.
+ */
+export async function getWorldsQuotas(season: number): Promise<Map<string, WorldsQuota>> {
+  return cached(`worldsQuota:${season}`, config.ttl.static, async () => {
+    const byRegion = new Map<string, WorldsQuota>();
+
+    let html: string;
+    try {
+      const res = await fetch(`https://ftc-events.firstinspires.org/${season}/FTCCMP1/advancement`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+      });
+      if (!res.ok) return byRegion;
+      html = await res.text();
+    } catch {
+      return byRegion;
+    }
+
+    // Один блок на регион: код в ссылке на сам регион, следом -- первая
+    // строка «Advancing N total teams» этого блока. Берётся только первая:
+    // у региона с двумя дивизионами (Michigan - FiM) обе строки повторяют ту
+    // же общую квоту, а не складывают её.
+    for (const block of html.split('<div class="row">').slice(1)) {
+      const code = block.match(/\/region\/([A-Za-z0-9]+)"/)?.[1];
+      if (!code) continue;
+
+      const total = Number(block.match(/Advancing\s+(\d+)\s+total team/)?.[1]);
+      if (!Number.isInteger(total)) continue;
+
+      const houston = Number(block.match(/\((\d+)\s+reserved for\s*<i>FIRST<\/i>\s*Championship\)/)?.[1] ?? 0);
+      byRegion.set(code, { total, houston });
+    }
+
+    // Регионы -> страны, той же группировкой, что у фильтра по странам:
+    // штаты и провинции суммируются в США и Канаду, остальные коды уже сами
+    // по себе страна.
+    const byCountry = new Map<string, WorldsQuota>();
+    for (const group of groupRegions([...byRegion.keys()])) {
+      const country = COUNTRY_SENTINEL[group.code] ?? group.country;
+
+      if (group.subdivisions.length === 0) {
+        const quota = byRegion.get(group.code);
+        if (quota) byCountry.set(country, quota);
+        continue;
+      }
+
+      let total = 0;
+      let houston = 0;
+      for (const sub of group.subdivisions) {
+        const quota = byRegion.get(sub.code);
+        if (!quota) continue;
+        total += quota.total;
+        houston += quota.houston;
+      }
+      if (total > 0) byCountry.set(country, { total, houston });
+    }
+
+    return byCountry;
+  });
+}

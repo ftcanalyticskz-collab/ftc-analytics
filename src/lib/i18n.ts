@@ -748,6 +748,8 @@ interface Dict {
     colBest: string;
     colMedian: string;
     colMedianHint: string;
+    colQuota: string;
+    colQuotaHint: string;
     sumCountries: string;
     sumRanked: string;
     sumCutoff: string;
@@ -1961,6 +1963,8 @@ const en: Dict = {
     colBest: 'Best team',
     colMedian: 'Median npOPR',
     colMedianHint: 'The middle team of this country, not its average: one strong team cannot lift it, so it says what an ordinary team here looks like.',
+    colQuota: 'Houston quota',
+    colQuotaHint: 'Slots this country’s national championship grants for next season’s FIRST Championship in Houston, straight from FIRST’s own advancement report. Blank where FIRST has not published a number for this country yet.',
     sumCountries: 'Countries with results',
     sumRanked: 'Teams with results',
     sumCutoff: 'Top 1% starts at',
