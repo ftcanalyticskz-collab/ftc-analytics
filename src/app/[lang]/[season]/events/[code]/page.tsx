@@ -287,8 +287,16 @@ export default async function EventPage({ params, searchParams }: PageProps) {
    * (ставит точное число, когда знает его раньше сайта), а наш старый расчёт
    * по прошлым турнирам -- запасной вариант, когда сайт недоступен или ещё не
    * опубликовал отчёт для этого турнира.
+   *
+   * У дивизиона (KZCMPJNB2) своего отчёта на сайте нет -- FIRST публикует его
+   * только под кодом общего турнира (KZCMP), общим на все дивизионы сразу.
+   * Без этого запасного кода дивизион тихо съезжал на старый расчёт, который
+   * путает «уже прошёл на этот турнир с отбора» с «уже прошёл с него дальше,
+   * на Хьюстон» -- и чемпионат показывал почти весь топ уже прошедшим.
    */
-  const official = await getOfficialAdvancement(season, code).catch(() => null);
+  const official =
+    (await getOfficialAdvancement(season, code).catch(() => null)) ??
+    (event.divisionCode ? await getOfficialAdvancement(season, event.divisionCode).catch(() => null) : null);
   const ADVANCE_SLOTS = override.slots ?? official?.slots ?? 4;
 
   const alreadyAdvanced =
