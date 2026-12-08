@@ -56,27 +56,27 @@ export function RecapOverlay({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[90] flex items-start justify-center overflow-auto bg-void/80 backdrop-blur-sm sm:items-start sm:p-6"
+      className="fixed inset-0 z-[90] flex items-center justify-center overflow-auto bg-void/80 p-3 backdrop-blur-sm sm:p-6"
     >
-      {/* Своя кнопка закрытия поверх всего, видна только на телефоне: внутри
-          окна прокрутка своя, и закрыть крестиком карточки можно только у
-          самого верха -- после прокрутки вниз до него не дотянуться. Эта же
-          кнопка видна всегда, где бы ни был скролл. */}
+      {/* Своя кнопка закрытия поверх всего: окно теперь карточка меньше
+          экрана, но внутри у неё своя прокрутка, и крестик карточки виден
+          только у самого верха -- после прокрутки вниз до него не
+          дотянуться. Эта же кнопка видна всегда, где бы ни был скролл. */}
       <button
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="fixed right-3 z-[91] flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-panel/90 text-[18px] text-ink backdrop-blur sm:hidden"
-        style={{ top: 'calc(env(safe-area-inset-top) + 0.75rem)' }}
+        className="fixed right-4 top-4 z-[91] flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-panel/90 text-[18px] text-ink backdrop-blur sm:hidden"
+        style={{ top: 'calc(env(safe-area-inset-top) + 1rem)' }}
       >
         {'✕'}
       </button>
 
-      {/* На телефоне окно -- во весь экран (своя внутренняя прокрутка,
-          верхний отступ только под safe-area), от `sm` и выше -- карточка
-          с полями, как и раньше. */}
+      {/* Карточка меньше экрана на любом размере -- телефон тоже видит
+          затемнённый фон по краям, как маленькое фото, а не разбор во весь
+          экран. */}
       <div
-        className={`recap-in flex h-[100dvh] w-full flex-col overflow-y-auto pt-[env(safe-area-inset-top)] sm:my-auto sm:h-auto sm:pt-0 ${wide ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}`}
+        className={`recap-in flex max-h-[85dvh] w-full flex-col overflow-y-auto rounded-xl ${wide ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}`}
       >
         {children}
       </div>
