@@ -141,8 +141,16 @@ export function SeasonRecapCard({
       const link = document.createElement('a');
       link.href = url;
       link.download = `ftc-${recap.teamNumber}-${recap.season}.png`;
+      // Ссылку на мгновение кладём в документ: по ссылке вне DOM часть
+      // браузеров (Safari, старый Chromium) клик игнорирует, и кнопка
+      // молча ничего не скачивает.
+      link.rel = 'noopener';
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      // Blob-URL отзываем не сразу: файл браузер забирает асинхронно, и
+      // отзыв в тот же тик обрывал загрузку -- «нажал, а файла нет».
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
       // Сеть отказала -- кнопка просто ничего не сделает, это не ошибка,
       // о которой стоит кричать поверх карточки.
