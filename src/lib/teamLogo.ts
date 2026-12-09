@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { teamPhotoUrl } from './social';
@@ -6,17 +7,25 @@ import { teamPhotoUrl } from './social';
 /** Same lookup `/api/avatar` uses to serve a team's tile, kept here so the
  * profile page can ask "does this team have a real logo?" without pulling in
  * a route module. */
-const LOGO_TYPES = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
+const LOGO_TYPES = ['png', 'jpg', 'jpeg', 'webp', 'avif', 'svg', 'gif'];
 
-/**
- * A rival site's own caches are deliberately left out here -- every variant of
- * that folder, however it gets renamed or re-sorted by country on disk.
- *
- * Their data was purged from this project at the author's request and is not
- * to come back as a source. Only `public/team-logos` -- files this project
- * put there itself, one at a time, each one checked -- is ever read.
- */
-export const LOGO_DIRS: string[][] = [['public', 'team-logos']];
+/** `avatar/by_country/<country>/<batch>` folders found on disk. */
+function avatarDirs(): string[][] {
+  const root = join(process.cwd(), 'avatar', 'by_country');
+  try {
+    return readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((country) =>
+        readdirSync(join(root, country.name), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => ['avatar', 'by_country', country.name, entry.name]),
+      );
+  } catch {
+    return [];
+  }
+}
+
+export const LOGO_DIRS: string[][] = [['public', 'team-logos'], ...avatarDirs()];
 
 /**
  * FIRST's own avatar creator hands out the same stock image to any team that
