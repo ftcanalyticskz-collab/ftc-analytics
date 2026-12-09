@@ -48,8 +48,12 @@ const STARS_NEAR = [
  * обои. Линия тоньше волоса и прозрачнее самих звёзд, потому что соединённые
  * точки тянут взгляд сильнее, чем россыпь, а фону тянуть взгляд нельзя (см.
  * комментарий в шапке файла). Сама svg -- обычный элемент DOM, а не
- * data-URI, поэтому `var(--star)` в ней меняется вместе с темой как у любого
+ * data-URI, поэтому переменная в ней меняется вместе с темой как у любого
  * другого узла на странице.
+ *
+ * Цвет -- `--c-starlight`, не `--star`: единственная нарисованная фигура на
+ * сером поле точек, и ровно то место, где бренду («Celestial», искра) можно
+ * одолжить цвет без того, чтобы обои за таблицей начали его носить.
  */
 const DIPPER_POINTS = '60,40 180,70 300,55 420,140 520,180 640,120 760,90';
 
@@ -78,14 +82,14 @@ export function SeasonBackdrop() {
         <polyline
           points={DIPPER_POINTS}
           fill="none"
-          stroke="var(--star)"
+          stroke="rgb(var(--c-starlight))"
           strokeWidth="1"
           strokeLinecap="round"
           opacity="0.22"
         />
         {DIPPER_POINTS.split(' ').map((point) => {
           const [x, y] = point.split(',');
-          return <circle key={point} cx={x} cy={y} r="1.6" fill="var(--star)" />;
+          return <circle key={point} cx={x} cy={y} r="1.6" fill="rgb(var(--c-starlight))" />;
         })}
       </svg>
     </div>

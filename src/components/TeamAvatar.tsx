@@ -8,6 +8,7 @@
 export function TeamAvatar({
   teamNumber,
   size = 24,
+  glow = false,
 }: {
   teamNumber: number;
   /**
@@ -17,6 +18,15 @@ export function TeamAvatar({
   season?: number;
   /** 64 -- для карточки команды, где знак стоит сам по себе. */
   size?: 20 | 24 | 32 | 40 | 64;
+  /**
+   * Тихое свечение искрой бренда вокруг плитки.
+   *
+   * Только для профиля команды -- знак там стоит один, без соседей по
+   * таблице, и имеет право на акцент. В списках и строках рейтинга та же
+   * плитка повторяется десятками, и свечение на каждой стало бы обоями
+   * вместо акцента, поэтому проп по умолчанию выключен.
+   */
+  glow?: boolean;
 }) {
   return (
     <img
@@ -31,7 +41,13 @@ export function TeamAvatar({
       alt=""
       loading="lazy"
       decoding="async"
-      style={{ width: size, height: size }}
+      style={{
+        width: size,
+        height: size,
+        boxShadow: glow
+          ? '0 0 0 1px rgb(var(--c-starlight) / 0.4), 0 0 14px 1px rgb(var(--c-starlight) / 0.25)'
+          : undefined,
+      }}
       className="shrink-0 rounded-md bg-panel2 object-cover"
     />
   );

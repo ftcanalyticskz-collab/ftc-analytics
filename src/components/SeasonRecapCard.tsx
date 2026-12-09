@@ -267,13 +267,14 @@ export function Backdrop() {
       style={{
         backgroundImage: [
           'radial-gradient(900px 480px at 12% -8%, rgba(255,77,77,0.06), transparent 64%)',
-          // Самые яркие звёзды -- чуть холоднее белого, тем же синим, что и
-          // альянс на поле (--c-alliance-blue): настоящие звёзды светят не
-          // чисто-белым, и лого команды -- белая искра, а не цветная. Крупнее
-          // и с мягким ореолом вокруг -- на 1.7px точке цвет было не разглядеть.
-          'radial-gradient(3.5px 3.5px at 30px 40px, rgba(190,210,255,0.9) 0%, rgba(190,210,255,0.25) 45%, transparent 70%)',
+          // Самые яркие звёзды -- чуть холоднее белого: настоящие звёзды
+          // светят не чисто-белым, и лого команды -- белая искра, а не цветная.
+          // Крупнее и с мягким ореолом вокруг -- на 1.7px точке цвет было не
+          // разглядеть. Оттенок -- `--c-starlight`, а не `--c-alliance-blue`:
+          // альянс красят матчем, искру -- декором.
+          'radial-gradient(3.5px 3.5px at 30px 40px, rgb(var(--c-starlight) / 0.9) 0%, rgb(var(--c-starlight) / 0.25) 45%, transparent 70%)',
           'radial-gradient(1.2px 1.2px at 150px 95px, rgba(255,255,255,0.3), transparent 62%)',
-          'radial-gradient(3px 3px at 85px 190px, rgba(190,210,255,0.8) 0%, rgba(190,210,255,0.2) 45%, transparent 70%)',
+          'radial-gradient(3px 3px at 85px 190px, rgb(var(--c-starlight) / 0.8) 0%, rgb(var(--c-starlight) / 0.2) 45%, transparent 70%)',
           'radial-gradient(1.1px 1.1px at 215px 230px, rgba(255,255,255,0.26), transparent 62%)',
           'radial-gradient(1.3px 1.3px at 55px 300px, rgba(255,255,255,0.32), transparent 62%)',
           combs,

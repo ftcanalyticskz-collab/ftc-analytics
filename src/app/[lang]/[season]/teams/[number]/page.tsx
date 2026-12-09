@@ -438,7 +438,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
       <section className="mb-3 rounded-2xl border border-hairline bg-panel p-3 sm:mb-4 sm:p-4">
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2.5">
-          <TeamAvatar teamNumber={profile.number} season={season} size={64} />
+          <TeamAvatar teamNumber={profile.number} season={season} size={64} glow />
 
           {/* Трёхбуквенный код вертикально: он опознаётся быстрее номера и
               занимает ширину одной буквы. */}

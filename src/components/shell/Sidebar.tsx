@@ -271,11 +271,10 @@ export function Sidebar({
 
       {/* Пустая колонка под списком разделов -- и созвездие вместо голого
           чёрного поля: тот же холодный оттенок, что и у звёзд в recap-карточке
-          (--c-alliance-blue), и тот же мотив, что в знаке команды -- искра,
-          не заливка цветом. `flex-1` занимает именно то место, что иначе
-          стояло бы пустым до `mt-auto` подвала; минимальная высота, чтобы на
-          низкой колонке (выдвижной ящик на телефоне) оно не схлопывалось в
-          ничто. */}
+          (--c-starlight), и тот же мотив, что в знаке команды -- искра, не
+          заливка цветом. `flex-1` занимает именно то место, что иначе стояло
+          бы пустым до `mt-auto` подвала; минимальная высота, чтобы на низкой
+          колонке (выдвижной ящик на телефоне) оно не схлопывалось в ничто. */}
       <div className="sb-constellation min-h-[120px] flex-1" aria-hidden>
         <Constellation />
       </div>
@@ -398,13 +397,13 @@ function Constellation() {
       <polyline
         points={dipperPath}
         fill="none"
-        stroke="rgb(190 210 255 / 0.3)"
+        stroke="rgb(var(--c-starlight) / 0.3)"
         strokeWidth={1}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       {dipper.map(([x, y, r], index) => (
-        <circle key={`d${index}`} cx={x} cy={y} r={r} fill="rgb(190 210 255 / 0.9)" />
+        <circle key={`d${index}`} cx={x} cy={y} r={r} fill="rgb(var(--c-starlight) / 0.9)" />
       ))}
       {loose.map(([x, y, r], index) => (
         <circle key={`l${index}`} cx={x} cy={y} r={r} fill="rgb(255 255 255 / 0.35)" />
