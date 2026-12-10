@@ -87,14 +87,17 @@ export function FollowEventButton({
         onClick={toggle}
         disabled={pending}
         aria-pressed={on}
+        aria-label={on ? followingLabel : followLabel}
         className={
           on
-            ? 'inline-flex items-center gap-1.5 rounded-lg border border-flare/50 bg-flare/15 px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-flare transition hover:bg-flare/25 disabled:opacity-50'
-            : 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-flare/40 hover:text-flare disabled:opacity-50'
+            ? 'inline-flex items-center gap-1.5 rounded-lg border border-flare/50 bg-flare/15 px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-flare transition hover:bg-flare/25 disabled:opacity-50 sm:px-3'
+            : 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel2 px-2.5 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-muted transition hover:border-flare/40 hover:text-flare disabled:opacity-50 sm:px-3'
         }
       >
         <span aria-hidden>{on ? '★' : '☆'}</span>
-        {on ? followingLabel : followLabel}
+        {/* Wrapped -- основное действие турнира; Save рядом с ним
+            на телефоне идёт без подписи, чтобы не спорить с ним весом. */}
+        <span className="hidden sm:inline">{on ? followingLabel : followLabel}</span>
       </button>
       {failed && <span className="text-[12.5px] text-magma">{failedLabel}</span>}
     </span>

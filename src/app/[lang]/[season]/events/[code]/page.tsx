@@ -37,7 +37,7 @@ import { EventBracket } from '@/components/EventBracket';
 import { buildBracket } from '@/lib/bracket';
 import { EventAwards } from '@/components/EventAwards';
 import { EventRecapPanel } from '@/components/EventRecapPanel';
-import { EventRecapModal } from '@/components/EventRecapModal';
+import { ScaleToFitMobile } from '@/components/ScaleToFitMobile';
 import { TeamAvatar } from '@/components/TeamAvatar';
 import { RankingsTable } from '@/components/RankingsTable';
 import { TeamFinderBar } from '@/components/TeamFinderBar';
@@ -302,6 +302,15 @@ export default async function EventPage({ params, searchParams }: PageProps) {
     (event.divisionCode ? await getOfficialAdvancement(season, event.divisionCode).catch(() => null) : null);
   const ADVANCE_SLOTS = override.slots ?? official?.slots ?? 4;
 
+  /**
+   * На чемпионатах раньше прятали Advance целиком, потому что официального
+   * отчёта ещё не читали вовсе -- своя квота на Хьюстон была ненадёжной
+   * догадкой. Теперь отчёт читается (см. `official` выше), и там, где FIRST
+   * его реально опубликовал (например, AUCMP), прятать нечего -- неизвестна
+   * квота остаётся только там, где официальных данных так и нет.
+   */
+  const advanceUnavailable = isChampionshipLevel(event.type) && override.slots == null && !official;
+
   const alreadyAdvanced =
     official?.alreadyAdvanced ??
     (await teamsAlreadyAdvanced(
@@ -428,8 +437,11 @@ export default async function EventPage({ params, searchParams }: PageProps) {
         </p>
       )}
 
+      {/* Разбор открывается прямо в потоке страницы, не поверх неё: решение
+          FTSee (referenced by the user) -- так его проще дочитать до конца
+          и сразу расшарить, не борясь с модалкой на телефоне. */}
       {showRecap && hasResults && (
-        <EventRecapModal closeHref={`/${season}/events/${code}?${recapQuery.toString()}`}>
+        <ScaleToFitMobile>
           <EventRecapPanel
             event={event}
             teams={teams}
@@ -441,9 +453,12 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             closeHref={`/${season}/events/${code}?${recapQuery.toString()}`}
             alreadyAdvanced={alreadyAdvanced}
             slots={ADVANCE_SLOTS}
+            advanceUnavailable={advanceUnavailable}
+            strength={strength.get(event.code)}
+            locale={locale}
             t={t}
           />
-        </EventRecapModal>
+        </ScaleToFitMobile>
       )}
 
       {teams.length > 0 &&
@@ -511,7 +526,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             alreadyAdvanced={alreadyAdvanced}
             destination={advanceDestination}
             season={season}
-            unavailable={isChampionshipLevel(event.type)}
+            unavailable={advanceUnavailable}
             t={t}
           />
         </TabPanel>

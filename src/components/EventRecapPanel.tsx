@@ -2,7 +2,7 @@ import { LocaleLink } from '@/components/LocaleLink';
 import { advancePoints } from '@/lib/advancePoints';
 import { allianceRole, awardMeta } from '@/lib/awards';
 import { seasonInfo } from '@/lib/seasons';
-import { eventTypeLabel, advancesTo, isChampionshipLevel } from '@/lib/eventTypes';
+import { eventTypeLabel, advancesTo } from '@/lib/eventTypes';
 import { countryCode } from '@/lib/flags';
 import { fill } from '@/lib/i18n';
 import { weekOf } from '@/lib/seasonWeeks';
@@ -11,6 +11,8 @@ import type { EventTeamRow, EventStatistics } from '@/lib/event';
 import type { AllianceSelectionRow, AwardRow, EventSummary, MatchRecord } from '@/lib/types';
 import { TeamAvatar } from './TeamAvatar';
 import { Flag } from './Flag';
+import { EventLevelBadge } from './EventLevelBadge';
+import type { EventStrength } from '@/lib/eventStrength';
 import { fmt } from './ui';
 
 /**
@@ -49,6 +51,9 @@ export function EventRecapPanel({
   closeHref,
   alreadyAdvanced,
   slots,
+  advanceUnavailable,
+  strength,
+  locale,
   t,
 }: {
   event: EventSummary;
@@ -66,6 +71,11 @@ export function EventRecapPanel({
   alreadyAdvanced?: Set<number>;
   /** Сколько мест турниру реально выделено -- у каждого турнира своё число. */
   slots?: number;
+  /** Квота неизвестна (обычно -- чемпионат без опубликованного отчёта FIRST): таблицу продвижения не показываем. */
+  advanceUnavailable?: boolean;
+  /** Сила состава -- тот же бейдж, что в шапке страницы турнира. */
+  strength?: EventStrength;
+  locale?: string;
   t: Dict;
 }) {
   const names = new Map(teams.map((row) => [row.teamNumber, row.name ?? null]));
@@ -156,24 +166,39 @@ export function EventRecapPanel({
       : event.startDate ?? '';
 
   return (
-    <section className="mx-auto mb-4 max-w-2xl shrink-0 overflow-hidden rounded-xl p-2.5 sm:p-3.5" style={{ background: '#0d0d0d', color: D.ink }}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex shrink-0 flex-col items-start gap-1.5">
+    <section className="mx-auto mb-4 w-full min-w-0 max-w-2xl shrink-0 overflow-hidden rounded-xl p-2.5 sm:p-3.5" style={{ background: '#0d0d0d', color: D.ink }}>
+      <header className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:justify-between">
+        <div className="flex shrink-0 flex-row items-center gap-2 sm:flex-col sm:items-start sm:gap-1.5">
           <span className="text-[12.5px] font-extrabold tracking-[-0.01em]">
             FTC<span style={{ color: D.red }}>Analytics</span>
           </span>
           {/* eslint-disable-next-line @next/next/no-img-element -- знак сезона
               из public, нужен в своём размере. */}
-          <img src={game.logo} alt={game.game} title={`${game.game} ${game.years}`} className="h-[72px] w-auto rounded" />
+          <img src={game.logo} alt={game.game} title={`${game.game} ${game.years}`} className="h-9 w-auto rounded sm:h-[72px]" />
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col items-end gap-1 text-right">
+        {/* На телефоне -- одна колонка на всю ширину слева направо, как у
+            FTSee: заголовку не нужно втискиваться в узкую правую колонку
+            рядом с лого. На sm+ -- прежняя двухколоночная поздравительная
+            вёрстка (лого слева, текст прижат вправо). */}
+        <div className="flex min-w-0 w-full flex-1 flex-col items-start gap-1 text-left sm:w-auto sm:items-end sm:text-right">
           <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.04em]">
             <span className="inline-block h-1 w-1 rounded-[1px]" style={{ background: D.red }} />
             {t.event.recapPng}
+            {/* Сила состава -- прямо в заголовке разбора, рядом с меткой
+                RECAP: ровно то место, где её отмечает FTSee в своей
+                карточке, только нашим бейджем уровня, не их звёздами. */}
+            {strength && (
+              <EventLevelBadge
+                strength={strength}
+                label={t.nav.fieldStrength}
+                locale={locale ?? 'en'}
+                provisionalLabel={t.common.provisional}
+              />
+            )}
           </span>
-          <h2 className="max-w-full text-[15px] font-extrabold leading-tight sm:text-[18px]">{event.name}</h2>
-          <p className="flex flex-wrap items-center justify-end gap-2 text-[11px] font-bold" style={{ color: D.muted }}>
+          <h2 className="max-w-full text-[17px] font-extrabold leading-tight sm:text-[18px]">{event.name}</h2>
+          <p className="flex flex-wrap items-center gap-2 text-[11px] font-bold sm:justify-end" style={{ color: D.muted }}>
             <span className="flex items-center gap-1">
               {where}
               {flag && <Flag code={flag} title={event.country ?? ''} size="sm" />}
@@ -238,7 +263,7 @@ export function EventRecapPanel({
 
       {judged.length > 0 && <InspireCard judged={judged} names={names} season={season} event={event} />}
 
-      {queue.length > 0 && !isChampionshipLevel(event.type) && (
+      {queue.length > 0 && !advanceUnavailable && (
         <AdvanceTable
           rows={queue}
           teamByNumber={teamByNumber}

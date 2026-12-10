@@ -22,6 +22,7 @@ export function TeamFinderBar({ t }: { t: Dict }) {
 
   const query = params.get('find') ?? '';
   const mode = params.get('mode') === 'filter' ? 'filter' : params.get('mode') === 'highlight' ? 'highlight' : null;
+  const active = query.length > 0 || mode !== null;
 
   function set(next: { find?: string; mode?: 'highlight' | 'filter' | null }) {
     const search = new URLSearchParams(params.toString());
@@ -45,39 +46,41 @@ export function TeamFinderBar({ t }: { t: Dict }) {
         placeholder={t.event.findTeam}
         className="w-28 min-w-0 rounded-lg border border-hairline bg-panel2 px-2.5 py-1.5 text-[13.5px] text-ink outline-none placeholder:text-dim focus:border-crimson/50"
       />
-      <button
-        type="button"
-        onClick={() => set({ mode: 'highlight' })}
-        disabled={query.length === 0}
-        className={cx(
-          'rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition disabled:opacity-40',
-          mode === 'highlight' && query.length > 0
-            ? 'bg-emerald text-void'
-            : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
-        )}
-      >
-        {t.event.findTeamHighlight}
-      </button>
-      <button
-        type="button"
-        onClick={() => set({ mode: 'filter' })}
-        disabled={query.length === 0}
-        className={cx(
-          'rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition disabled:opacity-40',
-          mode === 'filter' && query.length > 0
-            ? 'bg-allianceBlue text-white'
-            : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
-        )}
-      >
-        {t.event.findTeamFilter}
-      </button>
-      <button
-        type="button"
-        onClick={() => set({ find: '', mode: null })}
-        className="rounded-lg border border-hairline px-2.5 py-1.5 text-[13px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
-      >
-        {t.event.findTeamReset}
-      </button>
+      {active && (
+        <>
+          <button
+            type="button"
+            onClick={() => set({ mode: 'highlight' })}
+            className={cx(
+              'rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition',
+              mode === 'highlight'
+                ? 'bg-emerald text-void'
+                : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
+            )}
+          >
+            {t.event.findTeamHighlight}
+          </button>
+          <button
+            type="button"
+            onClick={() => set({ mode: 'filter' })}
+            className={cx(
+              'rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition',
+              mode === 'filter'
+                ? 'bg-allianceBlue text-white'
+                : 'border border-hairline text-muted hover:border-crimson/50 hover:text-crimsonText',
+            )}
+          >
+            {t.event.findTeamFilter}
+          </button>
+          <button
+            type="button"
+            onClick={() => set({ find: '', mode: null })}
+            className="rounded-lg border border-hairline px-2.5 py-1.5 text-[13px] font-semibold text-muted transition hover:border-crimson/50 hover:text-crimsonText"
+          >
+            {t.event.findTeamReset}
+          </button>
+        </>
+      )}
     </div>
   );
 }
