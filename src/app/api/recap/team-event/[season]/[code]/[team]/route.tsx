@@ -306,7 +306,12 @@ export async function GET(
   const html = buildTeamCardHtml(data);
   const png = await renderHtmlToPng(html, 940, 1600);
 
+  const filename = `ftc-${teamNumber}-${code}-${season}.png`;
   return new Response(png, {
-    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' },
+    headers: {
+      'Content-Type': 'image/png',
+      'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    },
   });
 }

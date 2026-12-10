@@ -113,52 +113,6 @@ export function SeasonRecapCard({
     };
   }, [teamNumber, compareSeason]);
 
-  /**
-   * The recap as an image, drawn rather than screenshotted.
-   *
-   * Rasterising the card itself would need a DOM-to-canvas library and would
-   * still trip over the avatar's cross-origin request and the web font. Drawing
-   * the figures straight onto a canvas keeps it exact, instant and dependency
-   * free -- and what people share is the numbers, not the chrome around them.
-   */
-  const [saving, setSaving] = useState(false);
-
-  async function download() {
-    if (!recap || saving) return;
-    setSaving(true);
-
-    try {
-      /**
-       * Картинку рисует сервер -- тот же маршрут, что и обложку сайта. Это
-       * одна разметка на все карточки вместо рисования на canvas в браузере,
-       * и шрифты в ней те же, что на сайте.
-       */
-      const response = await fetch(`/api/recap/${recap.season}/${recap.teamNumber}`);
-      if (!response.ok) return;
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `ftc-${recap.teamNumber}-${recap.season}.png`;
-      // Ссылку на мгновение кладём в документ: по ссылке вне DOM часть
-      // браузеров (Safari, старый Chromium) клик игнорирует, и кнопка
-      // молча ничего не скачивает.
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      // Blob-URL отзываем не сразу: файл браузер забирает асинхронно, и
-      // отзыв в тот же тик обрывал загрузку -- «нажал, а файла нет».
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch {
-      // Сеть отказала -- кнопка просто ничего не сделает, это не ошибка,
-      // о которой стоит кричать поверх карточки.
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function share() {
     const url = `${window.location.origin}/${season}/teams/${teamNumber}`;
     try {
@@ -186,13 +140,17 @@ export function SeasonRecapCard({
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={download}
+          {/* Скачивание -- обычной ссылкой с `download`, а не fetch+blob:
+              браузер забирает файл сам, клик остаётся внутри жеста
+              пользователя, и Safari с мобильными не блокируют загрузку.
+              Тот же приём, что у карточки турнира. */}
+          <a
+            href={recap ? `/api/recap/${recap.season}/${recap.teamNumber}` : undefined}
+            download={recap ? `ftc-${recap.teamNumber}-${recap.season}.png` : undefined}
             className="rounded-lg border border-crimson/50 bg-crimson/10 px-3 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-crimsonText transition hover:bg-crimson/20"
           >
-            {saving ? `${labels.download}...` : labels.download}
-          </button>
+            {labels.download}
+          </a>
           <button
             type="button"
             onClick={share}

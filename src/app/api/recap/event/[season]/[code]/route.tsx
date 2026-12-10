@@ -329,6 +329,7 @@ export async function GET(
 
   const COL = { num: 80, qual: 55, alliance: 75, playoff: 70, award: 55, total: 85 };
 
+  const filename = `ftc-${code}-${season}.png`;
   return new ImageResponse(
     (
       <div
@@ -551,6 +552,14 @@ export async function GET(
         </div>
       </div>
     ),
-    { width: POST_W, height: POST_H, fonts, headers: { 'Cache-Control': 'no-store' } },
+    {
+      width: POST_W,
+      height: POST_H,
+      fonts,
+      headers: {
+        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+      },
+    },
   );
 }

@@ -130,6 +130,7 @@ export async function GET(
   const game = seasonInfo(season);
   const flag = countryCode(recap.country);
 
+  const filename = `ftc-${teamNumber}-${season}.png`;
   return new ImageResponse(
     (
       <div
@@ -255,7 +256,10 @@ export async function GET(
                   const best = (point.opr ?? 0) === peak;
                   const height = Math.max(((point.opr ?? 0) / peak) * 100, 12);
                   return (
-                    <div key={point.eventCode} style={{ display: 'flex', flexDirection: 'column', flex: 1, alignItems: 'center' }}>
+                    <div
+                      key={point.eventCode}
+                      style={{ display: 'flex', flexDirection: 'column', flex: 1, alignItems: 'center', overflow: 'hidden' }}
+                    >
                       <span style={{ display: 'flex', fontSize: 18, fontFamily: 'Archivo', color: best ? D.red : D.ink }}>
                         {num(point.opr, 0)}
                       </span>
@@ -291,8 +295,10 @@ export async function GET(
                           ))}
                         </div>
                       </div>
-                      <span style={{ display: 'flex', fontSize: 13, color: D.faint }}>{point.date ?? ''}</span>
-                      <span style={{ display: 'flex', fontSize: 14, fontFamily: 'Archivo', color: D.muted }}>{point.eventCode}</span>
+                      <span style={{ display: 'flex', fontSize: 12, color: D.faint }}>{point.date ? point.date.slice(5) : ''}</span>
+                      <span style={{ display: 'flex', fontSize: 11, fontFamily: 'Archivo', color: D.muted }}>
+                        {point.eventCode.length > 9 ? `${point.eventCode.slice(0, 8)}…` : point.eventCode}
+                      </span>
                     </div>
                   );
                 })}
@@ -309,6 +315,14 @@ export async function GET(
         </div>
       </div>
     ),
-    { width: POST_W, height: POST_H, fonts, headers: { 'Cache-Control': 'no-store' } },
+    {
+      width: POST_W,
+      height: POST_H,
+      fonts,
+      headers: {
+        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+      },
+    },
   );
 }
