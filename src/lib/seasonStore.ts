@@ -659,7 +659,7 @@ export async function worldRanking(season: number): Promise<Map<number, WorldRan
     const outOf = ordered.length;
 
     return new Map(ordered.map(([teamNumber], index) => [teamNumber, { rank: index + 1, outOf }]));
-  });
+  }, (value) => (value.size === 0 ? config.ttl.live : config.ttl.static));
 }
 
 /** Сколько команд с результатами в регионе и в мире. */
@@ -725,7 +725,7 @@ export async function metricStandings(
     }
 
     return out;
-  });
+  }, (out) => (WORLD_METRICS.every((metric) => out[metric].size === 0) ? config.ttl.live : config.ttl.static));
 
   const empty: MetricStanding = { value: null, rank: null, outOf: null, percentile: null };
   const result = {} as Record<WorldMetric, MetricStanding>;

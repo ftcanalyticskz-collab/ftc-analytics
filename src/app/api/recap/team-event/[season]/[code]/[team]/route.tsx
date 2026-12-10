@@ -161,14 +161,22 @@ export async function GET(
     getEventPage(season, code).catch(() => null),
   ]);
 
+  // `page.analytics` runs its own `metricStandings` call and silently falls
+  // back to null on any error (see `team.ts`); `seasonRecap.stats`, already
+  // fetched above for the best-match figures, comes from the same ranking
+  // data and is there whenever `page.analytics`'s own call happened to fail.
+  const worldStats = seasonRecap?.stats;
   const seasonBest = {
     opr: page.analytics.opr,
     autoOpr: page.analytics.autoOpr,
     teleOpr: page.analytics.teleOpr,
-    autoRank: page.analytics.autoRank,
-    teleRank: page.analytics.teleRank,
+    autoRank: page.analytics.autoRank ?? worldStats?.scopes.world.auto.rank ?? null,
+    teleRank: page.analytics.teleRank ?? worldStats?.scopes.world.teleop.rank ?? null,
     bestMatch: seasonRecap?.bestMatch ?? page.records.highestScore,
-    world: { rank: page.analytics.worldRank, total: page.analytics.rankedTeams },
+    world: {
+      rank: page.analytics.worldRank ?? worldStats?.worldRank ?? null,
+      total: page.analytics.rankedTeams ?? worldStats?.worldTotal ?? null,
+    },
     country: { name: page.profile.country, rank: country.rank, total: country.total, autoRank: countryAuto.rank, teleRank: countryTele.rank },
     region: { name: page.profile.state, rank: region.rank, total: region.total, autoRank: regionAuto.rank, teleRank: regionTele.rank },
   };
