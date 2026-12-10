@@ -5,13 +5,15 @@ import type { Dict } from '@/lib/i18n';
 import { cx } from './ui';
 
 /**
- * Find-your-team control for the event rankings table.
+ * Find-your-team control, shared by every event tab with a team list
+ * (rankings, qual/playoff matches, bracket, awards, scouting).
  *
  * Lives beside Saved/Analysis in the header, not buried under the tab bar
- * inside the rankings panel -- it is a venue tool, reached for before the
- * table itself is even in view. State rides in the URL (`?find=`, `?mode=`)
- * rather than component state, so this bar and `RankingsTable` -- siblings
- * far apart in the tree -- agree without threading props between them.
+ * inside each panel -- it is a venue tool, reached for before any table is
+ * even in view. State rides in the URL (`?find=`, `?mode=`) rather than
+ * component state, so this bar and the tables that read it -- siblings far
+ * apart in the tree -- agree without threading props between them, and the
+ * find stays put when switching tabs.
  */
 export function TeamFinderBar({ t }: { t: Dict }) {
   const router = useRouter();

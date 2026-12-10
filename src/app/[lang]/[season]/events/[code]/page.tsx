@@ -437,7 +437,10 @@ export default async function EventPage({ params, searchParams }: PageProps) {
         </EventRecapModal>
       )}
 
-      {tab === 'rankings' && teams.length > 0 && <TeamFinderBar t={t} />}
+      {teams.length > 0 &&
+        (tab === 'rankings' || tab === 'matches' || tab === 'playoff' || tab === 'bracket' || tab === 'awards' || tab === 'teams') && (
+          <TeamFinderBar t={t} />
+        )}
 
       <Tabs tabs={tabs} active={tab} accent="plasma" />
 

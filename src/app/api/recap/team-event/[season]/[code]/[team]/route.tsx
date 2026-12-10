@@ -139,7 +139,7 @@ function PillRow({ outcomes }: { outcomes: { outcome: 'win' | 'loss' | 'tie' | '
 
 function MatchLine({ m }: { m: MatchLineData }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 32 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', width: '100%', alignItems: 'flex-start', gap: 32 }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <span style={{ display: 'flex', fontSize: 14, color: D.faint, fontWeight: 600 }}>{m.label}</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 6 }}>
@@ -156,7 +156,7 @@ function MatchLine({ m }: { m: MatchLineData }) {
         </div>
       )}
       {m.opponents.length > 0 && (
-        <>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <span style={{ display: 'flex', fontSize: 14, color: D.red, fontWeight: 700 }}>vs</span>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ display: 'flex', fontSize: 14, color: D.red, fontWeight: 700, marginBottom: 6 }}>Total {num(m.opponentScore, 0)}</span>
@@ -166,7 +166,7 @@ function MatchLine({ m }: { m: MatchLineData }) {
               </div>
             ))}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
@@ -434,15 +434,16 @@ export async function GET(
   const regionCol: RankColData = { label: seasonBest.region.name ?? 'Region', total: seasonBest.region.total, rank: seasonBest.region.rank };
   const flagImg = flag ? <img src={`${origin}${flagSrc(flag, 40)}`} width={16} height={12} style={{ borderRadius: 2 }} /> : null;
 
-  // Satori рендерит в фиксированный холст -- высоты секций-то же, что в
-  // эталонной вёрстке (`teamCardHtml.ts`, теперь удалена), с запасом на
-  // перенос строк: лучше немного пустого места внизу, чем обрезанная карточка.
-  let height = 72 + 130 + 20 + 260;
-  if (bestOprHere) height += 25;
-  if (seasonBest.bestMatch !== null) height += 66;
-  if (hasQuals) height += 20 + 230 + (bestQualLine ? 90 : 0);
-  if (hasPlayoffs) height += 20 + 170 + (playoffPartner || avgPlayoff !== null || synergy !== null ? 70 : 0) + (bestPlayoffLine || faAward || inspireAward ? 90 : 0);
-  height += 20 + 50;
+  // Satori рендерит в фиксированный холст -- он не ужимается под контент,
+  // а обрезает всё, что ниже заданной высоты. Оценки щедрые, с запасом
+  // под перенос строк: лучше немного пустого места внизу, чем обрезанная
+  // карточка (как было, пока это не было строкой tuned по месту).
+  let height = 72 + 150 + 20 + 310;
+  if (bestOprHere) height += 30;
+  if (seasonBest.bestMatch !== null) height += 70;
+  if (hasQuals) height += 20 + 260 + (bestQualLine ? 110 : 0);
+  if (hasPlayoffs) height += 20 + 190 + (playoffPartner || avgPlayoff !== null || synergy !== null ? 80 : 0) + (bestPlayoffLine || faAward || inspireAward ? 110 : 0);
+  height += 20 + 60;
 
   const fonts = await recapFonts();
   const filename = `ftc-${teamNumber}-${code}-${season}.png`;
@@ -526,9 +527,9 @@ export async function GET(
             <AutoTeleColumn autoTele={[seasonBest.region.autoRank, seasonBest.region.teleRank]} />
           </div>
           {seasonBest.bestMatch !== null && (
-            <>
+            <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
               <Hdiv />
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', width: '100%', alignItems: 'baseline', gap: 14 }}>
                 <span style={{ display: 'flex', fontSize: 25, fontWeight: 800, color: D.red }}>{num(seasonBest.bestMatch, 0)}</span>
                 <span style={{ display: 'flex', fontSize: 14, color: D.faint, fontWeight: 700 }}>
                   {seasonBestRawTotal !== null && seasonBestRawTotal !== seasonBest.bestMatch ? 'npPts' : 'highest match'}
@@ -541,7 +542,7 @@ export async function GET(
                 </span>
                 {bestMatchPartner && <MiniTeam team={bestMatchPartner} size={24} />}
               </div>
-            </>
+            </div>
           )}
         </Card>
 
@@ -589,10 +590,10 @@ export async function GET(
               )}
             </div>
             {bestQualLine && (
-              <>
+              <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
                 <Hdiv />
                 <MatchLine m={bestQualLine} />
-              </>
+              </div>
             )}
           </Card>
         )}
@@ -627,10 +628,10 @@ export async function GET(
             )}
             <PillRow outcomes={playoffs.map((v) => ({ outcome: v.outcome === 'unplayed' ? 'unplayed' : v.outcome }))} />
             {(bestPlayoffLine || faAward || inspireAward) && (
-              <>
+              <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
                 <Hdiv />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div style={{ display: 'flex' }}>{bestPlayoffLine && <MatchLine m={bestPlayoffLine} />}</div>
+                  <div style={{ display: 'flex', flex: 1 }}>{bestPlayoffLine && <MatchLine m={bestPlayoffLine} />}</div>
                   {(faAward || inspireAward) && (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
                       <Label>Awards</Label>
@@ -664,7 +665,7 @@ export async function GET(
                     </div>
                   )}
                 </div>
-              </>
+              </div>
             )}
           </Card>
         )}

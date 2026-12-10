@@ -1,3 +1,6 @@
+'use client';
+
+import { useSearchParams } from 'next/navigation';
 import { LocaleLink } from '@/components/LocaleLink';
 import type { AwardRow } from '@/lib/types';
 import type { Dict, Lang } from '@/lib/i18n';
@@ -63,6 +66,11 @@ export function EventAwards({
   lang: Lang;
   t: Dict;
 }) {
+  const params = useSearchParams();
+  const digits = params.get('find') ?? '';
+  const mode = params.get('mode') === 'filter' ? 'filter' : params.get('mode') === 'highlight' ? 'highlight' : null;
+  const matchesDigits = (award: AwardRow) => digits.length > 0 && String(award.teamNumber).includes(digits);
+
   if (awards.length === 0) {
     return (
       <Panel title={t.event.awards}>
@@ -71,7 +79,17 @@ export function EventAwards({
     );
   }
 
-  const alliance = awards
+  const awardRows = mode === 'filter' && digits.length > 0 ? awards.filter(matchesDigits) : awards;
+
+  if (awardRows.length === 0) {
+    return (
+      <Panel title={t.event.awards}>
+        <EmptyState icon={'\u{1F3C6}'} title={t.empty.noAwardsTitle} hint={t.empty.noAwardsHint} />
+      </Panel>
+    );
+  }
+
+  const alliance = awardRows
     .filter((award) => allianceRole(award.name, award.series) !== null)
     .sort((a, b) => {
       const roleA = allianceRole(a.name, a.series)!;
@@ -88,11 +106,11 @@ export function EventAwards({
    * Это высшая награда FTC и первая строка очереди на следующий этап, так
    * что место ей рядом с альянсами, а не среди прочих судейских наград.
    */
-  const inspire = awards
+  const inspire = awardRows
     .filter((award) => awardMeta(award.name).label.toLowerCase().startsWith('inspire'))
     .sort((a, b) => a.series - b.series);
 
-  const judged = awards
+  const judged = awardRows
     .filter((award) => allianceRole(award.name, award.series) === null)
     .sort(
       (a, b) =>
@@ -134,7 +152,10 @@ export function EventAwards({
                       <li key={`${award.name}-${award.teamNumber}-${award.series}`}>
                         <LocaleLink
                           href={`/${season}/teams/${award.teamNumber}?tab=awards`}
-                          className="row-link flex items-center gap-2 rounded-lg px-2 py-1.5"
+                          className={cx(
+                            'row-link flex items-center gap-2 rounded-lg px-2 py-1.5',
+                            mode === 'highlight' && matchesDigits(award) && 'bg-emerald/15',
+                          )}
                         >
                           <TeamAvatar teamNumber={award.teamNumber} season={season} size={24} />
                           <span className="min-w-0 flex-1">
@@ -185,7 +206,10 @@ export function EventAwards({
                   <li key={`${award.name}-${award.teamNumber}-${award.series}`}>
                     <LocaleLink
                       href={`/${season}/teams/${award.teamNumber}?tab=awards`}
-                      className="row-link flex items-center gap-2 rounded-lg px-2 py-1.5"
+                      className={cx(
+                        'row-link flex items-center gap-2 rounded-lg px-2 py-1.5',
+                        mode === 'highlight' && matchesDigits(award) && 'bg-emerald/15',
+                      )}
                     >
                       <TeamAvatar teamNumber={award.teamNumber} season={season} size={24} />
                       <span className="min-w-0 flex-1">
@@ -246,7 +270,10 @@ export function EventAwards({
                     <li key={`${award.name}-${award.teamNumber}-${award.series}`}>
                       <LocaleLink
                         href={`/${season}/teams/${award.teamNumber}?tab=awards`}
-                        className="row-link flex items-center gap-2.5 px-3 py-2"
+                        className={cx(
+                          'row-link flex items-center gap-2.5 px-3 py-2',
+                          mode === 'highlight' && matchesDigits(award) && 'bg-emerald/15',
+                        )}
                       >
                         {/* Место кружком, как в итоговой таблице турнира:
                             числа в ряд читаются быстрее, чем подписи. */}

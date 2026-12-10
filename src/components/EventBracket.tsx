@@ -1,3 +1,6 @@
+'use client';
+
+import { useSearchParams } from 'next/navigation';
 import { LocaleLink } from '@/components/LocaleLink';
 import type { Dict } from '@/lib/i18n';
 import { fill } from '@/lib/i18n';
@@ -71,6 +74,10 @@ export function EventBracket({
     final: t.bracket.final,
   };
 
+  const params = useSearchParams();
+  const digits = params.get('find') ?? '';
+  const highlight = params.get('mode') === 'highlight' ? digits : '';
+
   const depth = depths(bracket.matches);
   const rounds = [...new Set(bracket.matches.map((match) => depth.get(match.key) ?? 0))].sort(
     (a, b) => a - b,
@@ -110,6 +117,7 @@ export function EventBracket({
                     names={names}
                     season={season}
                     code={code}
+                    highlight={highlight}
                     t={t}
                   />
                 ))}
@@ -139,6 +147,7 @@ function BracketCard({
   names,
   season,
   code,
+  highlight,
   t,
 }: {
   match: BracketMatch;
@@ -147,6 +156,7 @@ function BracketCard({
   names: Map<number, string | null>;
   season: number;
   code: string;
+  highlight: string;
   t: Dict;
 }) {
   return (
@@ -164,8 +174,8 @@ function BracketCard({
         </span>
       </div>
 
-      <Side slot={match.red} alliance="red" names={names} season={season} t={t} />
-      <Side slot={match.blue} alliance="blue" names={names} season={season} t={t} />
+      <Side slot={match.red} alliance="red" names={names} season={season} highlight={highlight} t={t} />
+      <Side slot={match.blue} alliance="blue" names={names} season={season} highlight={highlight} t={t} />
     </div>
   );
 }
@@ -175,17 +185,20 @@ function Side({
   alliance,
   names,
   season,
+  highlight,
   t,
 }: {
   slot: BracketSlot;
   alliance: 'red' | 'blue';
   names: Map<number, string | null>;
   season: number;
+  highlight: string;
   t: Dict;
 }) {
   const from = slot.from
     ? fill(slot.from.won ? t.bracket.fromWon : t.bracket.fromLost, { series: slot.from.series })
     : null;
+  const found = highlight.length > 0 && slot.teams.some((team) => String(team).includes(highlight));
 
   return (
     <div
@@ -194,6 +207,7 @@ function Side({
         // Победителя видно по заливке, а не по мелкой галочке: сетку читают
         // сверху вниз, и путь альянса должен прослеживаться с одного взгляда.
         slot.won && (alliance === 'red' ? 'bg-allianceRed/15' : 'bg-allianceBlue/15'),
+        found && 'bg-emerald/15',
       )}
     >
       <span

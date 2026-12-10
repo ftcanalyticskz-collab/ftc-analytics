@@ -1,3 +1,7 @@
+'use client';
+
+import { useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { LocaleLink } from '@/components/LocaleLink';
 import type { Dict } from '@/lib/i18n';
 import type { MatchParticipant, MatchRecord } from '@/lib/types';
@@ -49,7 +53,19 @@ export function MatchBoard({
   cards?: Record<string, MatchCard[]>;
   t: Dict;
 }) {
-  if (matches.length === 0) {
+  const params = useSearchParams();
+  const digits = params.get('find') ?? '';
+  const mode = params.get('mode') === 'filter' ? 'filter' : params.get('mode') === 'highlight' ? 'highlight' : null;
+  const hasTeam = (match: MatchRecord) =>
+    digits.length > 0 && match.participants.some((entry) => String(entry.teamNumber).includes(digits));
+
+  const rows = useMemo(
+    () => (mode === 'filter' && digits.length > 0 ? matches.filter(hasTeam) : matches),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [matches, mode, digits],
+  );
+
+  if (rows.length === 0) {
     return (
       <Panel title={title}>
         <Empty>{empty}</Empty>
@@ -58,10 +74,10 @@ export function MatchBoard({
   }
 
   return (
-    <Panel title={`${title} (${matches.length})`} bodyClassName="p-0">
+    <Panel title={`${title} (${rows.length})`} bodyClassName="p-0">
       {/* Телефон: карточки. */}
       <ul className="divide-y divide-hairline sm:hidden">
-        {matches.map((match) => {
+        {rows.map((match) => {
           const red = match.participants.filter((entry) => entry.alliance === 'red');
           const blue = match.participants.filter((entry) => entry.alliance === 'blue');
           const redScore = match.red.total;
@@ -81,9 +97,10 @@ export function MatchBoard({
           const matchCards = cards?.[match.key];
           // RP есть только в квалификации: в сетке их не начисляют.
           const qual = match.level === 'qualification';
+          const found = mode === 'highlight' && hasTeam(match);
 
           return (
-            <li key={match.key} className="space-y-1.5 px-2.5 py-2">
+            <li key={match.key} className={cx('space-y-1.5 px-2.5 py-2', found && 'bg-emerald/15')}>
               <div className="flex items-center gap-2">
                 <MatchScoreDialog
                   season={season}
@@ -174,7 +191,7 @@ export function MatchBoard({
             </tr>
           </thead>
           <tbody className="divide-y divide-hairline">
-            {matches.map((match) => {
+            {rows.map((match) => {
               const red = match.participants.filter((entry) => entry.alliance === 'red');
               const blue = match.participants.filter((entry) => entry.alliance === 'blue');
               const redScore = match.red.total;
@@ -187,9 +204,10 @@ export function MatchBoard({
               const when = matchClock(match.scheduledAt);
               const matchCards = cards?.[match.key];
               const qual = match.level === 'qualification';
+              const found = mode === 'highlight' && hasTeam(match);
 
               return (
-                <tr key={match.key} className="align-middle transition-colors hover:bg-panel2/60">
+                <tr key={match.key} className={cx('align-middle transition-colors hover:bg-panel2/60', found && 'bg-emerald/15')}>
                   <td className="px-3 py-2">
                     {/* A season record set in this match is said above it: in a
                         flat table the row itself gives no sign of it. */}
