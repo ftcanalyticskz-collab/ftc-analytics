@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { currentSeason } from '@/lib/config';
-import { isKnownSeason } from '@/lib/seasons';
+import { isKnownSeason, SEASONS } from '@/lib/seasons';
 import { refreshEpa, refreshSeason, scanProgress } from '@/lib/seasonStore';
 import { seasonTeams } from '@/lib/teamRegistry';
 
@@ -39,7 +39,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
-  const asked = Number.parseInt(request.nextUrl.searchParams.get('season') ?? '', 10);
+  const started = Date.now();
+  const askedParam = request.nextUrl.searchParams.get('season') ?? '';
+  const asked = Number.parseInt(askedParam, 10);
   const season = isKnownSeason(asked) ? asked : currentSeason();
   const limit = Number.parseInt(request.nextUrl.searchParams.get('limit') ?? '', 10);
 
@@ -80,7 +82,26 @@ export async function GET(request: NextRequest) {
      */
     if (!live) await seasonTeams(season).catch(() => {});
 
-    return NextResponse.json({ ...result, progress: await scanProgress(season) });
+    /**
+     * Расписание зовёт этот маршрут без `season` -- то есть всегда только
+     * текущий сезон, а прошлые так и остаются пустыми, пока кто-то не
+     * вспомнит дёрнуть их руками (ровно так Team Rating и стоял пустым для
+     * всех сезонов, кроме текущего). Раз в сутки, тем же вызовом, дочитываем
+     * и их — на уже заполненном сезоне `refreshSeason` почти не стоит
+     * времени, так что это только страхует переход между сезонами.
+     */
+    const otherSeasons: Record<number, Awaited<ReturnType<typeof refreshSeason>>> = {};
+    if (!live && !askedParam) {
+      for (const info of SEASONS) {
+        if (info.season === season) continue;
+        if (Date.now() - started > 45_000) break;
+        otherSeasons[info.season] = await refreshSeason(info.season, {
+          budgetMs: Math.max(0, 50_000 - (Date.now() - started)),
+        });
+      }
+    }
+
+    return NextResponse.json({ ...result, progress: await scanProgress(season), otherSeasons });
   } catch (error) {
     // Причина -- в ответе: маршрут закрыт секретом, а без неё из журнала
     // хостинга не понять, молчит ли FIRST или недоступна база.
