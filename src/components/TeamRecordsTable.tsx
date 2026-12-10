@@ -8,7 +8,7 @@ import { TeamAvatar } from './TeamAvatar';
 import { CsvExportButton } from './CsvExportButton';
 import { Empty, Panel, cx, fmt, pct } from './ui';
 import { eliteGlow, isEliteRank, type EliteHistory } from '@/lib/eliteTeams';
-import { WorldsMark } from './TeamMarks';
+import { NationalsMark, WorldsMark } from './TeamMarks';
 
 interface Props {
   data: TeamRecordsPage;
@@ -165,6 +165,10 @@ export function TeamRecordsTable({
               {t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
             </Key>
             <Key>
+              <NationalsMark title={t.nav.qualNationals} size={11} />
+              {t.nav.atNational}
+            </Key>
+            <Key>
               <span aria-hidden className="block h-3 w-[3px] rounded-[1px] bg-crimson" />
               {t.nav.eliteTeams}
             </Key>
@@ -294,12 +298,23 @@ export function TeamRecordsTable({
                       {row.teamNumber}
                       {elite.now.worlds.has(row.teamNumber) ? (
                         <WorldsMark title={t.nav.qualWorlds} size={11} />
+                      ) : elite.previous.worlds.has(row.teamNumber) ? (
+                        <WorldsMark
+                          tone="past"
+                          size={11}
+                          title={t.nav.qualWorldsLast.replace(
+                            '{season}',
+                            String(elite.previousSeason),
+                          )}
+                        />
+                      ) : elite.now.nationals.has(row.teamNumber) ? (
+                        <NationalsMark title={t.nav.qualNationals} size={11} />
                       ) : (
-                        elite.previous.worlds.has(row.teamNumber) && (
-                          <WorldsMark
+                        elite.previous.nationals.has(row.teamNumber) && (
+                          <NationalsMark
                             tone="past"
                             size={11}
-                            title={t.nav.qualWorldsLast.replace(
+                            title={t.nav.qualNationalsLast.replace(
                               '{season}',
                               String(elite.previousSeason),
                             )}

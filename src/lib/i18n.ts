@@ -400,6 +400,10 @@ interface Dict {
     atWorld: string;
     atWorldLast: string;
     qualWorldsLast: string;
+    qualNationals: string;
+    atNational: string;
+    atNationalLast: string;
+    qualNationalsLast: string;
     /** «Advanced to {level}» -- команда заняла место турнира, ведущее дальше. */
     advancedTo: string;
     teamTag: string;
@@ -1560,6 +1564,10 @@ const en: Dict = {
     atWorld: 'Qualified to the World Championship',
     atWorldLast: 'At Worlds in {season}',
     qualWorldsLast: 'Qualified to the FIRST World Championship in {season}',
+    qualNationals: 'Qualified to the National Championship',
+    atNational: 'Qualified to the National Championship',
+    atNationalLast: 'At Nationals in {season}',
+    qualNationalsLast: 'Qualified to the National Championship in {season}',
     advancedTo: 'Advanced to {level}',
     teamTag: 'Team',
     eventTag: 'Event',
