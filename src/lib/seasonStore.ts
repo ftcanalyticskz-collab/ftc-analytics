@@ -128,8 +128,16 @@ export async function refreshSeason(
 
   const now = new Date();
   const all = await loadSeasonEvents(season);
+  /**
+   * Тот же код турнира иногда приходит от провайдера дважды (повтор на
+   * границе страниц). Без этого два потока пула переписывали одну и ту же
+   * строку одновременно -- «удалить, затем вставить» на одном ключе гонка,
+   * и вторая вставка падала на уникальности, которую первая только что сама
+   * восстановила.
+   */
+  const byCode = new Map(all.map((event) => [event.code, event]));
   // `live` -- это и есть liveSync: только то, что идёт сегодня, и без ожидания.
-  const playable = all.filter((event) =>
+  const playable = [...byCode.values()].filter((event) =>
     live ? event.activity === 'live' : event.activity !== 'upcoming',
   );
 
