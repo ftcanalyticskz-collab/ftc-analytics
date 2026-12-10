@@ -7,9 +7,10 @@
  * отрисовать тот же HTML/CSS в настоящем Chromium и сделать скриншот.
  *
  * Локально (`next dev`) используется обычный `puppeteer` со своим Chromium.
- * На Netlify -- `puppeteer-core` с бинарником из `@sparticuz/chromium-min`,
- * который качается один раз при холодном старте функции, а не лежит в
- * бандле: полный Chromium не пролез бы в лимит размера функции.
+ * На Netlify и Vercel -- `puppeteer-core` с бинарником из
+ * `@sparticuz/chromium-min`, который качается один раз при холодном старте
+ * функции, а не лежит в бандле: полный Chromium не пролез бы в лимит
+ * размера функции.
  */
 
 let cachedBrowser: import('puppeteer-core').Browser | null = null;
@@ -17,7 +18,7 @@ let cachedBrowser: import('puppeteer-core').Browser | null = null;
 async function getBrowser() {
   if (cachedBrowser && cachedBrowser.connected) return cachedBrowser;
 
-  const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL);
 
   if (isServerless) {
     const { default: chromium } = await import('@sparticuz/chromium-min');
