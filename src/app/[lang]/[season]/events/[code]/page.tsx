@@ -41,6 +41,8 @@ import { EventRecapModal } from '@/components/EventRecapModal';
 import { TeamAvatar } from '@/components/TeamAvatar';
 import { RankingsTable } from '@/components/RankingsTable';
 import { TeamFinderBar } from '@/components/TeamFinderBar';
+import { EventLevelBadge } from '@/components/EventLevelBadge';
+import { getEventStrength } from '@/lib/eventStrength';
 import { Badge, Empty, Panel, cx, fmt, recordText } from '@/components/ui';
 import type { MatchRecord } from '@/lib/types';
 
@@ -79,11 +81,12 @@ export default async function EventPage({ params, searchParams }: PageProps) {
   // Reject a season the providers do not carry before spending a request on it.
   if (!Number.isFinite(season) || !isKnownSeason(season)) notFound();
 
-  const [{ t, lang }, page, seasonMarks] = await Promise.all([
+  const [{ t, lang }, page, seasonMarks, strength] = await Promise.all([
     getShellContext(season, isLang(routeLang) ? routeLang : undefined),
     getEventPage(season, code),
     // Whether any season record was set here, so the match list can say so.
     getEventRecordMarks(season, code),
+    getEventStrength(season),
   ]);
   if (!page) notFound();
 
@@ -333,6 +336,12 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               }}
             />
             <span className="chip">{event.code}</span>
+            <EventLevelBadge
+              strength={strength.get(event.code)}
+              label={t.nav.fieldStrength}
+              locale={locale}
+              provisionalLabel={t.common.provisional}
+            />
 
             {/* Рекорд счёта турнира -- в шапке, а не только в разборе под
                 кнопкой: это первое, что спрашивают о прошедшем турнире.

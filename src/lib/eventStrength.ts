@@ -15,10 +15,15 @@ import { config } from './config';
  * ровно сильных команд, а простое среднее их не различает. `fieldScore`
  * смотрит и на вершину поля, и на его типичного участника отдельно -- см.
  * ниже, почему пополам и почему именно тройка и медиана, а не какие-то другие
- * числа. Место результата среди всех турниров сезона и даёт звёзды: доли
- * пятая десятая часть турниров, четвёртая -- четверть, и так далее, поэтому
- * шкала сама себя объясняет и не зависит от того, сколько очков даёт игра
- * этого сезона.
+ * числа.
+ *
+ * Уровень 1-10 -- не доля среди турниров текущего сезона, а фиксированные
+ * пороги `fieldScore`, посчитанные один раз по всей истории (см.
+ * `scripts/fieldScoreDeciles.cjs`). Доле пришлось бы ждать выборку -- в
+ * начале сезона первый же турнир стал бы «лучшим», ни с чем не сравнившись --
+ * и значение турнира плавало бы по ходу сезона, когда в сравнение добавляются
+ * более сильные поля. Фиксированная шкала даёт уровень с первого турнира
+ * сезона и не меняет его потом.
  *
  * Считается по уже сыгранному, и только по тому, что уже лежит в базе: живых
  * запросов к FIRST отсюда нет сознательно. Подменить недостающий npOPR
@@ -38,8 +43,8 @@ export interface EventStrength {
   average: number;
   /** Сколько команд попало в расчёт. */
   teams: number;
-  /** 1-5, по доле среди турниров сезона. */
-  stars: number;
+  /** 1-10, по фиксированным порогам `fieldScore` -- см. `levelFor`. */
+  level: number;
   /**
    * У большинства заявленных команд турнира своего npOPR в базе ещё нет --
    * рано в сезоне или сам турнир только начался. Цифра посчитана честно по
@@ -49,19 +54,19 @@ export interface EventStrength {
   provisional: boolean;
 }
 
-/** Границы долей: пятая звезда -- верхняя десятая часть, и так вниз. */
-const BANDS: { share: number; stars: number }[] = [
-  { share: 0.1, stars: 5 },
-  { share: 0.25, stars: 4 },
-  { share: 0.5, stars: 3 },
-  { share: 0.75, stars: 2 },
-];
+/**
+ * Пороги `fieldScore` по децилям всей истории (2022-2026, ~5500 турниров с
+ * составом не меньше четырёх команд) -- `scripts/fieldScoreDeciles.cjs`.
+ * Турнир с очками не выше `LEVEL_CUTOFFS[i]` получает уровень `i + 1`; выше
+ * последнего порога -- уровень 10.
+ */
+const LEVEL_CUTOFFS = [23.2, 29.8, 35.7, 41.3, 46.7, 52.3, 58.8, 68.1, 83.5];
 
-export function starsFor(position: number, total: number): number {
-  if (total <= 0) return 1;
-  const share = position / total;
-  for (const band of BANDS) if (share <= band.share) return band.stars;
-  return 1;
+export function levelFor(score: number): number {
+  for (let index = 0; index < LEVEL_CUTOFFS.length; index++) {
+    if (score <= LEVEL_CUTOFFS[index]) return index + 1;
+  }
+  return 10;
 }
 
 function median(sortedAsc: number[]): number {
@@ -119,15 +124,8 @@ export async function getEventStrength(season: number): Promise<Map<string, Even
      * Турниры на три команды и меньше в шкалу не идут.
      *
      * Composite-очки по двум строкам -- это не состав, а случайность, и одна
-     * сильная команда вывела бы такой турнир в пять звёзд поверх настоящих
-     * чемпионатов.
-     */
-    /**
-     * Шкала долей требует выборки.
-     *
-     * Пока сыграно несколько турниров, делить их на пятые и четвёртые части
-     * нечего: первый же окажется «лучшим в сезоне» и получит пять звёзд, ни с
-     * чем по сути не сравнившись. До десяти турниров звёзд нет вовсе.
+     * сильная команда вывела бы такой турнир в десятый уровень поверх
+     * настоящих чемпионатов.
      */
     const ranked = [...byEvent.entries()]
       .filter(([, value]) => value.oprs.length >= 4)
@@ -136,18 +134,15 @@ export async function getEventStrength(season: number): Promise<Map<string, Even
         average: fieldScore(value.oprs),
         teams: value.oprs.length,
         provisional: value.oprs.length / value.total < PROVISIONAL_SHARE,
-      }))
-      .sort((a, b) => b.average - a.average);
-
-    if (ranked.length < 10) return new Map<string, EventStrength>();
+      }));
 
     return new Map(
-      ranked.map((entry, index) => [
+      ranked.map((entry) => [
         entry.code,
         {
           average: entry.average,
           teams: entry.teams,
-          stars: starsFor(index + 1, ranked.length),
+          level: levelFor(entry.average),
           provisional: entry.provisional,
         },
       ]),

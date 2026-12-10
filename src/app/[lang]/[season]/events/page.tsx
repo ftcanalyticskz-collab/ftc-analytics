@@ -18,7 +18,7 @@ import { EventSearch } from '@/components/EventSearch';
 import { Flag } from '@/components/Flag';
 import { WeekBadge } from '@/components/WeekBadge';
 import { EventTypeBadge } from '@/components/EventTypeBadge';
-import { EventStars } from '@/components/EventStars';
+import { EventLevelBadge } from '@/components/EventLevelBadge';
 import { getEventStrength, type EventStrength } from '@/lib/eventStrength';
 import { Badge, Empty, Panel } from '@/components/ui';
 
@@ -260,7 +260,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
                     <tr>
                       <th className="px-2 py-1.5 sm:px-3 sm:py-2 font-semibold">{t.teams.colEvent}</th>
                       <th className="hidden px-2 py-1.5 sm:w-24 sm:table-cell sm:px-3 sm:py-2 font-semibold">{t.events.eventType}</th>
-                      <th className="hidden px-2 py-1.5 lg:w-28 lg:table-cell sm:px-3 sm:py-2 font-semibold">{t.events.ratingColumn}</th>
+                      <th className="hidden px-2 py-1.5 sm:w-24 sm:table-cell sm:px-3 sm:py-2 font-semibold">{t.events.ratingColumn}</th>
                       <th className="hidden px-2 py-1.5 sm:w-44 sm:table-cell sm:px-3 sm:py-2 font-semibold">{t.events.dateColumn}</th>
                       <th className="hidden px-2 py-1.5 md:w-36 md:table-cell sm:px-3 sm:py-2 font-semibold">{t.tabs.location}</th>
                       <th className="hidden px-2 py-1.5 text-right sm:w-16 sm:table-cell sm:px-3 sm:py-2 font-semibold">
@@ -404,8 +404,8 @@ function EventRow({
       {/* Сила состава -- своей колонкой, как тип: это ответ на другой
           вопрос (кто приехал, а не что это за турнир), и обоим тесно в
           одной ячейке. */}
-      <td className="hidden px-2 py-1.5 sm:px-3 sm:py-2 lg:table-cell">
-        <EventStars
+      <td className="hidden px-2 py-1.5 sm:px-3 sm:py-2 sm:table-cell">
+        <EventLevelBadge
           strength={strength}
           label={t.nav.fieldStrength}
           locale={locale}
