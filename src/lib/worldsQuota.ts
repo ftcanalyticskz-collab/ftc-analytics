@@ -24,9 +24,20 @@ export interface WorldsQuota {
  * всюду у FIRST, поэтому они суммируются в страну той же функцией, что
  * группирует регион в выбор по странам.
  */
-interface RegionQuota {
+export interface RegionQuota {
   total: number;
   houston: number;
+}
+
+/**
+ * Квоты по регионам, не свёрнутые в страны.
+ *
+ * Странице билетов нужен именно регион: места на Хьюстон раздаёт чемпионат
+ * штата, а не страна целиком, и в США строка «50 мест у США» не отвечает ни
+ * на один вопрос, который там задают.
+ */
+export async function getRegionQuotas(season: number): Promise<Map<string, RegionQuota>> {
+  return cached(`regionQuota:${season}`, config.ttl.static, () => fetchRegionQuotas(season));
 }
 
 async function fetchRegionQuotas(season: number): Promise<Map<string, RegionQuota>> {

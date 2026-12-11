@@ -758,6 +758,31 @@ interface Dict {
     sumRanked: string;
     sumCutoff: string;
   };
+  tickets: {
+    title: string;
+    subtitle: string;
+    tabNationals: string;
+    tabWorlds: string;
+    scopeNationals: string;
+    scopeWorlds: string;
+    colDate: string;
+    colEvent: string;
+    colState: string;
+    colSlot: string;
+    colTeam: string;
+    colPoints: string;
+    colPointsHint: string;
+    pointsShort: string;
+    sumSlots: string;
+    sumSecured: string;
+    sumHouston: string;
+    tbd: string;
+    seats: string;
+    live: string;
+    pickRegion: string;
+    empty: string;
+    assumed: string;
+  };
   records: {
     groupScoreboard: string;
     groupScoreboardNote: string;
@@ -1625,7 +1650,7 @@ const en: Dict = {
     topTeams: 'Top teams',
     seeAllShort: 'See all',
     recordsIntro:
-      'Scores are shown both as the scoreboard reported them and with the opponent’s penalties removed — FTC keeps records on the penalty-free figure, so the two are not the same achievement.',
+      'FTC keeps records on the penalty-free score, so each one is shown twice: as the scoreboard read it, and as the alliance earned it.',
     fromPenalties: 'from penalties',
     earnedWord: 'earned',
     ofMatchTotal: 'of {total} in the match',
@@ -1978,6 +2003,34 @@ const en: Dict = {
     sumCountries: 'Countries with results',
     sumRanked: 'Teams with results',
     sumCutoff: 'Top 1% starts at',
+  },
+  tickets: {
+    title: 'Tickets',
+    subtitle: 'Who has already taken a seat at the next stage, slot by slot.',
+    tabNationals: 'To Nationals',
+    tabWorlds: 'To Worlds',
+    scopeNationals:
+      'Seats at this region’s own championship, earned at its qualifiers. A team keeps the first seat it earns, so a later event passes its slot down the order.',
+    scopeWorlds:
+      'Seats in Houston, from the quota FIRST publishes for each region. An empty slot is a seat that exists but has not been played for yet.',
+    colDate: 'Date',
+    colEvent: 'Event',
+    colState: 'State / Region',
+    colSlot: 'Slot',
+    colTeam: 'Team',
+    colPoints: 'Advance points',
+    colPointsHint:
+      'The same advancement points the event’s own Advance tab ranks by — section 4 of the manual, not a separate formula.',
+    pointsShort: 'pts',
+    sumSlots: 'Slots',
+    sumSecured: 'Secured',
+    sumHouston: 'Houston quota',
+    tbd: 'Not played yet',
+    seats: '{count} seats',
+    live: 'Playing now',
+    pickRegion: 'Pick a country above to see its tickets.',
+    empty: 'No advancing events in this region this season.',
+    assumed: 'Where FIRST published no report, four slots were assumed.',
   },
   records: {
     groupScoreboard: 'Scoreboard records',

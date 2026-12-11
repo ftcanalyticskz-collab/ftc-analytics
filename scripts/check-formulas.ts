@@ -14,6 +14,7 @@ import { findPartners } from '../src/lib/scouting.ts';
 import { parseTeamList } from '../src/lib/simMemory.ts';
 import { toCsv } from '../src/lib/csv.ts';
 import { groupRegions, countTeamsByCountry } from '../src/lib/regions.ts';
+import { normalizeSplit } from '../src/lib/season.ts';
 
 const TEAMS = [101, 102, 103, 104, 105, 106];
 /** Сколько очков «на самом деле» приносит каждая команда. */
@@ -258,6 +259,22 @@ equal('csv: rows join with newlines', toCsv([['a'], ['b']]), 'a\nb');
   equal('countTeamsByCountry: US sums across its states, not a lookup on its sentinel', byCountry['United States'], 50);
   equal('countTeamsByCountry: Canada sums across its provinces', byCountry['Canada'], 8);
   equal('countTeamsByCountry: a single-code country reads its own code', byCountry['Kazakhstan'], 7);
+}
+
+/**
+ * Штрафные очки достаются не тому, кто нафолил.
+ *
+ * Числа настоящие: Thailand Championship, P3, мировой рекорд сезона. Красные
+ * набрали 289 сами и получили ноль за чужие фолы; фолили как раз они, и их
+ * 20 очков ушли синим -- 189 заработано, 209 на табло. Если проверка упадёт,
+ * значит разбор снова читает «сколько альянс раздал» вместо «сколько получил».
+ */
+{
+  const red = normalizeSplit({ autoPoints: 51, dcPoints: 238, totalPoints: 289, totalPointsNp: 289, penaltyPointsCommitted: 20 });
+  const blue = normalizeSplit({ autoPoints: 31, dcPoints: 158, totalPoints: 209, totalPointsNp: 189, penaltyPointsCommitted: 0 });
+  equal('normalizeSplit: рекордный альянс не получал штрафных', red.penalty, 0);
+  equal('normalizeSplit: штрафные ушли сопернику', blue.penalty, 20);
+  equal('normalizeSplit: табло рекорда не трогали', red.total, 289);
 }
 
 console.log(failures === 0 ? '\nВсе формулы сошлись.' : `\nРасхождений: ${failures}`);

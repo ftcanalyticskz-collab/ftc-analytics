@@ -521,7 +521,16 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
           ? detail.red.teleopPoints - (redEndgame ?? 0)
           : record.red.teleop,
       endgame: redEndgame ?? record.red.endgame,
-      penalty: result.scoreRedFoul ?? record.red.penalty,
+      /**
+       * Красным идут фолы СИНИХ -- те, за которые очки получили красные.
+       *
+       * Строкой выше это уже учтено: `totalNoPenalty` вычитает `scoreBlueFoul`.
+       * А в `penalty` стоял `scoreRedFoul`, и таблица разбора противоречила
+       * собственному итогу: у рекорда 289 (Thailand Championship) значилось
+       * 20 штрафных у красных, хотя 51 + 228 + 10 и дают ровно 289. Фолили
+       * красные, 20 очков ушли синим: 189 заработано, 209 на табло.
+       */
+      penalty: result.scoreBlueFoul ?? record.red.penalty,
       raw: rawOf(detail?.red ?? null) ?? record.red.raw,
     };
     record.blue = {
@@ -534,7 +543,7 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
           ? detail.blue.teleopPoints - (blueEndgame ?? 0)
           : record.blue.teleop,
       endgame: blueEndgame ?? record.blue.endgame,
-      penalty: result.scoreBlueFoul ?? record.blue.penalty,
+      penalty: result.scoreRedFoul ?? record.blue.penalty,
       raw: rawOf(detail?.blue ?? null) ?? record.blue.raw,
     };
     record.source = 'ftc-events';

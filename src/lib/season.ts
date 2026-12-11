@@ -69,13 +69,30 @@ export function normalizeSplit(blob: StatBlob | null | undefined): NormalizedSpl
   const endgame = endgameFrom(blob);
   const teleop = dc === null ? null : dc - (endgame ?? 0);
 
+  const total = num(blob, 'totalPoints');
+  const totalNoPenalty = num(blob, 'totalPointsNp');
+
+  /**
+   * Штрафные -- те, что альянс ПОЛУЧИЛ, а не те, что он раздал.
+   *
+   * Раньше здесь стоял `penaltyPointsCommitted`, и число уезжало на чужую
+   * сторону. Мировой рекорд 289 (Thailand Championship) показывался с
+   * пометкой «+20 за фолы соперника», хотя 289 -- это 51 + 228 + 10 без
+   * единого штрафного очка: фолили как раз красные, и 20 очков ушли синим,
+   * у которых 189 заработано и 209 на табло.
+   *
+   * Разница табло и заработанного и есть полученное за чужие фолы -- так
+   * строка штрафов больше не может разойтись с итогом в той же таблице.
+   */
+  const penalty = total === null || totalNoPenalty === null ? null : total - totalNoPenalty;
+
   return {
-    total: num(blob, 'totalPoints'),
-    totalNoPenalty: num(blob, 'totalPointsNp'),
+    total,
+    totalNoPenalty,
     auto,
     teleop,
     endgame,
-    penalty: num(blob, 'penaltyPointsCommitted'),
+    penalty,
   };
 }
 

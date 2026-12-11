@@ -280,7 +280,18 @@ export async function getTeamPage(teamNumber: number, requestedSeason: number): 
       null,
     );
 
-    const world = await metricStandings(requestedSeason, teamNumber).catch(() => null);
+    /**
+     * Свои значения идут в расчёт мест вместе с запросом.
+     *
+     * Они из того же `best`, что и числа ниже, поэтому показанный npOPR и
+     * место под ним считаются по одной и той же величине.
+     */
+    const world = await metricStandings(requestedSeason, teamNumber, {
+      npOpr: best?.opr ?? null,
+      autoOpr: best?.autoOpr ?? null,
+      teleOpr: best?.teleOpr ?? null,
+      endgameOpr: best?.endgameOpr ?? null,
+    }).catch(() => null);
     const np = world?.npOpr;
 
     const analytics: TeamAnalyticsSummary = {

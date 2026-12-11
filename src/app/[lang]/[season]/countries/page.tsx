@@ -5,8 +5,8 @@ import { seasonLabel } from '@/lib/seasons';
 import { getCountryRanking, isCountrySort, sortCountries } from '@/lib/countryRank';
 import { PageHeader } from '@/components/PageHeader';
 import { CountryTable } from '@/components/CountryTable';
-import { Badge, Panel, fmt } from '@/components/ui';
-import { NavIcon, type NavIconName } from '@/components/shell/NavIcon';
+import { CountriesTabs } from '@/components/CountriesTabs';
+import { Badge, fmt } from '@/components/ui';
 
 /** Считается из сезонного хранилища, поэтому держится в кэше как рейтинг. */
 export const revalidate = 15;
@@ -38,50 +38,29 @@ export default async function CountriesPage({ params, searchParams }: PageProps)
       />
 
       <div className="space-y-4">
-        {/* Три числа, к которым относится вся таблица: сколько стран, из
-            скольких команд они набраны и где проходит черта верхнего
-            процента. Без последнего колонка «Top 1%» -- число без единицы. */}
-        <Panel bodyClassName="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-3">
-          <Stat icon="globe" label={t.countries.sumCountries} value={rows.length.toLocaleString(locale)} tone="crimson" />
-          <Stat icon="users" label={t.countries.sumRanked} value={ranking.rankedWorld.toLocaleString(locale)} />
-          <div className="col-span-2 sm:col-span-1">
-            <Stat icon="trophy" label={t.countries.sumCutoff} value={fmt(ranking.eliteCutoff, 1)} />
-          </div>
-        </Panel>
+        <CountriesTabs active="table" t={t} />
+
+        {/*
+          Три числа -- строкой, а не тремя коробками с иконками.
+          Это подписи к таблице, а не сама таблица: на телефоне панель из
+          трёх плиток занимала треть экрана и отодвигала первую страну за
+          нижний край, ради чисел, которые читаются за секунду.
+        */}
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted">
+          <span className="nums text-xl font-extrabold tracking-tight text-crimsonText">
+            {rows.length.toLocaleString(locale)}
+          </span>
+          <span className="font-semibold">{t.countries.sumCountries}</span>
+          <span className="text-dim">&middot;</span>
+          <span className="nums font-bold text-ink">{ranking.rankedWorld.toLocaleString(locale)}</span>
+          <span>{t.countries.sumRanked}</span>
+          <span className="text-dim">&middot;</span>
+          <span>{t.countries.sumCutoff}</span>
+          <span className="nums font-bold text-ink">{fmt(ranking.eliteCutoff, 1)}</span>
+        </p>
 
         <CountryTable rows={rows} sort={sort} desc={desc} season={season} locale={locale} t={t} />
       </div>
     </main>
-  );
-}
-
-/** Одно число над таблицей. */
-function Stat({
-  label,
-  value,
-  tone,
-  icon,
-}: {
-  label: string;
-  value: string;
-  tone?: 'crimson';
-  icon?: NavIconName;
-}) {
-  return (
-    <div className="panel flex h-full items-center gap-2.5 px-2 py-1.5 sm:px-3 sm:py-2">
-      {icon && (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-panel2 text-muted sm:size-9">
-          <NavIcon name={icon} />
-        </div>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col justify-between">
-        <div className="label leading-tight">{label}</div>
-        <div
-          className={`nums mt-0.5 text-[15px] font-bold tracking-tight sm:text-xl ${tone === 'crimson' ? 'text-crimsonText' : 'text-ink'}`}
-        >
-          {value}
-        </div>
-      </div>
-    </div>
   );
 }

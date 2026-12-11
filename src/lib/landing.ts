@@ -224,7 +224,16 @@ export async function getLandingOverview(season = currentSeason()): Promise<Land
         auto: row.autoPoints,
         teleop: row.telePoints,
         pointsNoPenalty: row.npPoints,
-        penaltyPoints: row.penaltyPoints,
+        /**
+         * Считаем из тех же двух чисел, что карточка и показывает.
+         *
+         * В базе лежат строки, записанные старым проходом, где в этой
+         * колонке были фолы самого альянса. Пересчитывать весь сезон ради
+         * одной подписи незачем: табло и заработанное уже в строке, а их
+         * разница и есть полученное за чужие фолы.
+         */
+        penaltyPoints:
+          row.totalPoints === null || row.npPoints === null ? null : row.totalPoints - row.npPoints,
         alliance: row.alliance,
         teams: row.teams,
         opponents: row.opponents,

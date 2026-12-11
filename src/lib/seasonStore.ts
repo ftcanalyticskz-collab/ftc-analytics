@@ -712,6 +712,13 @@ export interface MetricStanding {
 export async function metricStandings(
   season: number,
   teamNumber: number,
+  /**
+   * Собственные значения команды, если страница их уже посчитала.
+   *
+   * Нужны для команды, до турнира которой фоновый проход ещё не дошёл: в
+   * хранилище её нет, а npOPR у страницы есть, и место по нему считается.
+   */
+  mine?: Partial<Record<WorldMetric, number | null>>,
 ): Promise<Record<WorldMetric, MetricStanding>> {
   const table = await cached(`metricRanks:${season}`, config.ttl.static, async () => {
     const rows = await storedTeamRows(season, 'All');
@@ -736,19 +743,43 @@ export async function metricStandings(
   }, (out) => (WORLD_METRICS.every((metric) => out[metric].size === 0) ? config.ttl.live : config.ttl.static));
 
   const empty: MetricStanding = { value: null, rank: null, outOf: null, percentile: null };
+  const place = (value: number, rank: number, outOf: number): MetricStanding => ({
+    value,
+    rank,
+    outOf,
+    // Первое место из тысячи -- 100%, последнее -- не ноль, а 1/1000.
+    percentile: outOf > 0 ? (outOf - rank + 1) / outOf : null,
+  });
   const result = {} as Record<WorldMetric, MetricStanding>;
 
   for (const metric of WORLD_METRICS) {
     const found = table[metric]?.get(teamNumber);
-    result[metric] = found
-      ? {
-          value: found.value,
-          rank: found.rank,
-          outOf: found.outOf,
-          // Первое место из тысячи -- 100%, последнее -- не ноль, а 1/1000.
-          percentile: found.outOf > 0 ? (found.outOf - found.rank + 1) / found.outOf : null,
-        }
-      : empty;
+    if (found) {
+      result[metric] = place(found.value, found.rank, found.outOf);
+      continue;
+    }
+
+    /**
+     * Команды в хранилище нет -- ставим её в мировое поле по её собственному
+     * значению.
+     *
+     * Фоновый проход доходит до только что отыгранного турнира не сразу, и до
+     * тех пор на странице стоял npOPR без места: число есть, а рядом «--».
+     * Поле то же, что и у всех остальных, плюс сама команда в знаменателе --
+     * её там ещё нет. Там, где значения нет, место остаётся пустым: выдумывать
+     * его по-прежнему нечем.
+     */
+    const own = mine?.[metric];
+    if (own == null) {
+      result[metric] = empty;
+      continue;
+    }
+
+    const field = [...(table[metric]?.values() ?? [])];
+    result[metric] =
+      field.length === 0
+        ? empty
+        : place(own, field.filter((entry) => entry.value > own).length + 1, field.length + 1);
   }
 
   return result;

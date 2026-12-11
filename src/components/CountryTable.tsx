@@ -62,6 +62,9 @@ export function CountryTable({
               <th className="px-1.5 py-1 font-semibold sm:px-3 sm:py-2">{t.countries.colCountry}</th>
               <Head column="ranked" label={t.countries.colRanked} sort={sort} desc={desc} href={href} />
               <Head column="share" label={t.countries.colShare} sort={sort} desc={desc} href={href} hide="sm" />
+              {/* На телефоне «Top 1%» уступает место лучшей команде: из-за
+                  него таблица вылезала на 17px, и номер команды обрезало
+                  посреди цифр, без всякого намёка, что строка едет вбок. */}
               <Head
                 column="elite"
                 label={t.countries.colElite}
@@ -69,6 +72,7 @@ export function CountryTable({
                 sort={sort}
                 desc={desc}
                 href={href}
+                hide="sm"
               />
               <Head
                 column="worlds"
@@ -173,7 +177,7 @@ export function CountryTable({
 
                   <td
                     className={cx(
-                      'nums px-1.5 py-1.5 text-right font-bold sm:px-3 sm:py-2',
+                      'nums hidden px-1.5 py-1.5 text-right font-bold sm:table-cell sm:px-3 sm:py-2',
                       row.elite > 0 ? 'text-crimsonText' : 'text-dim',
                     )}
                   >
