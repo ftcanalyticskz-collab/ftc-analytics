@@ -116,8 +116,8 @@ async function walk(
   season: number,
   events: SeasonEvent[],
   quotaOf: (event: SeasonEvent, fromReport: number) => number | null,
+  admin: { events: Record<string, { slots?: number | null }> },
 ): Promise<{ rows: TicketRow[]; assumed: boolean }> {
-  const admin = await readAdminData().catch(() => ({ events: {} as Record<string, { slots?: number | null }> }));
   const ordered = [...events].sort(
     (a, b) => (a.start ?? '').localeCompare(b.start ?? '') || a.code.localeCompare(b.code),
   );
@@ -227,8 +227,20 @@ async function walk(
  * На национальный ведут отборы и турниры лиг; в Хьюстон -- сам чемпионат
  * региона. Мировой чемпионат в обоих списках лишний: он никуда не ведёт.
  */
-function eventsOfStage(all: SeasonEvent[], stage: TicketStage): SeasonEvent[] {
+function eventsOfStage(
+  all: SeasonEvent[],
+  stage: TicketStage,
+  admin: { events: Record<string, { slots?: number | null }> },
+): SeasonEvent[] {
   const matching = all.filter((event) => {
+    /**
+     * FIRST сам решает, какой турнир отборочный -- но там, где организаторы
+     * знают лучше (места реально были, просто FIRST турнир не пометил как
+     * отборочный), ручная квота на этот конкретный турнир включает его
+     * вручную: тот же override, что и у «мест на турнир» в остальном сайте,
+     * не отдельный список кодов.
+     */
+    if (admin.events[event.code.toUpperCase()]?.slots != null) return true;
     if (!eventAdvances(event.type)) return false;
     return stage === 'worlds' ? isChampionshipLevel(event.type) : !isChampionshipLevel(event.type);
   });
@@ -272,9 +284,10 @@ export async function getTickets(
      * каждого региона свой. Для национального этапа мира нет -- туда ведут
      * отборы, и их тысячи.
      */
+    const admin = await readAdminData().catch(() => ({ events: {} as Record<string, { slots?: number | null }> }));
     const worldWide = region === ALL_REGIONS && stage === 'worlds';
     const inRegion = worldWide ? all : all.filter((event) => event.region === region);
-    const events = eventsOfStage(inRegion, stage);
+    const events = eventsOfStage(inRegion, stage, admin);
 
     const quotas = stage === 'worlds' ? await getRegionQuotas(season).catch(() => null) : null;
     const houston = worldWide ? null : (quotas?.get(region)?.houston ?? null);
@@ -293,7 +306,7 @@ export async function getTickets(
       return fromReport;
     };
 
-    const { rows, assumed } = await walk(season, events, quotaOf);
+    const { rows, assumed } = await walk(season, events, quotaOf, admin);
 
     return {
       stage,
