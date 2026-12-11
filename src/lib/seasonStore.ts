@@ -580,6 +580,9 @@ export async function seasonHighlights(season: number, fallbackRegion: string): 
   const db = await liveDb();
 
   if (db) {
+    // Пусто -- короткий TTL: иначе один заход до того, как фоновый проход
+    // дошёл хоть до одного турнира, держал бы весь мир на региональной
+    // заглушке все пятнадцать минут статичного кэша.
     const stored = await cached(`highlights:${season}`, config.ttl.static, async () => {
       try {
         const picked = await Promise.all(
@@ -608,7 +611,7 @@ export async function seasonHighlights(season: number, fallbackRegion: string): 
       } catch {
         return null;
       }
-    });
+    }, (value) => (value === null ? config.ttl.live : config.ttl.static));
 
     if (stored) return stored;
   }

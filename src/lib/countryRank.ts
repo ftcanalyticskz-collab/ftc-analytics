@@ -79,6 +79,9 @@ function median(values: number[]): number | null {
 }
 
 export async function getCountryRanking(season: number): Promise<CountryRanking> {
+  // Пусто -- короткий TTL: фоновый проход может ещё не дойти ни до одного
+  // турнира сезона, и без этого "Not published yet" держалось бы все
+  // пятнадцать минут статичного кэша вместо нескольких секунд.
   return cached(`countryRank:${season}`, config.ttl.static, async () => {
     const [rows, eliteNow, elitePrev, worldsQuotas] = await Promise.all([
       storedTeamRows(season, 'All'),
@@ -165,7 +168,7 @@ export async function getCountryRanking(season: number): Promise<CountryRanking>
     }));
 
     return { rows: list, rankedWorld, eliteCutoff };
-  });
+  }, (value) => (value.rows.length === 0 ? config.ttl.live : config.ttl.static));
 }
 
 /** Сортировка страниц: по выбранной колонке, равные -- по числу команд. */
