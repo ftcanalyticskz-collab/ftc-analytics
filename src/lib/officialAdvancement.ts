@@ -61,3 +61,26 @@ export async function getOfficialAdvancement(season: number, code: string): Prom
     return { slots: slots || 4, alreadyAdvanced };
   });
 }
+
+/**
+ * The venue/seat ceiling FIRST publishes on an event's own page ("Team
+ * Capacity") -- a different number from how many of those seats are actually
+ * handed out via qualifier advancement points, which is what Tickets counts.
+ */
+export async function getTeamCapacity(season: number, code: string): Promise<number | null> {
+  const key = `teamCapacity:${season}:${code}`;
+
+  return cached(key, config.ttl.static, async () => {
+    try {
+      const res = await fetch(`https://ftc-events.firstinspires.org/${season}/${code}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+      });
+      if (!res.ok) return null;
+      const html = await res.text();
+      const m = html.match(/Team Capacity<\/th>\s*<td[^>]*>\s*(\d+)/i);
+      return m ? Number(m[1]) : null;
+    } catch {
+      return null;
+    }
+  });
+}

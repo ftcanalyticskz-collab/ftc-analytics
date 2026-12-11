@@ -4,8 +4,8 @@ import { getEventPage } from './event';
 import { loadSeasonEvents, type SeasonEvent } from './eventList';
 import { advancePoints } from './advancePoints';
 import { readAdminData } from './adminStore';
-import { getOfficialAdvancement } from './officialAdvancement';
-import { eventAdvances, isChampionshipLevel } from './eventTypes';
+import { getOfficialAdvancement, getTeamCapacity } from './officialAdvancement';
+import { eventAdvances, isChampionshipLevel, isNationalChampionshipType } from './eventTypes';
 import { getRegionQuotas } from './worldsQuota';
 
 /**
@@ -66,7 +66,14 @@ export interface TicketRow {
 export interface TicketTable {
   stage: TicketStage;
   rows: TicketRow[];
-  /** Всего мест на этом этапе в выбранной области. */
+  /**
+   * Всего мест на этом этапе в выбранной области.
+   *
+   * На national-этапе это max(реально распределённых по очкам, Team Capacity
+   * с официальной страницы чемпионата) -- организаторы считают площадку по
+   * вместимости, а не только по формуле отбора, и это число может быть
+   * больше того, что показывает список ниже.
+   */
   slots: number;
   /** Сколько из них уже заняты. */
   secured: number;
@@ -308,10 +315,19 @@ export async function getTickets(
 
     const { rows, assumed } = await walk(season, events, quotaOf, admin);
 
+    let slots = rows.length;
+    if (stage === 'nationals' && region !== ALL_REGIONS) {
+      const championship = all
+        .filter((event) => event.region === region && isNationalChampionshipType(event.type))
+        .sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))[0];
+      const capacity = championship ? await getTeamCapacity(season, championship.code).catch(() => null) : null;
+      if (capacity && capacity > slots) slots = capacity;
+    }
+
     return {
       stage,
       rows,
-      slots: rows.length,
+      slots,
       secured: rows.filter((row) => row.teamNumber !== null).length,
       houston: stage === 'worlds' ? houston : null,
       assumed,
