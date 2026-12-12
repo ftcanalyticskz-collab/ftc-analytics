@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getLandingOverview } from '@/lib/landing';
+import { getEliteHistory } from '@/lib/eliteTeams';
 import { weekOf } from '@/lib/seasonWeeks';
 import { countryCode, flagSrc } from '@/lib/flags';
 import { recapFonts, teamAvatars } from '@/lib/recapAssets';
@@ -40,12 +41,15 @@ function Side({
   score,
   origin,
   tone,
+  ticketTeams,
 }: {
   teams: { number: number; name: string | null; country: string | null }[];
   avatars: Map<number, string>;
   score: number | null;
   origin: string;
   tone: 'hero' | 'plain';
+  /** Команды с местом на ростере Worlds -- текущем или прошлого сезона. */
+  ticketTeams: Set<number>;
 }) {
   const hero = tone === 'hero';
   return (
@@ -79,6 +83,9 @@ function Side({
             <span style={{ display: 'flex', fontSize: 30, color: hero ? C.ink : C.muted }}>
               {cleanName(team.name, 18)}
             </span>
+            {/* Место на ростере Worlds -- отдельным значком, а не текстом: та же
+                плашка на странице команды подписана, здесь строка и так занята. */}
+            {ticketTeams.has(team.number) && <span style={{ display: 'flex', fontSize: 24 }}>🎫</span>}
           </div>
         ))}
       </div>
@@ -130,10 +137,23 @@ export async function GET(
   const url = new URL(request.url);
   const origin = url.origin;
   const want = url.searchParams.get('record') ?? 'np';
+  /**
+   * Старый рекорд и когда он продержался -- сайт его историю не хранит,
+   * поэтому оба передаются снаружи, а не читаются сами: без них строки просто
+   * нет, а не придуманного числа.
+   */
+  const prevValue = Number.parseFloat(url.searchParams.get('prev') ?? '');
+  const prevSince = url.searchParams.get('prevSince');
 
-  const [fonts, overview] = await Promise.all([recapFonts(), getLandingOverview(season)]);
+  const [fonts, overview, elite] = await Promise.all([
+    recapFonts(),
+    getLandingOverview(season),
+    getEliteHistory(season),
+  ]);
   const record = overview.records.find((entry) => entry.key === want) ?? overview.records[0] ?? null;
   if (!record) return new Response('No record yet', { status: 404 });
+
+  const ticketTeams = new Set([...elite.now.worlds, ...elite.previous.worlds]);
 
   const avatars = await teamAvatars(
     [...record.teams, ...record.opponents].map((team) => team.number),
@@ -196,9 +216,23 @@ export async function GET(
                 </span>
               )}
             </div>
+            {Number.isFinite(prevValue) && (
+              <span style={{ display: 'flex', fontSize: 24, color: C.muted }}>
+                {'+'}
+                {Math.round((record.value - prevValue) * 10) / 10} over the old record of {prevValue}
+                {prevSince ? ` (since ${shortDate(prevSince)})` : ''}
+              </span>
+            )}
           </div>
 
-          <Side teams={record.teams} avatars={avatars} score={record.value} origin={origin} tone="hero" />
+          <Side
+            teams={record.teams}
+            avatars={avatars}
+            score={record.value}
+            origin={origin}
+            tone="hero"
+            ticketTeams={ticketTeams}
+          />
 
           <span
             style={{
@@ -219,6 +253,7 @@ export async function GET(
             score={record.opponentTotal}
             origin={origin}
             tone="plain"
+            ticketTeams={ticketTeams}
           />
 
           {(record.auto !== null || record.teleop !== null) && (
