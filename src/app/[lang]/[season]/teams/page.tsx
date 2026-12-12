@@ -4,6 +4,7 @@ import { isLang, fill } from '@/lib/i18n';
 import { getRegions, getTeamRecords, isRecordSort } from '@/lib/leaderboard';
 import { getRegionCounts } from '@/lib/regionCounts';
 import { getEliteHistory } from '@/lib/eliteTeams';
+import { getTickets, ALL_REGIONS } from '@/lib/tickets';
 import { getRegisteredTeams } from '@/lib/registeredTeams';
 import { getRegionSummary } from '@/lib/regionSummary';
 import { seasonLabel } from '@/lib/seasons';
@@ -48,7 +49,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
   const sort = isRecordSort(query.sort) ? query.sort : 'npOpr';
   const desc = query.dir !== 'asc';
 
-  const [records, regions, counts, summary, elite] = await Promise.all([
+  const [records, regions, counts, summary, eliteHistory, worldsTickets] = await Promise.all([
     getTeamRecords({ season, page: current, sort, desc, region }),
     getRegions(),
     // So each country says how many teams it has rather than only its name,
@@ -59,7 +60,22 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
     // Who reached Worlds and the premier events, as a set to check numbers
     // against: two requests for the season rather than one per row.
     getEliteHistory(season),
+    // The published roster lags behind the result: a team secures its slot
+    // by advancement points the day it wins, long before Worlds prints a
+    // roster. The star has to mean "has a ticket", not "roster is out".
+    getTickets(season, ALL_REGIONS, 'worlds'),
   ]);
+
+  const elite = {
+    ...eliteHistory,
+    now: {
+      ...eliteHistory.now,
+      worlds: new Set([
+        ...eliteHistory.now.worlds,
+        ...worldsTickets.rows.flatMap((row) => (row.teamNumber !== null ? [row.teamNumber] : [])),
+      ]),
+    },
+  };
 
   /**
    * A region whose season has not started ranks nobody, and the table used to

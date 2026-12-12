@@ -37,6 +37,7 @@ import { Tabs, TabPanel } from '@/components/Tabs';
 import { StatusBadge } from '@/components/StatusBadge';
 import { WorldsMark } from '@/components/TeamMarks';
 import { eliteGlow, getEliteHistory, isEliteRank } from '@/lib/eliteTeams';
+import { getTickets, ALL_REGIONS } from '@/lib/tickets';
 import { Badge, Empty, Panel, cx, fmt, pct, recordText, teamTag } from '@/components/ui';
 import type { TeamMatchView } from '@/lib/types';
 import { LineChart } from '@/components/LineChart';
@@ -223,7 +224,8 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
   const [
     countryStanding,
     regionStanding,
-    elite,
+    eliteHistory,
+    worldsTickets,
     evolution,
     videos,
     worldMetrics,
@@ -244,6 +246,9 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     // Cached per season and already loaded for the Team Rating list, so this
     // costs nothing on a page that follows one.
     getEliteHistory(season),
+    // The published roster lags the result: a slot is secured by advancement
+    // points the day a team wins, long before Worlds prints a roster.
+    getTickets(season, ALL_REGIONS, 'worlds'),
     /**
      * The team's season-by-season history, for the dashboard under the cards.
      * One request for every season, so this costs the same for a rookie as for
@@ -263,6 +268,17 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     rankIn('npMax'),
     rankIn('npMax', profile.state),
   ]);
+
+  const elite = {
+    ...eliteHistory,
+    now: {
+      ...eliteHistory.now,
+      worlds: new Set([
+        ...eliteHistory.now.worlds,
+        ...worldsTickets.rows.flatMap((row) => (row.teamNumber !== null ? [row.teamNumber] : [])),
+      ]),
+    },
+  };
 
   /**
    * Social links. FIRST publishes one `website` field and most teams leave it
