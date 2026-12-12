@@ -1,8 +1,9 @@
 /**
- * The star beside a team that reached the World Championship.
+ * The mark beside a team that reached the World Championship.
  *
- * Was a globe: at this size it read as a dot with a smudge, not as "world",
- * and people kept asking what it meant. A star reads at a glance.
+ * Qualified this season gets a star -- the live, current fact, worth
+ * standing out. Was there last season gets the old globe, quieter: a
+ * different claim ("has been") and a reader shouldn't confuse the two.
  */
 export function WorldsMark({
   title,
@@ -11,9 +12,30 @@ export function WorldsMark({
 }: {
   title: string;
   size?: number;
-  /** `past` for a team that was there last season: the same star, quieter. */
+  /** `past` for a team that was there last season: the globe, not the star. */
   tone?: 'now' | 'past';
 }) {
+  if (tone === 'past') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width={size + 1}
+        height={size + 1}
+        role="img"
+        aria-label={title}
+        className="inline-block shrink-0 align-middle text-dim"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      >
+        <title>{title}</title>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18" />
+        <path d="M12 3a13.5 13.5 0 0 1 0 18a13.5 13.5 0 0 1 0-18Z" />
+      </svg>
+    );
+  }
+
   return (
     <svg
       viewBox="0 0 24 24"
@@ -21,7 +43,7 @@ export function WorldsMark({
       height={size + 1}
       role="img"
       aria-label={title}
-      className={`inline-block shrink-0 align-middle ${tone === 'past' ? 'text-dim' : 'text-crimsonText'}`}
+      className="inline-block shrink-0 align-middle text-crimsonText"
       fill="currentColor"
       stroke="none"
     >
