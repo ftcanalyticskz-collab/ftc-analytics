@@ -170,9 +170,9 @@ export function MatchScoreDialog({
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <div className="my-auto w-full max-w-2xl rounded-xl border border-hairline bg-panel shadow-2xl lg:max-w-3xl">
-            <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-              <span className="min-w-0 truncate text-[15px] font-bold text-ink">
+          <div className="my-auto w-full max-w-sm rounded-xl border border-hairline bg-panel shadow-2xl sm:max-w-md">
+            <div className="flex items-center justify-between gap-2 border-b border-hairline px-3 py-2">
+              <span className="min-w-0 truncate text-[13.5px] font-bold text-ink">
                 {detail ? `${detail.label} — ${labels.title}` : labels.title}
               </span>
               <button
@@ -180,20 +180,20 @@ export function MatchScoreDialog({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label={labels.close}
-                className="shrink-0 rounded-md border border-hairline px-2 py-0.5 text-[14px] text-dim transition hover:border-magma/40 hover:text-magma"
+                className="shrink-0 rounded-md border border-hairline px-1.5 py-0.5 text-[13px] text-dim transition hover:border-magma/40 hover:text-magma"
               >
                 {'✕'}
               </button>
             </div>
 
-            <div className="space-y-3 px-4 py-3">
+            <div className="space-y-2 px-3 py-2.5">
               {failed ? (
-                <p className="py-6 text-center text-[13.5px] text-magma">{labels.failed}</p>
+                <p className="py-6 text-center text-[13px] text-magma">{labels.failed}</p>
               ) : !detail ? (
-                <p className="py-6 text-center text-[13.5px] text-dim">{labels.loading}</p>
+                <p className="py-6 text-center text-[13px] text-dim">{labels.loading}</p>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-1.5">
                     <AllianceHead
                       teams={red}
                       alliance="red"
@@ -216,21 +216,21 @@ export function MatchScoreDialog({
                       два одинаковых столбца чисел ничего не говорят, пока не
                       вернёшься к карточкам сверху. */}
                   <div className="overflow-hidden rounded-lg border border-hairline">
-                    <table className="w-full text-left text-[13.5px]">
+                    <table className="w-full text-left text-[12.5px]">
                       <thead>
                         <tr>
                           <th
                             className={cx(
-                              'px-2 py-1.5 text-center text-[12px] font-extrabold uppercase tracking-[0.1em]',
+                              'px-1.5 py-1 text-center text-[11px] font-extrabold uppercase tracking-[0.1em]',
                               redWon ? 'bg-allianceRed text-white' : 'bg-panel2 text-allianceRed',
                             )}
                           >
                             {labels.red}
                           </th>
-                          <th className="bg-panel2 px-2 py-1.5" />
+                          <th className="bg-panel2 px-1.5 py-1" />
                           <th
                             className={cx(
-                              'px-2 py-1.5 text-center text-[12px] font-extrabold uppercase tracking-[0.1em]',
+                              'px-1.5 py-1 text-center text-[11px] font-extrabold uppercase tracking-[0.1em]',
                               blueWon ? 'bg-allianceBlue text-white' : 'bg-panel2 text-allianceBlue',
                             )}
                           >
@@ -340,17 +340,6 @@ export function MatchScoreDialog({
                       labels={labels.forecast}
                     />
                   )}
-
-                  <LocaleLink
-                    href={`/${season}/events/${code}/matches/${encodeURIComponent(detail.key)}`}
-                    // Next prefetches every link that scrolls into view, and a schedule is
-                    // a hundred of them: a hundred requests for pages almost nobody opens,
-                    // fired while someone is only reading the scores.
-                    prefetch={false}
-                    className="block text-right text-[13px] font-semibold text-crimsonText transition hover:underline"
-                  >
-                    {labels.fullPage} {'→'}
-                  </LocaleLink>
                 </>
               )}
             </div>
@@ -380,7 +369,7 @@ function AllianceHead({
   return (
     <div
       className={cx(
-        'rounded-lg border p-2',
+        'rounded-lg border p-1.5',
         alliance === 'red'
           ? won
             ? 'border-allianceRed/70 bg-allianceRed/20'
@@ -392,9 +381,9 @@ function AllianceHead({
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className={cx('label', alliance === 'red' ? 'text-allianceRed' : 'text-allianceBlue')}>{label}</span>
-        <span className="nums text-xl font-bold text-ink">{total ?? '--'}</span>
+        <span className="nums text-lg font-bold text-ink">{total ?? '--'}</span>
       </div>
-      <div className="mt-1.5 space-y-1">
+      <div className="mt-1 space-y-0.5">
         {teams.map((team) => (
           <LocaleLink
             key={team.teamNumber}
@@ -405,8 +394,8 @@ function AllianceHead({
             {countryCode(team.country) && (
               <Flag code={countryCode(team.country)!} title={team.country ?? ''} size="sm" />
             )}
-            <span className="nums text-[13px] font-bold text-ink">{team.teamNumber}</span>
-            <span className="min-w-0 truncate text-[12.5px] text-dim">{team.teamName ?? ''}</span>
+            <span className="nums text-[12.5px] font-bold text-ink">{team.teamNumber}</span>
+            <span className="min-w-0 truncate text-[12px] text-dim">{team.teamName ?? ''}</span>
           </LocaleLink>
         ))}
       </div>
@@ -445,7 +434,7 @@ function Summary({
    */
   const cell = (won: boolean | undefined, alliance: 'red' | 'blue') =>
     cx(
-      'px-2 py-1.5 text-center',
+      'px-1.5 py-1 text-center',
       won
         ? cx('font-bold text-white', alliance === 'red' ? 'bg-allianceRed/85' : 'bg-allianceBlue/85')
         : cx(
@@ -461,7 +450,7 @@ function Summary({
         {typeof redNote === 'number' && <span className="font-normal opacity-70">/{redNote}</span>}
       </td>
       {/* Подпись между альянсами, как на табло: счёт расходится от неё. */}
-      <td className="whitespace-nowrap px-3 py-1.5 text-center text-muted">{label}</td>
+      <td className="whitespace-nowrap px-2 py-1 text-center text-muted">{label}</td>
       <td className={cell(blueWon, 'blue')}>
         {blue ?? '--'}
         {typeof blueNote === 'number' && <span className="font-normal opacity-70">/{blueNote}</span>}
