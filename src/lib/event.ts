@@ -246,20 +246,22 @@ export async function getEventPage(season: number, code: string): Promise<EventP
           });
 
           /**
-           * Orphans have no official rank to sort by, and sorting `null` as
-           * "last" would bury a team with a real 100+ OPR under every
-           * zero-stat placeholder row -- seen live, Homosapiens at 108.8 OPR
-           * (2nd-best at the whole event) landed dead last. A null rank is
-           * instead treated as sitting between whichever two ranked teams
-           * its own OPR falls between, so it shows up where its performance
-           * actually places it.
+           * Orphans have no official rank to slot by, and comparing their OPR
+           * against another team's *rank number* doesn't work -- rank is RP
+           * order, not an OPR order, so a team ranked #3 on RP can still have
+           * a lower OPR than an orphan (seen live: Homosapiens at 108.8 OPR
+           * landed below Harambe, officially #3 but only 72.5 OPR). An
+           * orphan is instead inserted into the official, already-correctly-
+           * ordered list at the one place its OPR actually belongs: right
+           * before the first ranked row whose own OPR it beats.
            */
-          const sortKey = (team: { rank: number | null; opr: number | null }) =>
-            team.rank ?? 1 + played.filter((r) => (r.opr ?? -Infinity) > (team.opr ?? -Infinity)).length + 0.5;
-
-          return [...played, ...orphans].sort(
-            (a, b) => sortKey(a) - sortKey(b) || (b.opr ?? -Infinity) - (a.opr ?? -Infinity) || a.teamNumber - b.teamNumber,
-          );
+          const merged: EventTeamRow[] = [...played].sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999));
+          for (const orphan of orphans) {
+            const at = merged.findIndex((row) => (row.opr ?? -Infinity) < (orphan.opr ?? -Infinity));
+            if (at === -1) merged.push(orphan);
+            else merged.splice(at, 0, orphan);
+          }
+          return merged;
         })()
       : // До первого матча у FIRST нет /rankings -- турнир ещё не начался, но
         // список заявленных команд (/teams?eventCode=) у них уже есть.
