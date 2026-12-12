@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MatchForecast } from '@/lib/prediction';
 import { RpFlagStrip } from './RpFlagStrip';
-import { ScoreBreakdownTable } from './ScoreBreakdownTable';
 import type { PhaseScoreRow, RpFlag } from '@/lib/scoreRows';
 import { ForecastPanel, type ForecastLabels } from './ForecastPanel';
 import { countryCode } from '@/lib/flags';
@@ -306,24 +305,6 @@ export function MatchScoreDialog({
                       </tbody>
                     </table>
                   </div>
-
-                  {/* Разбор по задачам: сводка выше говорит, сколько очков в
-                      каждой фазе, эта таблица -- за что они начислены. У
-                      несыгранного матча разбирать нечего. */}
-                  {detail.played && detail.rows?.length > 0 && (
-                    <ScoreBreakdownTable
-                      rows={detail.rows}
-                      redWon={redWon}
-                      blueWon={blueWon}
-                      labels={{
-                        item: labels.item,
-                        auto: labels.auto,
-                        teleop: labels.teleop,
-                        red: labels.red,
-                        blue: labels.blue,
-                      }}
-                    />
-                  )}
 
                   {/* Задачи на бонусные RP -- строкой значков, а не тремя строками
                       с галочками посреди чисел: они не очки, и стоять в таблице
