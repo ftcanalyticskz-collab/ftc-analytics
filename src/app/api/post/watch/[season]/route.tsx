@@ -150,9 +150,9 @@ export async function GET(
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            height: 208,
-            marginTop: 28,
-            padding: '22px 28px',
+            height: 186,
+            marginTop: 24,
+            padding: '18px 28px',
             borderRadius: 16,
             background: F.teal,
             color: F.onFill,
@@ -184,9 +184,9 @@ export async function GET(
 
         <LightEyebrow>{`TOP ${rows.length} BY COUNTRY RANK`}</LightEyebrow>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 12 }}>
           {rows.map((row) => (
-            <LightCard key={row.teamNumber} height={95}>
+            <LightCard key={row.teamNumber} height={88}>
               <LightAvatar src={avatars.get(row.teamNumber)} />
 
               <div style={{ display: 'flex', flexDirection: 'column', flex: 1, marginLeft: 16 }}>

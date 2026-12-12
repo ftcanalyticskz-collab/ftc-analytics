@@ -326,7 +326,9 @@ export function LightFooter({ label = 'see every FTC Team and Event at', host }:
   return (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'auto' }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', fontSize: 42, fontFamily: DISPLAY }}>
+        {/* 32, не 42: при 42 строка шире полей (1080 - 2*54), и слова
+            обрезались по краям кадра. */}
+        <div style={{ display: 'flex', fontSize: 32, fontFamily: DISPLAY }}>
           <span style={{ color: F.ink }}>{label}&nbsp;</span>
           <span style={{ color: F.red }}>{host ?? siteHost()}</span>
         </div>
