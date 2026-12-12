@@ -757,32 +757,29 @@ export async function metricStandings(
 
   for (const metric of WORLD_METRICS) {
     const found = table[metric]?.get(teamNumber);
-    if (found) {
+    const own = mine?.[metric];
+
+    /**
+     * Фоновый проход не поспевает за живым турниром: команда играет сейчас,
+     * её npOPR на странице уже выше, чем то, что лежит в хранилище с прошлого
+     * прохода, а место всё ещё считалось по старому значению -- 37-е при
+     * npOPR, которому среди текущих соперников место в районе 20-х. Разница
+     * считается заново, когда своё свежее значение выше того, что в снимке.
+     */
+    if (found && (own == null || own <= found.value)) {
       result[metric] = place(found.value, found.rank, found.outOf);
       continue;
     }
 
-    /**
-     * Команды в хранилище нет -- ставим её в мировое поле по её собственному
-     * значению.
-     *
-     * Фоновый проход доходит до только что отыгранного турнира не сразу, и до
-     * тех пор на странице стоял npOPR без места: число есть, а рядом «--».
-     * Поле то же, что и у всех остальных, плюс сама команда в знаменателе --
-     * её там ещё нет. Там, где значения нет, место остаётся пустым: выдумывать
-     * его по-прежнему нечем.
-     */
-    const own = mine?.[metric];
     if (own == null) {
       result[metric] = empty;
       continue;
     }
 
-    const field = [...(table[metric]?.values() ?? [])];
-    result[metric] =
-      field.length === 0
-        ? empty
-        : place(own, field.filter((entry) => entry.value > own).length + 1, field.length + 1);
+    const field = [...(table[metric]?.entries() ?? [])]
+      .filter(([team]) => team !== teamNumber)
+      .map(([, entry]) => entry);
+    result[metric] = place(own, field.filter((entry) => entry.value > own).length + 1, field.length + 1);
   }
 
   return result;
