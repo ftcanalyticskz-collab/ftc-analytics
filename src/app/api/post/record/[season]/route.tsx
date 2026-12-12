@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getLandingOverview } from '@/lib/landing';
-import { getEliteHistory } from '@/lib/eliteTeams';
+import { getTickets, ALL_REGIONS } from '@/lib/tickets';
 import { weekOf } from '@/lib/seasonWeeks';
 import { countryCode, flagSrc } from '@/lib/flags';
 import { recapFonts, teamAvatars } from '@/lib/recapAssets';
@@ -145,15 +145,22 @@ export async function GET(
   const prevValue = Number.parseFloat(url.searchParams.get('prev') ?? '');
   const prevSince = url.searchParams.get('prevSince');
 
-  const [fonts, overview, elite] = await Promise.all([
+  const [fonts, overview, worldsTickets] = await Promise.all([
     recapFonts(),
     getLandingOverview(season),
-    getEliteHistory(season),
+    getTickets(season, ALL_REGIONS, 'worlds'),
   ]);
   const record = overview.records.find((entry) => entry.key === want) ?? overview.records[0] ?? null;
   if (!record) return new Response('No record yet', { status: 404 });
 
-  const ticketTeams = new Set([...elite.now.worlds, ...elite.previous.worlds]);
+  /**
+   * Секвенция та же, что на странице Tickets -- кто уже занял место, а не
+   * только опубликованный ростер: ростер выходит позже, а место известно
+   * сразу по очкам продвижения.
+   */
+  const ticketTeams = new Set(
+    worldsTickets.rows.flatMap((row) => (row.teamNumber !== null ? [row.teamNumber] : [])),
+  );
 
   const avatars = await teamAvatars(
     [...record.teams, ...record.opponents].map((team) => team.number),
