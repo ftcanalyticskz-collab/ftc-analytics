@@ -33,7 +33,13 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_ROWS = 14;
+/**
+ * Семь строк, не четырнадцать -- при группах по турниру с заголовками между
+ * ними четырнадцать плашек не влезали в кадр и заезжали на подвал (замечено
+ * на реальных данных Казахстана: 22 занятых места, три турнира). Подвал и
+ * подпись должны остаться видны при любом числе турниров в выборке.
+ */
+const MAX_ROWS = 7;
 
 const STAGE_LABEL: Record<TicketStage, string> = {
   nationals: 'the National Championship',
