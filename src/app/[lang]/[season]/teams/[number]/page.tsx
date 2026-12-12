@@ -1,8 +1,6 @@
 import { LocaleLink } from '@/components/LocaleLink';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { cookies } from 'next/headers';
-import { ADMIN_COOKIE, isAdminToken } from '@/lib/adminAuth';
 import { getTeamPage, type PlayoffResult, type RecordWhere } from '@/lib/team';
 import type { MetricStanding } from '@/lib/seasonStore';
 import { metricStandings } from '@/lib/seasonStore';
@@ -43,7 +41,16 @@ import type { TeamMatchView } from '@/lib/types';
 import { LineChart } from '@/components/LineChart';
 import { weekOf } from '@/lib/seasonWeeks';
 
-export const dynamic = 'force-dynamic';
+/**
+ * 15 секунд, как у страниц турнира и сезона -- не `force-dynamic`.
+ *
+ * Админская кнопка (`canUpload`) раньше читала куку на сервере здесь через
+ * `cookies()`, и это одно вызовом держало самую посещаемую страницу сайта без
+ * всякого кэша: каждый визит бил в базу заново ради кнопки, которую видит
+ * один человек. Та же кнопка теперь спрашивает `/api/admin` сама
+ * (`ReportProblem.tsx`), и странице осталось быть обычной ISR-страницей.
+ */
+export const revalidate = 15;
 
 interface PageProps {
   params: Promise<{ lang: string; season: string; number: string }>;
@@ -287,7 +294,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
    */
   const social = getTeamSocial(teamNumber);
   const hasLogo = await hasRealLogo(teamNumber).catch(() => false);
-  const isAdmin = isAdminToken((await cookies()).get(ADMIN_COOKIE)?.value);
   /**
    * Все площадки команды в одном списке -- его показывает Media Hub.
    *
@@ -606,7 +612,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                и кнопка «добавить лого» звала команду с уже настоящим
                логотипом. */
             missingLogo={!hasLogo}
-            canUpload={isAdmin}
           />
           {/* Звезда спрашивает своё состояние сама, у /api/watchlist.
               Раньше его читали здесь, и каждый показ профиля стоил лишнего

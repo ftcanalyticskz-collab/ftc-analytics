@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 
 /**
@@ -31,13 +31,6 @@ export function ReportProblem({
   addLogoSent,
   addLogoFailed,
   missingLogo = false,
-  /**
-   * Настоящая кнопка загрузки -- только админу: с публичной страницы её видит
-   * кто угодно, без проверки, что это действительно команда, а картинку в
-   * базе до её разбора руками никто не видит и не публикует. Обычный человек
-   * видит только текст с требованиями к файлу и куда его прислать.
-   */
-  canUpload = false,
 }: {
   teamNumber: number;
   label: string;
@@ -60,11 +53,32 @@ export function ReportProblem({
    * а два состояния на одну модалку развели бы их показания.
    */
   missingLogo?: boolean;
-  canUpload?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  /**
+   * Настоящая кнопка загрузки -- только админу, и страница сама это не знает:
+   * раньше `isAdmin` читался из куки на сервере, и это держало всю страницу
+   * команды без кэша (`force-dynamic`) ради одной кнопки, которую видит один
+   * человек. Та же история, что у звезды (`FollowButton`) -- состояние,
+   * которое касается одного визитёра, спрашивается у `/api/admin` самим
+   * компонентом, а не вычисляется на сервере для каждого показа профиля.
+   */
+  const [canUpload, setCanUpload] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/admin')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { admin?: boolean } | null) => {
+        if (!cancelled && data?.admin) setCanUpload(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function sendLogo() {
     if (!file) return;
