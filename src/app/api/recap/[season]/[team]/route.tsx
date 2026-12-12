@@ -251,7 +251,10 @@ export async function GET(
         {recap.progression.length > 0 && (
           <div style={{ display: 'flex', marginTop: 14 }}>
             <Block title="npOPR progression">
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, height: 190 }}>
+              {/* `width: '100%'` явно: без него Satori сжимает `flex: 1`
+                  колонки до содержимого вместо деления полной ширины блока,
+                  и цифры/даты у каждого турнира наезжают друг на друга. */}
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, height: 190, width: '100%' }}>
                 {recap.progression.map((point) => {
                   const best = (point.opr ?? 0) === peak;
                   const height = Math.max(((point.opr ?? 0) / peak) * 100, 12);
