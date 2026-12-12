@@ -6,6 +6,7 @@ import { getRegionCounts } from '@/lib/regionCounts';
 import { getRegionSummary } from '@/lib/regionSummary';
 import { getEliteHistory } from '@/lib/eliteTeams';
 import { databaseLive, hasPersistence } from '@/lib/db';
+import { scoutMismatches } from '@/lib/scoutCheck';
 
 /**
  * Why a page is showing degraded data.
@@ -86,6 +87,16 @@ export async function GET(request: Request): Promise<NextResponse> {
   const dbStart = Date.now();
   const live = await databaseLive();
 
+  /**
+   * Сверка с FTC Scout -- по флагу, не на каждый вызов: `diag` и так самая
+   * медленная страница сайта, а эта проверка -- ещё один HTTP-круг наружу.
+   */
+  const scout = request.url.includes('scout=1')
+    ? await scoutMismatches(season).catch((error: unknown) => ({
+        error: error instanceof Error ? error.message : String(error),
+      }))
+    : null;
+
   return NextResponse.json({
     season,
     database: {
@@ -107,5 +118,6 @@ export async function GET(request: Request): Promise<NextResponse> {
       credentials: events.available(),
     },
     ping,
+    scout,
   });
 }
