@@ -195,12 +195,26 @@ export async function getEventPage(season: number, code: string): Promise<EventP
            * matches instead of silently vanishing from its own event.
            */
           const known = new Set(fromRankings.map((row) => row.teamNumber));
-          const orphanNumbers = new Set<number>();
+          const scheduled = new Set<number>();
           for (const match of matches) {
-            for (const participant of match.participants) {
-              if (!known.has(participant.teamNumber)) orphanNumbers.add(participant.teamNumber);
-            }
+            for (const participant of match.participants) scheduled.add(participant.teamNumber);
           }
+          const orphanNumbers = new Set([...scheduled].filter((teamNumber) => !known.has(teamNumber)));
+
+          /**
+           * The opposite problem, seen on the same event: rankings can also
+           * carry a team that was never actually scheduled here at all --
+           * five zero-stat ghost rows (0-0-0, no OPR) that don't appear in a
+           * single match, officially or on FTC Scout's own mirror. A ranking
+           * row this stale is worse than no row: it crowds out a real
+           * result-bearing team in a fixed-size list and reads as "0-0-0,
+           * still hasn't played" when the team simply isn't at this event.
+           * Rankings is trusted for a team's actual stats, never for whether
+           * it's playing here -- that's `matches`, same as above.
+           */
+          const played = fromRankings.filter(
+            (row) => row.matchesPlayed > 0 || scheduled.has(row.teamNumber),
+          );
 
           const orphans = [...orphanNumbers].map((teamNumber) => {
             const views = toTeamMatchViews(matches, teamNumber);
@@ -231,8 +245,22 @@ export async function getEventPage(season: number, code: string): Promise<EventP
             };
           });
 
-          return [...fromRankings, ...orphans];
-        })().sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.teamNumber - b.teamNumber)
+          /**
+           * Orphans have no official rank to sort by, and sorting `null` as
+           * "last" would bury a team with a real 100+ OPR under every
+           * zero-stat placeholder row -- seen live, Homosapiens at 108.8 OPR
+           * (2nd-best at the whole event) landed dead last. A null rank is
+           * instead treated as sitting between whichever two ranked teams
+           * its own OPR falls between, so it shows up where its performance
+           * actually places it.
+           */
+          const sortKey = (team: { rank: number | null; opr: number | null }) =>
+            team.rank ?? 1 + played.filter((r) => (r.opr ?? -Infinity) > (team.opr ?? -Infinity)).length + 0.5;
+
+          return [...played, ...orphans].sort(
+            (a, b) => sortKey(a) - sortKey(b) || (b.opr ?? -Infinity) - (a.opr ?? -Infinity) || a.teamNumber - b.teamNumber,
+          );
+        })()
       : // До первого матча у FIRST нет /rankings -- турнир ещё не начался, но
         // список заявленных команд (/teams?eventCode=) у них уже есть.
         // Без этого запасного пути вкладка показывала "No teams listed" весь
