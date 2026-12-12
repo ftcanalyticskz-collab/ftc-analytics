@@ -46,6 +46,7 @@ function Block({ title, aside, children }: { title: string; aside?: React.ReactN
       style={{
         display: 'flex',
         flexDirection: 'column',
+        width: '100%',
         gap: 12,
         padding: 18,
         borderRadius: 14,
@@ -53,6 +54,11 @@ function Block({ title, aside, children }: { title: string; aside?: React.ReactN
         border: `1px solid ${D.line}`,
       }}
     >
+      {/* `width: '100%'` on this card, not just on the row inside it: the
+          card itself has no flex-grow in its own row wrapper, so it was
+          shrinking to hug its content -- and for the progression block that
+          content is six narrow columns, so the card (and everything in it)
+          collapsed to a sliver on the left instead of spanning the post. */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ display: 'flex', fontSize: 15, fontFamily: 'Archivo', letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>
           {title}
