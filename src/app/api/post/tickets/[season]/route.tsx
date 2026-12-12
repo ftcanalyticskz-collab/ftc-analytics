@@ -95,7 +95,7 @@ export async function GET(
     (
       <PostFrame>
         <PostHeader
-          title="Season tickets"
+          title="World Event Analysis"
           week={week ? `WEEK ${week}` : 'SEASON'}
           date={today}
           flag={code ? `${origin}${flagSrc(code, 80)}` : undefined}

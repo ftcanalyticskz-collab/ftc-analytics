@@ -133,8 +133,8 @@ export async function GET(
     (
       <LightFrame>
         <LightHeader
-          title="On Deck"
-          accent="this Week"
+          title="World Event"
+          accent="Analysis"
           week={week ? `W${week}` : undefined}
           dates={weekRange(event.start)}
           badgeSrc={`${origin}/seasons/${season}.png`}
@@ -142,7 +142,7 @@ export async function GET(
         />
         <LightRule />
 
-        <LightTitle first="SCOUTING REPORT" />
+        <LightTitle first="TEAM TO WATCH" />
 
         {/* Карточка турнира: когда, где и насколько он велик. */}
         <div
@@ -150,9 +150,9 @@ export async function GET(
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            height: 174,
+            height: 208,
             marginTop: 28,
-            padding: '24px 28px',
+            padding: '22px 28px',
             borderRadius: 16,
             background: F.teal,
             color: F.onFill,
@@ -171,11 +171,15 @@ export async function GET(
               {[event.city, event.state].filter(Boolean).join(', ')}
             </span>
           </div>
-          {/* Одной строкой и без переноса: вторая строка выдавила бы низ
-              карточки за её фиксированную высоту. Имя режется, а не строка. */}
-          <span style={{ fontSize: 24, fontFamily: 'Archivo', whiteSpace: 'nowrap' }}>
-            {`Best ${country} rank: ${best.teamNumber} ${cleanName(best.name, 10)}  |  ${registered.length} teams registered`}
-          </span>
+          {/* Своя строка, а не хвост предложения: это и есть ответ на вопрос
+              поста, остальное -- просто когда и где. */}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 19, opacity: 0.8, letterSpacing: 1.2 }}>BEST TEAM IN EVENT</span>
+            <span style={{ fontSize: 28, fontFamily: 'Archivo' }}>
+              {best.teamNumber} {cleanName(best.name, 14)}
+            </span>
+            <span style={{ fontSize: 19, opacity: 0.8 }}>· {registered.length} registered</span>
+          </div>
         </div>
 
         <LightEyebrow>{`TOP ${rows.length} BY COUNTRY RANK`}</LightEyebrow>
