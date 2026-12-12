@@ -133,7 +133,7 @@ export async function GET(
     (
       <LightFrame>
         <LightHeader
-          title="What's Up"
+          title="On Deck"
           accent="this Week"
           week={week ? `W${week}` : undefined}
           dates={weekRange(event.start)}
@@ -142,7 +142,7 @@ export async function GET(
         />
         <LightRule />
 
-        <LightTitle first="TEAMS TO WATCH" />
+        <LightTitle first="SCOUTING REPORT" />
 
         {/* Карточка турнира: когда, где и насколько он велик. */}
         <div
