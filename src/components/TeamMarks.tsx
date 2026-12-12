@@ -43,7 +43,7 @@ export function WorldsMark({
       height={size + 1}
       role="img"
       aria-label={title}
-      className="inline-block shrink-0 align-middle text-crimsonText"
+      className="inline-block shrink-0 align-middle text-gold"
       fill="currentColor"
       stroke="none"
     >

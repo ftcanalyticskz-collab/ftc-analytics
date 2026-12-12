@@ -506,7 +506,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
               {elite.now.worlds.has(profile.number) ? (
                 <span
-                  className="inline-flex items-center gap-1 rounded-lg border border-crimson/40 bg-crimson/10 px-1.5 py-0.5 text-[11.5px] font-bold text-crimsonText sm:text-[14.5px]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-gold/40 bg-gold/10 px-1.5 py-0.5 text-[11.5px] font-bold text-gold sm:text-[14.5px]"
                   title={t.nav.qualWorlds}
                 >
                   <WorldsMark title={t.nav.qualWorlds} size={12} />
