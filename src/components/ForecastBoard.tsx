@@ -98,6 +98,13 @@ export function ForecastBoard({
                   redLabel={t.event.redAlliance}
                   blueLabel={t.event.blueAlliance}
                   labels={forecastLabels(t)}
+                  // Турнир с десятком несыгранных матчей рисовал полную
+                  // панель на каждый -- с таблицей факторов и объяснением
+                  // модели -- и редкий, короткий список расписания
+                  // становился полуэкранной простынёй. `compact` для этого и
+                  // существовал (см. комментарий у самого ForecastPanel), но
+                  // здесь не передавался ни разу.
+                  compact
                 />
               ) : (
                 <p className="rounded-lg border border-hairline bg-panel2/40 px-3 py-2 text-[13px] text-dim">

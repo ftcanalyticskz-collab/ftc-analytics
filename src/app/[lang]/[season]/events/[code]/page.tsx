@@ -152,30 +152,27 @@ export default async function EventPage({ params, searchParams }: PageProps) {
    * расписание квалификации, то есть ровно то, что в этот момент есть.
    */
   const tabs: TabSpec[] = [
-    { id: 'rankings', label: t.tabs.rankings, icon: 'bars', available: hasResults, count: teams.length || null },
-    { id: 'matches', label: t.predict.tabQual, icon: 'flag', available: hasSchedule, count: quals.length || null },
-    { id: 'playoff', label: t.predict.tabPlayoff, icon: 'trophy', available: playoffs.length > 0, count: playoffs.length || null },
-    { id: 'bracket', label: t.bracket.tab, icon: 'bracket', available: bracket !== null, count: bracket?.matches.length ?? null },
+    { id: 'rankings', label: t.tabs.rankings, icon: 'bars', count: teams.length || null },
+    { id: 'matches', label: t.predict.tabQual, icon: 'flag', count: quals.length || null },
+    { id: 'playoff', label: t.predict.tabPlayoff, icon: 'trophy', count: playoffs.length || null },
+    { id: 'bracket', label: t.bracket.tab, icon: 'bracket', count: bracket?.matches.length ?? null },
     { id: 'teams', label: t.tabs.scouting, icon: 'search', count: teams.length || null },
-    { id: 'awards', label: t.tabs.awards, icon: 'trophy', available: awards.length > 0, count: awards.length || null },
+    { id: 'awards', label: t.tabs.awards, icon: 'trophy', count: awards.length || null },
     /**
-     * «Дальше» открывается и без наград.
-     *
-     * Очередь мануала без них не строится, но таблица очков -- строится: место
-     * в квалификации и плей-офф уже есть, и после финала это первое, что
-     * хочется увидеть, не дожидаясь публикации судейских наград.
-     *
-     * Вкладки «Insights» здесь больше нет. Её плитки повторяли статистику над
-     * таблицей, а то, чего в ней не было -- доли фаз и крайние матчи, --
-     * переехало в разбор турнира, к остальным его итогам: это характеристика
-     * турнира, а не отдельный раздел сайта.
+     * Фиксированный набор вкладок на каждом турнире -- Ranking, Qualification,
+     * Playoff, Bracket, Scouting, Advance, Tools, Award, всегда в этом
+     * порядке. Раньше пустая вкладка просто исчезала из строки (у турнира,
+     * который ещё не начался, не было Rankings и Awards) -- человек не мог
+     * понять, нет ли там данных или сама вкладка существует не всегда.
+     * Теперь вкладка остаётся на месте и внутри неё, при пустых данных,
+     * стоит одна и та же надпись: нет информации по этой вкладке.
      */
     {
       id: 'advance',
       label: t.advance.tab,
       icon: 'rise',
       // Со скримиджа никто никуда не проходит -- показывать там нечего.
-      available: eventAdvances(event.type) && (awards.length > 0 || hasResults),
+      available: eventAdvances(event.type),
     },
     /**
      * Симулятор и сравнение -- одна вкладка.
@@ -498,15 +495,19 @@ export default async function EventPage({ params, searchParams }: PageProps) {
         </TabPanel>
       )}
 
-      {tab === 'bracket' && bracket && (
+      {tab === 'bracket' && (
         <TabPanel id="bracket">
-          <EventBracket
-            bracket={bracket}
-            names={new Map(teams.map((row) => [row.teamNumber, row.name ?? null]))}
-            season={season}
-            code={event.code}
-            t={t}
-          />
+          {bracket ? (
+            <EventBracket
+              bracket={bracket}
+              names={new Map(teams.map((row) => [row.teamNumber, row.name ?? null]))}
+              season={season}
+              code={event.code}
+              t={t}
+            />
+          ) : (
+            <Empty>{t.bracket.empty}</Empty>
+          )}
         </TabPanel>
       )}
 

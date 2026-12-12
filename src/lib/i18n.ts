@@ -1054,6 +1054,7 @@ interface Dict {
     fromWon: string;
     fromLost: string;
     alliances: string;
+    empty: string;
   };
   scoutTab: {
     pre: string;
@@ -2280,6 +2281,7 @@ const en: Dict = {
     fromWon: 'won match {series}',
     fromLost: 'lost match {series}',
     alliances: '{count} alliances',
+    empty: 'No information for this tab yet.',
   },
   matchCalc: {
     title: 'Match timer & score',
