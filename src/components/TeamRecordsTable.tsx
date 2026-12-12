@@ -329,10 +329,16 @@ export function TeamRecordsTable({
                       worth reading come inline rather than off the right edge
                       of a table nobody realises can be swiped. */}
                   <div className="truncate text-[13px] text-dim sm:hidden">{row.eventName}</div>
-                  <div className="nums flex flex-wrap gap-x-2 text-[13px] text-muted sm:hidden">
+                  <div className="nums flex flex-wrap items-center gap-x-2 text-[13px] text-muted sm:hidden">
+                    {countryCode(row.country) && <Flag code={countryCode(row.country)!} title={row.country ?? ''} />}
                     <span>
                       <span className="text-dim">OPR</span> {fmt(row.npOpr, 1)}
                     </span>
+                    {row.worldRank ? (
+                      <span>
+                        <span className="text-dim">{t.teams.colWorldRank}</span> {row.worldRank}
+                      </span>
+                    ) : null}
                     <span>
                       <span className="text-dim">{t.teams.colRank}</span> {row.rank ?? '--'}
                     </span>
