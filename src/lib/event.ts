@@ -8,6 +8,7 @@ import {
   loadRankings,
   newSyncStats,
   officialEventSummary,
+  toTeamMatchViews,
 } from './sync';
 import type { AllianceSelectionRow, AwardRow, EventSummary, MatchRecord, RankingRow } from './types';
 
@@ -156,8 +157,8 @@ export async function getEventPage(season: number, code: string): Promise<EventP
     const spread = spreadFromMatches(matches);
 
     const teams: EventTeamRow[] = rankings.length
-      ? rankings
-          .map((ranking) => {
+      ? (() => {
+          const fromRankings = rankings.map((ranking) => {
             const o = opr.get(ranking.teamNumber);
             const s = spread.get(ranking.teamNumber);
 
@@ -181,8 +182,57 @@ export async function getEventPage(season: number, code: string): Promise<EventP
               teleOpr: o?.teleOpr ?? null,
               endgameOpr: o?.endgameOpr ?? null,
             };
-          })
-          .sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.teamNumber - b.teamNumber)
+          });
+
+          /**
+           * FIRST's own /rankings can lag its own /matches mid-event: a team
+           * substituted in (or simply not yet folded into the standings
+           * refresh) shows up with real results on this same event's
+           * schedule while being entirely absent from the rankings feed --
+           * seen live on a league meet where 5 teams had played matches here
+           * but no ranking row at all. Any team with a result in `matches`
+           * that `rankings` skipped gets a row built straight from those
+           * matches instead of silently vanishing from its own event.
+           */
+          const known = new Set(fromRankings.map((row) => row.teamNumber));
+          const orphanNumbers = new Set<number>();
+          for (const match of matches) {
+            for (const participant of match.participants) {
+              if (!known.has(participant.teamNumber)) orphanNumbers.add(participant.teamNumber);
+            }
+          }
+
+          const orphans = [...orphanNumbers].map((teamNumber) => {
+            const views = toTeamMatchViews(matches, teamNumber);
+            const played = views.filter((view) => view.match.played);
+            const o = opr.get(teamNumber);
+            const s = spread.get(teamNumber);
+            const name = matches
+              .flatMap((match) => match.participants)
+              .find((participant) => participant.teamNumber === teamNumber)?.teamName ?? null;
+
+            return {
+              teamNumber,
+              name,
+              city: null,
+              country: null,
+              rank: null,
+              rankingPoints: 0,
+              wins: played.filter((view) => view.outcome === 'win').length,
+              losses: played.filter((view) => view.outcome === 'loss').length,
+              ties: played.filter((view) => view.outcome === 'tie').length,
+              matchesPlayed: played.length,
+              avgScore: s?.avgScore ?? null,
+              maxScore: s?.maxScore ?? null,
+              opr: o?.npOpr ?? null,
+              autoOpr: o?.autoOpr ?? null,
+              teleOpr: o?.teleOpr ?? null,
+              endgameOpr: o?.endgameOpr ?? null,
+            };
+          });
+
+          return [...fromRankings, ...orphans];
+        })().sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999) || a.teamNumber - b.teamNumber)
       : // До первого матча у FIRST нет /rankings -- турнир ещё не начался, но
         // список заявленных команд (/teams?eventCode=) у них уже есть.
         // Без этого запасного пути вкладка показывала "No teams listed" весь
