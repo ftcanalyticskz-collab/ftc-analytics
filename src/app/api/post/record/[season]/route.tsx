@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getLandingOverview } from '@/lib/landing';
+import { weekOf } from '@/lib/seasonWeeks';
 import { countryCode, flagSrc } from '@/lib/flags';
 import { recapFonts, teamAvatars } from '@/lib/recapAssets';
 import {
@@ -148,6 +149,8 @@ export async function GET(
   const playoff = (record.level ?? '').toUpperCase().includes('PLAYOFF');
   const matchLabel = playoff ? `P${record.series}` : `Q${record.matchNumber}`;
 
+  const week = weekOf(season, record.date);
+
   /** Табло показываем только когда оно спорит с заработанным. */
   const scoreboard =
     record.matchTotal !== null && record.matchTotal !== record.value ? record.matchTotal : null;
@@ -157,11 +160,28 @@ export async function GET(
       <PostFrame>
         <PostHeader
           title="World record"
+          week={week ? `Week ${week}` : undefined}
           date={shortDate(record.date)}
           flag={code ? `${origin}${flagSrc(code, 80)}` : undefined}
         />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28, marginTop: 30 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignSelf: 'flex-start',
+              alignItems: 'center',
+              gap: 10,
+              padding: '10px 20px',
+              borderRadius: 999,
+              background: C.red,
+            }}
+          >
+            <span style={{ display: 'flex', fontSize: 22, fontFamily: 'Archivo', letterSpacing: 1.5, color: '#fff' }}>
+              🚨 NEW WORLD RECORD
+            </span>
+          </div>
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {/* Подпись английская, как вся обвязка поста: `record.label`
                 приходит из словаря сайта и смешивал два языка в одном кадре. */}
