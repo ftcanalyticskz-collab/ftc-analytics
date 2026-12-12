@@ -23,13 +23,10 @@ import type { TabSpec } from '@/lib/tabs';
 import { Badge, Empty, Panel } from '@/components/ui';
 
 /**
- * Страница зависит только от адреса, поэтому её можно держать в кэше.
- *
- * Шестьдесят секунд -- осознанный компромисс: за минуту счёт успевает
- * устареть разве что на идущем прямо сейчас матче, а взамен страница
- * перестаёт собираться заново на каждый заход.
+ * Сезонные рекорды считаются из того же хранилища, что обновляет только
+ * дневной скан -- живым матчам они не подчиняются.
  */
-export const revalidate = 15;
+export const revalidate = 300;
 export const metadata: Metadata = { title: 'Season Records' };
 
 interface PageProps {

@@ -8,8 +8,8 @@ import { CountryTable } from '@/components/CountryTable';
 import { CountriesTabs } from '@/components/CountriesTabs';
 import { Badge, fmt } from '@/components/ui';
 
-/** Считается из сезонного хранилища, поэтому держится в кэше как рейтинг. */
-export const revalidate = 15;
+/** Считается из сезонного хранилища, которое обновляет только дневной скан. */
+export const revalidate = 300;
 export const metadata: Metadata = { title: 'Countries' };
 
 interface PageProps {

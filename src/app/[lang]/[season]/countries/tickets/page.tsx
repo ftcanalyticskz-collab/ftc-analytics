@@ -17,8 +17,8 @@ import { Flag } from '@/components/Flag';
 import { countryCode } from '@/lib/flags';
 import { LocaleLink } from '@/components/LocaleLink';
 
-/** Считается по турнирам сезона и держится в кэше, как рейтинг стран. */
-export const revalidate = 15;
+/** Считается по турнирам сезона, которые обновляет только дневной скан. */
+export const revalidate = 300;
 export const metadata: Metadata = { title: 'Tickets' };
 
 interface PageProps {
