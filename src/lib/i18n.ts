@@ -720,6 +720,7 @@ interface Dict {
     sumShare: string;
     sumWorldRanked: string;
     sumActiveWorld: string;
+    sumWorldTeams: string;
     tabQual: string;
     tabPlayoff: string;
     hideVideos: string;
@@ -1966,6 +1967,7 @@ const en: Dict = {
     sumShare: 'Share of the ranked field',
     sumWorldRanked: 'Ranked worldwide',
     sumActiveWorld: 'Teams in the season',
+    sumWorldTeams: 'World Teams',
     tabQual: 'Qualification',
     tabPlayoff: 'Playoff',
     hideVideos: 'Hide videos',

@@ -152,10 +152,16 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
           // (доля чего, если "здесь" -- это весь мир?), а "активных в мире"
           // FIRST просто не публикует для этого сезона.
           const tileCount =
-            1 + (!globalView ? 2 : 0) + (summary.activeWorld !== null ? 1 : 0);
+            1 + (!globalView ? 2 : 0) + (summary.activeWorld !== null ? 1 : 0) + (globalView ? 1 : 0);
           const gridColsClass = (
-            { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4' } as const
-          )[tileCount as 1 | 2 | 3 | 4];
+            {
+              1: 'sm:grid-cols-1',
+              2: 'sm:grid-cols-2',
+              3: 'sm:grid-cols-3',
+              4: 'sm:grid-cols-4',
+              5: 'sm:grid-cols-5',
+            } as const
+          )[tileCount as 1 | 2 | 3 | 4 | 5];
 
           return (
           <div
@@ -198,6 +204,15 @@ export default async function TeamsPage({ params, searchParams }: PageProps) {
                 icon="calendar"
                 label={t.predict.sumActiveWorld}
                 value={summary.activeWorld.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
+              />
+            )}
+            {/* Сколько команд уже держат билет на Worlds -- тот же набор,
+                что даёт звёздочку в таблице ниже, просто итогом по сезону. */}
+            {globalView && (
+              <Stat
+                icon="star"
+                label={t.predict.sumWorldTeams}
+                value={elite.now.worlds.size.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')}
               />
             )}
           </div>
