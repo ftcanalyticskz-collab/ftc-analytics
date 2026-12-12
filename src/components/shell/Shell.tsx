@@ -3,6 +3,7 @@ import { Sidebar } from '@/components/shell/Sidebar';
 import { TopBar } from '@/components/shell/TopBar';
 import { SiteFooter } from '@/components/shell/SiteFooter';
 import { WelcomeTour } from '@/components/shell/WelcomeTour';
+import { UpdateBanner } from '@/components/shell/UpdateBanner';
 import { SeasonBackdrop } from '@/components/shell/SeasonBackdrop';
 import { HtmlLang } from '@/components/shell/HtmlLang';
 
@@ -51,6 +52,7 @@ export function Shell({
           `<head>` не отработал: тогда отступ просто совпадёт с шириной по
           умолчанию, а не схлопнется в ноль под колонку. */}
       <div className="transition-[padding-left] duration-200 ease-out lg:pl-[var(--ftc-sidebar,240px)]">
+        <UpdateBanner />
         <TopBar t={t} lang={lang} season={season} />
         <div className="shell min-h-[calc(100dvh-8rem)]">{children}</div>
         <div className="shell">

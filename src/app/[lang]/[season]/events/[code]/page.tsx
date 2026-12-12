@@ -14,8 +14,6 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { Tabs, TabPanel } from '@/components/Tabs';
 import { MatchBoard } from '@/components/MatchBoard';
 import { getEventRecordMarks, withEventBest } from '@/lib/recordMarks';
-import { EventPredictor } from '@/lib/prediction';
-import { ForecastBoard } from '@/components/ForecastBoard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EventAdvancement } from '@/components/EventAdvancement';
 import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
@@ -196,15 +194,13 @@ export default async function EventPage({ params, searchParams }: PageProps) {
       : query.tab;
   const tab = resolveTab(requestedTab, tabs);
 
-  /** Какая часть объединённой вкладки открыта. */
-  const toolView: 'alliance' | 'compare' | 'predictions' | 'picks' =
+  /** Какая часть объединённой вкладки открыта. Старые ссылки на Predictions ведут на симулятор. */
+  const toolView: 'alliance' | 'compare' | 'picks' =
     query.view === 'compare' || query.tab === 'compare'
       ? 'compare'
-      : query.view === 'predictions' || query.tab === 'predictions'
-        ? 'predictions'
-        : query.view === 'picks'
-          ? 'picks'
-          : 'alliance';
+      : query.view === 'picks'
+        ? 'picks'
+        : 'alliance';
 
   /**
    * Команды для сравнения -- из адреса, и только когда вкладка открыта.
@@ -242,9 +238,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
   const override: EventOverride = await getEventOverride(code).catch(() => ({}));
 
   const priorOpr =
-    tab === 'teams' || (tab === 'tools' && toolView === 'predictions')
-      ? await getEventPriorOpr(season, code).catch(() => new Map<number, PriorOpr>())
-      : null;
+    tab === 'teams' ? await getEventPriorOpr(season, code).catch(() => new Map<number, PriorOpr>()) : null;
 
   const scouting =
     tab === 'teams'
@@ -564,7 +558,6 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               [
                 { id: 'alliance', label: t.predict.simTab },
                 { id: 'compare', label: t.nav.compare },
-                { id: 'predictions', label: t.predict.tab },
                 { id: 'picks', label: t.tabs.picks },
               ] as const
             ).map((view) => (
@@ -628,16 +621,6 @@ export default async function EventPage({ params, searchParams }: PageProps) {
               <CompareBoard teams={compareTeams} season={season} locale={locale} t={t} />
             )}
             </div>
-          )}
-
-          {toolView === 'predictions' && (
-            <ForecastBoard
-              matches={matches}
-              predictor={new EventPredictor(teams, matches, priorOpr ?? undefined)}
-              season={season}
-              code={event.code}
-              t={t}
-            />
           )}
 
           {toolView === 'picks' && <AlliancePickAdvisor teams={teams} alliances={alliances} season={season} t={t.picks} />}

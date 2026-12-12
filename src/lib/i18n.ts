@@ -138,6 +138,7 @@ interface Dict {
     noTeams: string;
     carried: string;
     underrated: string;
+    selectionDone: string;
   };
   events: {
     allEvents: string;
@@ -1339,6 +1340,7 @@ const en: Dict = {
     noTeams: 'Not enough teams at this event yet.',
     carried: 'Rank > own OPR',
     underrated: 'OPR > own rank',
+    selectionDone: 'Alliance selection is already over for this event -- {team} is locked in with {partners}.',
   },
   events: {
     allEvents: 'All events',

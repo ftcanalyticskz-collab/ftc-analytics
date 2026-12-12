@@ -6,6 +6,7 @@ import { TeamAvatar } from './TeamAvatar';
 import type { EventTeamRow } from '@/lib/event';
 import type { AllianceSelectionRow } from '@/lib/types';
 import { rankAlliancePicks } from '@/lib/alliancePicks';
+import { fill } from '@/lib/i18n';
 import { Badge, Empty, cx, fmt, recordText } from './ui';
 
 export interface PickAdvisorLabels {
@@ -20,6 +21,7 @@ export interface PickAdvisorLabels {
   noTeams: string;
   carried: string;
   underrated: string;
+  selectionDone: string;
 }
 
 /**
@@ -46,9 +48,25 @@ export function AlliancePickAdvisor({
   const pickerRef = useRef<HTMLDetailsElement>(null);
   const you = teams.find((team) => team.teamNumber === yourTeam) ?? null;
 
+  /**
+   * "Who should I pick" stops making sense the moment the asking team is
+   * already locked into an alliance -- seen live where selection for this
+   * event was long over (the bracket was already mid-playoff) and the tool
+   * kept confidently suggesting picks anyway, as if nothing had happened.
+   */
+  const yourAlliance = useMemo(
+    () =>
+      yourTeam === null
+        ? null
+        : (alliances.find(
+            (alliance) => alliance.captain === yourTeam || alliance.backup === yourTeam || alliance.picks.includes(yourTeam),
+          ) ?? null),
+    [alliances, yourTeam],
+  );
+
   const candidates = useMemo(
-    () => (yourTeam !== null ? rankAlliancePicks(teams, yourTeam, alliances) : []),
-    [teams, yourTeam, alliances],
+    () => (yourTeam !== null && !yourAlliance ? rankAlliancePicks(teams, yourTeam, alliances) : []),
+    [teams, yourTeam, alliances, yourAlliance],
   );
 
   const roster = useMemo(() => [...teams].sort((a, b) => a.teamNumber - b.teamNumber), [teams]);
@@ -100,7 +118,19 @@ export function AlliancePickAdvisor({
         </details>
       </div>
 
-      {yourTeam !== null && (
+      {yourTeam !== null && yourAlliance && (
+        <Empty>
+          {fill(t.selectionDone, {
+            team: `${yourTeam} ${you?.name ?? ''}`.trim(),
+            partners: [yourAlliance.captain, yourAlliance.backup, ...yourAlliance.picks]
+              .filter((teamNumber): teamNumber is number => teamNumber !== null && teamNumber !== yourTeam)
+              .map((teamNumber) => `${teamNumber} ${teams.find((team) => team.teamNumber === teamNumber)?.name ?? ''}`.trim())
+              .join(', '),
+          })}
+        </Empty>
+      )}
+
+      {yourTeam !== null && !yourAlliance && (
         <div className="scroll-thin overflow-auto">
           <table className="w-full table-fixed text-left text-[12.5px] sm:table-auto sm:text-[13.5px]">
             <thead className="sticky top-0 z-10 bg-panel2 text-dim">

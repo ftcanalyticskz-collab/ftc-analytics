@@ -64,8 +64,18 @@ export function RankingsTable({ teams, season, t }: { teams: EventTeamRow[]; sea
             </tr>
           </thead>
           <tbody className="nums divide-y divide-hairline">
-            {rows.map((row) => {
+            {rows.map((row, index) => {
               const found = mode === 'highlight' && matches(row);
+              /**
+               * A team FIRST's own feed hasn't ranked yet (`rank: null`,
+               * see `getEventPage`'s orphan handling) still has a real row
+               * here, slotted in by its OPR -- showing "--" for its
+               * position read as the table being broken (it visibly wasn't
+               * "in order" by any number at all). The row's place in this
+               * already-correctly-ordered list is itself a position, same
+               * as every other row's.
+               */
+              const position = mode === 'filter' ? (row.rank ?? index + 1) : index + 1;
               return (
                 <tr
                   key={row.teamNumber}
@@ -74,10 +84,10 @@ export function RankingsTable({ teams, season, t }: { teams: EventTeamRow[]; sea
                   <td
                     className={cx(
                       'px-1.5 py-1.5 font-semibold sm:px-3 sm:py-2',
-                      (row.rank ?? 99) <= 4 ? 'text-blush' : 'text-dim',
+                      position <= 4 ? 'text-blush' : 'text-dim',
                     )}
                   >
-                    {row.rank ?? '--'}
+                    {position}
                   </td>
                   <td className="px-1.5 py-1.5 sm:px-3 sm:py-2">
                     {/* Номер и название -- одной ссылкой: по названию
