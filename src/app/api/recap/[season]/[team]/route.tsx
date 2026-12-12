@@ -4,6 +4,7 @@ import { seasonInfo } from '@/lib/seasons';
 import { countryCode, flagSrc } from '@/lib/flags';
 import { recapFonts, teamAvatars } from '@/lib/recapAssets';
 import { cleanName, num, POST_W, POST_H } from '@/lib/postChrome';
+import type { RecapEvent } from '@/lib/seasonRecap';
 
 /**
  * Итоги сезона картинкой -- та же карточка, что открывает кнопка «Season
@@ -70,6 +71,40 @@ function Block({ title, aside, children }: { title: string; aside?: React.ReactN
   );
 }
 
+/** Tile-pair below the summary: highest-OPR event and best-ranked event -- the one thing the earlier PNG left out that the live "Season analysis" card on the site has. */
+function EventTile({ label, event, mode }: { label: string; event: RecapEvent | null; mode: 'opr' | 'rank' }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 4, padding: '14px 18px', borderRadius: 14, background: D.card, border: `1px solid ${D.line}` }}>
+      <span style={{ display: 'flex', fontSize: 13, letterSpacing: 1, color: D.faint, textTransform: 'uppercase' }}>{label}</span>
+      {event ? (
+        <>
+          <span style={{ display: 'flex', fontSize: 22, fontFamily: 'Archivo', color: D.red, lineHeight: 1 }}>
+            {mode === 'opr' ? num(event.opr, 1) : event.rank ? `#${event.rank}` : '--'}
+          </span>
+          <span style={{ display: 'flex', fontSize: 15, color: D.ink }}>{cleanName(event.name ?? event.code, 28)}</span>
+          <span style={{ display: 'flex', fontSize: 13, color: D.muted, gap: 6 }}>
+            {mode === 'rank' ? `${event.wins}-${event.losses}-${event.ties}` : event.date ?? ''}
+            {event.awards.length > 0 && (
+              <span style={{ display: 'flex', gap: 4 }}>
+                {event.awards.map((badge) => (
+                  <span
+                    key={badge}
+                    style={{ display: 'flex', fontSize: 10, fontFamily: 'Archivo', color: D.gold, background: 'rgba(13,13,13,0.7)', padding: '2px 6px', borderRadius: 999 }}
+                  >
+                    {badge}
+                  </span>
+                ))}
+              </span>
+            )}
+          </span>
+        </>
+      ) : (
+        <span style={{ display: 'flex', fontSize: 14, color: D.faint }}>--</span>
+      )}
+    </div>
+  );
+}
+
 function PartnerBlock({
   title,
   teamNumber,
@@ -123,6 +158,7 @@ export async function GET(
 
   const stats = recap.stats;
   const peak = Math.max(1, ...recap.progression.map((point) => point.opr ?? 0));
+  const bestRanked = [...recap.events].sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999))[0] ?? null;
 
   const avatarNumbers = [
     teamNumber,
@@ -174,7 +210,7 @@ export async function GET(
             </div>
             <span style={{ display: 'flex', fontSize: 28, fontFamily: 'Archivo', lineHeight: 1.1 }}>{recap.name ?? ''}</span>
             <span style={{ display: 'flex', fontSize: 16, letterSpacing: 2, color: D.faint, textTransform: 'uppercase' }}>
-              Season Wrapped · {game.game} {game.years}
+              Season analysis · {game.game} {game.years}
             </span>
           </div>
 
@@ -232,6 +268,16 @@ export async function GET(
             </div>
           </Block>
         </div>
+
+        {/* Турнир с лучшим OPR и лучший по месту -- то, что было на живой
+            карточке сайта (`SeasonRecapCard.tsx`'s `EventTiles`), а в PNG
+            отсутствовало вовсе. */}
+        {(recap.bestEvent || bestRanked) && (
+          <div style={{ display: 'flex', gap: 14, marginTop: 14 }}>
+            <EventTile label="Highest OPR event" event={recap.bestEvent} mode="opr" />
+            <EventTile label="Best event" event={bestRanked} mode="rank" />
+          </div>
+        )}
 
         {/* Партнёры. */}
         {(recap.bestPartner || recap.mostPlayedWith) && (
