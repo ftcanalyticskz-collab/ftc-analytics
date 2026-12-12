@@ -83,9 +83,11 @@ function Side({
             <span style={{ display: 'flex', fontSize: 30, color: hero ? C.ink : C.muted }}>
               {cleanName(team.name, 18)}
             </span>
-            {/* Место на ростере Worlds -- отдельным значком, а не текстом: та же
-                плашка на странице команды подписана, здесь строка и так занята. */}
-            {ticketTeams.has(team.number) && <span style={{ display: 'flex', fontSize: 24 }}>🎫</span>}
+            {/* Тот же золотой значок, что и на странице команды: место на
+                Worlds уже занято, текст здесь не поместится. */}
+            {ticketTeams.has(team.number) && (
+              <span style={{ display: 'flex', fontSize: 22, color: C.gold }}>★</span>
+            )}
           </div>
         ))}
       </div>
