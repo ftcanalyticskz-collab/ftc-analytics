@@ -37,39 +37,64 @@ export interface RegionQuota {
  * на один вопрос, который там задают.
  */
 export async function getRegionQuotas(season: number): Promise<Map<string, RegionQuota>> {
-  return cached(`regionQuota:${season}`, config.ttl.static, () => fetchRegionQuotas(season));
+  return cached(`regionQuota:${season}`, config.ttl.static, async () => (await fetchQuotas(season)).byRegion);
 }
 
-async function fetchRegionQuotas(season: number): Promise<Map<string, RegionQuota>> {
+/**
+ * Та же квота, но по коду турнира, а не региона -- для редкого случая, когда
+ * один регион раздаёт её двумя настоящими отдельными турнирами (Michigan --
+ * NW и SE), и региональное число нельзя просто отдать каждому целиком.
+ */
+export async function getEventQuotas(season: number): Promise<Map<string, RegionQuota>> {
+  return cached(`eventQuota:${season}`, config.ttl.static, async () => (await fetchQuotas(season)).byEvent);
+}
+
+async function fetchQuotas(season: number): Promise<{ byRegion: Map<string, RegionQuota>; byEvent: Map<string, RegionQuota> }> {
   const byRegion = new Map<string, RegionQuota>();
+  const byEvent = new Map<string, RegionQuota>();
 
   let html: string;
   try {
     const res = await fetch(`https://ftc-events.firstinspires.org/${season}/FTCCMP1/advancement`, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
     });
-    if (!res.ok) return byRegion;
+    if (!res.ok) return { byRegion, byEvent };
     html = await res.text();
   } catch {
-    return byRegion;
+    return { byRegion, byEvent };
   }
 
-  // Один блок на регион: код в ссылке на сам регион, следом -- первая
-  // строка «Advancing N total teams» этого блока. Берётся только первая:
-  // у региона с двумя дивизионами (Michigan - FiM) обе строки повторяют ту
-  // же общую квоту, а не складывают её.
+  /**
+   * Один блок -- регион, но строк «Advancing N total teams» в нём может быть
+   * несколько: там, где регион раздаёт места двумя настоящими отдельными
+   * турнирами (Michigan -- NW и SE, у каждого свой код и своя квота), а не
+   * двумя дивизионами одного. Раньше бралась только первая строка, из
+   * расчёта, что вторая её же и повторяет -- для Мичигана это было неверно:
+   * у NW и SE в отчёте FIRST две свои восьмёрки, а не одна общая, и регион
+   * терял половину настоящей квоты.
+   */
   for (const block of html.split('<div class="row">').slice(1)) {
     const code = block.match(/\/region\/([A-Za-z0-9]+)"/)?.[1];
     if (!code) continue;
 
-    const total = Number(block.match(/Advancing\s+(\d+)\s+total team/)?.[1]);
-    if (!Number.isInteger(total)) continue;
-
-    const houston = Number(block.match(/\((\d+)\s+reserved for\s*<i>FIRST<\/i>\s*Championship\)/)?.[1] ?? 0);
+    let total = 0;
+    let houston = 0;
+    // Строка «Advancing N … (M reserved) - <a href=".../CODE">» -- та же пара
+    // чисел, но привязанная к коду турнира сразу под ней, а не к региону.
+    for (const match of block.matchAll(
+      /Advancing\s+(\d+)\s+total teams?[\s\S]*?\((\d+)\s+reserved for\s*<i>FIRST<\/i>\s*Championship\)-[\s\S]*?<a href="\/\d+\/([A-Za-z0-9]+)"/g,
+    )) {
+      const eventTotal = Number(match[1]);
+      const eventHouston = Number(match[2]);
+      total += eventTotal;
+      houston += eventHouston;
+      byEvent.set(match[3], { total: eventTotal, houston: eventHouston });
+    }
+    if (total <= 0) continue;
     byRegion.set(code, { total, houston });
   }
 
-  return byRegion;
+  return { byRegion, byEvent };
 }
 
 /** Регионы -> страны: штаты и провинции суммируются, остальные коды уже сами по себе страна. */
@@ -100,8 +125,8 @@ function groupByCountry(byRegion: Map<string, RegionQuota>): Map<string, RegionQ
 export async function getWorldsQuotas(season: number): Promise<Map<string, WorldsQuota>> {
   return cached(`worldsQuota:${season}`, config.ttl.static, async () => {
     const [current, previous] = await Promise.all([
-      fetchRegionQuotas(season).then(groupByCountry),
-      fetchRegionQuotas(season - 1).then(groupByCountry),
+      fetchQuotas(season).then(({ byRegion }) => groupByCountry(byRegion)),
+      fetchQuotas(season - 1).then(({ byRegion }) => groupByCountry(byRegion)),
     ]);
 
     const result = new Map<string, WorldsQuota>();

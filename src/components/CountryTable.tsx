@@ -211,6 +211,7 @@ export function CountryTable({
                         <span className="hidden min-w-0 max-w-[11rem] truncate text-muted sm:inline">
                           {row.best.name ?? ''}
                         </span>
+                        <span className="nums shrink-0 font-semibold text-crimsonText">{fmt(row.best.npOpr, 1)}</span>
                       </LocaleLink>
                     ) : (
                       <span className="text-dim">--</span>

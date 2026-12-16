@@ -78,7 +78,7 @@ export function MetricSwitch({
 
   return (
     <div className={cx('flex min-w-0 flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-3', pending && 'opacity-60')}>
-      <Group label={label} icon="trophy">
+      <Group label={label} icon="chart">
         {METRICS.map((metric) => (
           <Pill key={metric.id} active={metric.id === sort} onClick={() => pick(metric.id)}>
             {metric.label}

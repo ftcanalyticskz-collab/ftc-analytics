@@ -1,12 +1,12 @@
 import { cached } from './cache';
 import { config } from './config';
-import { getEventPage } from './event';
+import { getEventPage, type EventPage } from './event';
 import { loadSeasonEvents, type SeasonEvent } from './eventList';
 import { advancePoints } from './advancePoints';
 import { readAdminData } from './adminStore';
 import { getOfficialAdvancement, getTeamCapacity } from './officialAdvancement';
 import { eventAdvances, isChampionshipLevel, isNationalChampionshipType } from './eventTypes';
-import { getRegionQuotas } from './worldsQuota';
+import { getRegionQuotas, getEventQuotas } from './worldsQuota';
 
 /**
  * Билеты: кто уже занял место дальше.
@@ -61,6 +61,20 @@ export interface TicketRow {
   date: string | null;
   /** Очки продвижения, по которым команда взяла место. */
   points: number | null;
+  /** OPR команды на этом турнире -- не сезонный, вопрос именно про этот результат. */
+  opr: number | null;
+  /** Название судейской награды, если она тут и привела к месту -- `null`, когда его не было. */
+  award: string | null;
+  /**
+   * Квота этого турнира -- догадка (четыре места), а не число из отчёта FIRST.
+   *
+   * Раньше это был один флаг на всю страницу: «где-то в списке есть догадка»,
+   * без адреса. На общемировой странице это значило, что Австралия с её
+   * настоящими шестью местами показывала то же предупреждение, что и турнир,
+   * для которого отчёта и правда нет -- неотличимо. Теперь пометка стоит на
+   * том турнире, чья квота и правда угадана.
+   */
+  assumed: boolean;
 }
 
 export interface TicketTable {
@@ -124,6 +138,10 @@ async function walk(
   events: SeasonEvent[],
   quotaOf: (event: SeasonEvent, fromReport: number) => number | null,
   admin: { events: Record<string, { slots?: number | null }> },
+  /** Другие дивизионы того же турнира -- их очки продвижения входят в тот же пул мест. */
+  mergeWith: Map<string, SeasonEvent[]> = new Map(),
+  /** Родитель дивизиона -- для заголовка строки, если он есть. */
+  parentOf: Map<string, SeasonEvent> = new Map(),
 ): Promise<{ rows: TicketRow[]; assumed: boolean }> {
   const ordered = [...events].sort(
     (a, b) => (a.start ?? '').localeCompare(b.start ?? '') || a.code.localeCompare(b.code),
@@ -138,12 +156,20 @@ async function walk(
    * `await` внутри, пятнадцать турниров Казахстана читались по очереди, и
    * страница собиралась пятнадцать секунд вместо полутора.
    */
-  const [reports, pages] = await Promise.all([
+  const [reports, pages, siblingPages] = await Promise.all([
     Promise.all(ordered.map((event) => slotsOf(season, event, admin.events))),
     Promise.all(
       ordered.map((event) =>
         event.activity === 'completed' ? getEventPage(season, event.code).catch(() => null) : null,
       ),
+    ),
+    Promise.all(
+      ordered.map((event) => {
+        const siblings = event.activity === 'completed' ? (mergeWith.get(event.code) ?? []) : [];
+        return Promise.all(siblings.map((sibling) => getEventPage(season, sibling.code).catch(() => null))).then(
+          (list) => list.filter((p): p is EventPage => p !== null),
+        );
+      }),
     ),
   ]);
 
@@ -158,16 +184,22 @@ async function walk(
     if (slots === null || slots <= 0) continue;
     // Догадка помечается только когда она и пошла в дело: на этапе, где
     // квоту назвал отчёт FIRST по региону, умолчание турнира ни при чём.
-    if (report.assumed && slots === report.slots) assumed = true;
+    const eventAssumed = report.assumed && slots === report.slots;
+    if (eventAssumed) assumed = true;
 
+    // Заголовок строки -- от родителя, если дивизион не один: «Marie Curie
+    // Division» было бы неверно для места, занятого командой из «Woodie
+    // Flowers» в том же пуле очков.
+    const label = parentOf.get(event.code) ?? event;
     const base = {
       state: event.state,
-      eventCode: event.code,
-      eventName: event.name,
+      eventCode: label.code,
+      eventName: label.name,
       eventType: event.type,
       country: event.country,
       activity: event.activity,
       date: event.start,
+      assumed: eventAssumed,
     };
 
     /**
@@ -178,7 +210,7 @@ async function walk(
      */
     if (event.activity !== 'completed') {
       for (let slot = 1; slot <= slots; slot += 1) {
-        rows.push({ ...base, slot, teamNumber: null, teamName: null, points: null });
+        rows.push({ ...base, slot, teamNumber: null, teamName: null, points: null, opr: null, award: null });
       }
       continue;
     }
@@ -186,22 +218,56 @@ async function walk(
     const page = pages[index];
     if (!page) {
       for (let slot = 1; slot <= slots; slot += 1) {
-        rows.push({ ...base, slot, teamNumber: null, teamName: null, points: null });
+        rows.push({ ...base, slot, teamNumber: null, teamName: null, points: null, opr: null, award: null });
       }
       continue;
     }
 
-    const names = new Map(page.teams.map((team) => [team.teamNumber, team.name]));
-    const points = advancePoints({
-      awards: page.awards,
-      alliances: page.alliances,
-      matches: page.matches,
-      ranking: page.teams.map((team) => ({
-        teamNumber: team.teamNumber,
-        rank: team.rank ?? null,
-        avgScore: team.avgScore ?? null,
-      })),
-    });
+    // Дивизионы одного турнира (Marie Curie, Woodie Flowers -- каждый свои
+    // 36 команд) делят один пул мест, но процентиль квалификации в
+    // `advancePoints` берётся от поля именно своего дивизиона: смешать их
+    // ранги перед расчётом значило бы путать чужой размер выборки. Поэтому
+    // очки считаются по каждому дивизиону отдельно, а сливаются уже готовые
+    // суммы -- по тому же правилу разрешения ничьих, что и внутри `advancePoints`.
+    const allPages = [page, ...siblingPages[index]];
+    const names = new Map(allPages.flatMap((p) => p.teams.map((team) => [team.teamNumber, team.name] as const)));
+    const oprs = new Map(allPages.flatMap((p) => p.teams.map((team) => [team.teamNumber, team.opr] as const)));
+    const avgOf = new Map(
+      allPages.flatMap((p) => p.teams.map((team) => [team.teamNumber, team.avgScore ?? null] as const)),
+    );
+    /** Несколько наград одной команде -- через запятую, человеку без команды -- мимо. */
+    const awardsByTeam = new Map<number, string[]>();
+    for (const p of allPages) {
+      for (const award of p.awards) {
+        if (typeof award.teamNumber !== 'number' || award.person) continue;
+        const list = awardsByTeam.get(award.teamNumber);
+        if (list) list.push(award.name);
+        else awardsByTeam.set(award.teamNumber, [award.name]);
+      }
+    }
+    const points = allPages
+      .flatMap((p) =>
+        advancePoints({
+          awards: p.awards,
+          alliances: p.alliances,
+          matches: p.matches,
+          ranking: p.teams.map((team) => ({
+            teamNumber: team.teamNumber,
+            rank: team.rank ?? null,
+            avgScore: team.avgScore ?? null,
+          })),
+        }),
+      )
+      .sort(
+        (a, b) =>
+          b.total - a.total ||
+          b.award - a.award ||
+          b.playoff - a.playoff ||
+          (b.alliance ?? 0) - (a.alliance ?? 0) ||
+          b.qual - a.qual ||
+          (avgOf.get(b.teamNumber) ?? 0) - (avgOf.get(a.teamNumber) ?? 0) ||
+          a.teamNumber - b.teamNumber,
+      );
 
     let slot = 0;
     for (const row of points) {
@@ -215,13 +281,15 @@ async function walk(
         teamNumber: row.teamNumber,
         teamName: names.get(row.teamNumber) ?? null,
         points: row.total,
+        opr: oprs.get(row.teamNumber) ?? null,
+        award: awardsByTeam.get(row.teamNumber)?.join(', ') ?? null,
       });
     }
 
     // Мест больше, чем команд, которым их можно отдать: остаток так и
     // остаётся незанятым, и прятать его нельзя -- он часть квоты.
     for (let rest = slot + 1; rest <= slots; rest += 1) {
-      rows.push({ ...base, slot: rest, teamNumber: null, teamName: null, points: null });
+      rows.push({ ...base, slot: rest, teamNumber: null, teamName: null, points: null, opr: null, award: null });
     }
   }
 
@@ -238,7 +306,7 @@ function eventsOfStage(
   all: SeasonEvent[],
   stage: TicketStage,
   admin: { events: Record<string, { slots?: number | null }> },
-): SeasonEvent[] {
+): { events: SeasonEvent[]; parentOf: Map<string, SeasonEvent>; mergeWith: Map<string, SeasonEvent[]> } {
   const matching = all.filter((event) => {
     /**
      * FIRST сам решает, какой турнир отборочный -- но там, где организаторы
@@ -252,28 +320,49 @@ function eventsOfStage(
     return stage === 'worlds' ? isChampionshipLevel(event.type) : !isChampionshipLevel(event.type);
   });
 
-  if (stage !== 'worlds') return matching;
+  if (stage !== 'worlds') return { events: matching, parentOf: new Map(), mergeWith: new Map() };
 
   /**
-   * Квота на Хьюстон -- региона, а не турнира, поэтому чемпионат берётся
-   * один на регион: последний по календарю. Иначе дивизионы одного
-   * чемпионата, каждый со своим кодом, размножили бы её на столько же.
+   * Дивизионы одного чемпионата, каждый со своим кодом (CMP, CMPMC, CMPWF),
+   * размножили бы квоту на регион на столько же, если взять их все -- берётся
+   * один. Но регион для FIRST -- не всегда один турнир: Мичиган раздаёт места
+   * сразу двумя, NW и SE, каждым со своей квотой в её собственном отчёте, и
+   * Premier Events вовсе делят между собой один и тот же служебный код
+   * региона "FPE", не будучи друг другу дивизионами вообще. Дедуп по одному
+   * региону стирал их всех, кроме последнего по дате -- отсюда билеты,
+   * которых на сайте не было, хотя команда их выиграла.
    *
-   * По регионам, а не один на весь список: без выбранной страны здесь
-   * лежит весь мир, и «последний по календарю» оставил бы от него один
-   * турнир.
-   *
-   * shortcut: регион, где Championship и Premier раздают места по отдельности,
-   * покажет только второй. Выпрямить, когда у квоты появится разбивка по
-   * турнирам, а не только по региону.
+   * Поэтому группа -- не регион, а турнир: название дивизиона всегда
+   * продолжает название своего турнира («Michigan - FiM Championship NW -
+   * Marie Curie Division»), и родителя по нему можно найти без региона.
    */
-  const latest = new Map<string, SeasonEvent>();
+  const baseName = (event: SeasonEvent) => event.name.replace(/ - [^-]+ Division$/, '');
+  /** Родитель, а не дивизион: у него одного есть код в отчёте о квоте, и ни одного результата своего -- финал между дивизионами, в котором у команд нет общей квалификации, чтобы их ранжировать. */
+  const isDivision = (event: SeasonEvent) => event.name !== baseName(event);
+
+  const groups = new Map<string, SeasonEvent[]>();
   for (const event of matching) {
-    const key = event.region ?? event.code;
-    const top = latest.get(key);
-    if (!top || (event.start ?? '') > (top.start ?? '')) latest.set(key, event);
+    const key = `${event.region ?? ''}::${baseName(event)}`;
+    const group = groups.get(key);
+    if (group) group.push(event);
+    else groups.set(key, [event]);
   }
-  return [...latest.values()];
+
+  const events: SeasonEvent[] = [];
+  const parentOf = new Map<string, SeasonEvent>();
+  const mergeWith = new Map<string, SeasonEvent[]>();
+  for (const group of groups.values()) {
+    const parent = group.find((event) => !isDivision(event));
+    const divisions = group.filter(isDivision).sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''));
+    const picked = divisions[0] ?? parent ?? group[0];
+    events.push(picked);
+    if (parent) parentOf.set(picked.code, parent);
+    // Все дивизионы, кроме уже выбранного, делят с ним один пул мест --
+    // их очки продвижения сливаются в `walk()`, а не теряются.
+    const others = divisions.slice(1);
+    if (others.length > 0) mergeWith.set(picked.code, others);
+  }
+  return { events, parentOf, mergeWith };
 }
 
 export async function getTickets(
@@ -294,9 +383,12 @@ export async function getTickets(
     const admin = await readAdminData().catch(() => ({ events: {} as Record<string, { slots?: number | null }> }));
     const worldWide = region === ALL_REGIONS && stage === 'worlds';
     const inRegion = worldWide ? all : all.filter((event) => event.region === region);
-    const events = eventsOfStage(inRegion, stage, admin);
+    const { events, parentOf, mergeWith } = eventsOfStage(inRegion, stage, admin);
 
-    const quotas = stage === 'worlds' ? await getRegionQuotas(season).catch(() => null) : null;
+    const [quotas, eventQuotas] =
+      stage === 'worlds'
+        ? await Promise.all([getRegionQuotas(season).catch(() => null), getEventQuotas(season).catch(() => null)])
+        : [null, null];
     const houston = worldWide ? null : (quotas?.get(region)?.houston ?? null);
 
     /**
@@ -304,16 +396,25 @@ export async function getTickets(
      * публикуется одним списком на сезон, и она же здесь и действует.
      * Там, где у чемпионата отчёт есть, он точнее: он уже учитывает
      * дивизионы.
+     *
+     * Но там, где регион раздаёт места сразу двумя турнирами (Мичиган -- NW
+     * и SE), у регионального числа своя квота уже сложена из обоих, и отдать
+     * её целиком каждому -- удвоить. У такого турнира отчёт называет его
+     * собственное число по коду, и оно здесь в приоритете перед региональным.
      */
     const quotaOf = (event: SeasonEvent, fromReport: number): number | null => {
       if (stage !== 'worlds') return fromReport;
+      // Дивизион ранжирует, но квоту публикуют на код его родителя.
+      const quotaCode = parentOf.get(event.code)?.code ?? event.code;
+      const perEvent = eventQuotas?.get(quotaCode)?.houston;
+      if (perEvent != null) return perEvent;
       const own = event.region ? quotas?.get(event.region)?.houston : undefined;
       if (own != null) return own;
       if (houston !== null) return houston;
       return fromReport;
     };
 
-    const { rows, assumed } = await walk(season, events, quotaOf, admin);
+    const { rows, assumed } = await walk(season, events, quotaOf, admin, mergeWith, parentOf);
 
     let slots = rows.length;
     if (stage === 'nationals' && region !== ALL_REGIONS) {

@@ -6,7 +6,6 @@ import { Flag } from './Flag';
 import { countryCode } from '@/lib/flags';
 import { TeamAvatar } from './TeamAvatar';
 import { Empty, Panel, cx, fmt } from './ui';
-import { fill } from '@/lib/i18n';
 
 /**
  * Места на следующий этап, турнир за турниром.
@@ -85,6 +84,18 @@ export function TicketsTable({
                 </span>
               )}
 
+              {/* Только у турнира, чья квота и правда угадана -- не у всей
+                  страницы: соседний турнир с настоящим числом от FIRST не
+                  должен выглядеть такой же догадкой. */}
+              {head.assumed && (
+                <span
+                  className="shrink-0 rounded border border-flare/40 px-1 text-[10.5px] font-bold uppercase text-flare"
+                  title={t.tickets.assumed}
+                >
+                  ~
+                </span>
+              )}
+
               {head.state && (
                 <span className="shrink-0 text-[12px] font-semibold text-muted">{head.state}</span>
               )}
@@ -113,7 +124,7 @@ export function TicketsTable({
             */}
             {taken === 0 && head.activity !== 'completed' ? (
               <p className="px-3 py-2.5 text-[12.5px] text-muted">
-                {fill(t.tickets.seats, { count: slots.length })} &middot;{' '}
+                {slots.length} {slots.length === 1 ? t.tickets.seat : t.tickets.seats} &middot;{' '}
                 <span className="italic">{t.tickets.tbd}</span>
               </p>
             ) : (
@@ -156,6 +167,23 @@ export function TicketsTable({
                         <span className="nums shrink-0 text-[13px] font-bold text-ink">{row.teamNumber}</span>
                         <span className="min-w-0 truncate text-[13px] text-muted">{row.teamName}</span>
                       </LocaleLink>
+                    )}
+
+                    {/* Награда -- то, за что команда реально запомнится с
+                        этого турнира, а не только номер места в очках. */}
+                    {row.award && (
+                      <span
+                        className="hidden max-w-[9rem] shrink-0 truncate rounded border border-gold/40 bg-gold/10 px-1.5 py-0.5 text-[10.5px] font-bold text-gold sm:inline"
+                        title={row.award}
+                      >
+                        {row.award}
+                      </span>
+                    )}
+
+                    {row.opr !== null && (
+                      <span className="nums hidden shrink-0 text-[12px] font-semibold text-crimsonText sm:inline">
+                        {fmt(row.opr, 1)} {t.tickets.oprShort}
+                      </span>
                     )}
 
                     {/* Очки -- подпись к месту, а не колонка: на телефоне они
