@@ -1,6 +1,8 @@
 import 'server-only';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import type { Prisma } from '@prisma/client';
+import { liveDb } from './db';
 
 /**
  * Что сайт знал о сезоне в прошлый раз.
@@ -18,10 +20,10 @@ import { dirname, join } from 'node:path';
  * сказать такое, нужно помнить, как было.
  *
  * Здесь и лежит эта память: короткий слепок сезона, снимаемый фоновой задачей.
- * Хранилище -- Netlify Blobs, как у админских правок: база на живом сайте есть,
- * но слепок обязан переживать деплой, а Blobs переживают его без схемы и
- * миграций. Локально вместо них файл, чтобы ленту можно было смотреть без
- * облака.
+ * Хранилище -- та же база Postgres, что и у всего остального: слепок обязан
+ * переживать деплой, и запись в таблице переживает его без схемы и миграций
+ * так же, как переживала в Netlify Blobs, только не привязана к одному
+ * хостингу. Без базы (разработка без Postgres) -- запасной файл.
  *
  * Чего здесь нет намеренно: выдуманных событий. Если прошлого слепка нет --
  * а его нет при первом запуске и после смены сезона, -- дельта-новостей просто
@@ -89,23 +91,10 @@ export interface ObservedChanges {
   teamGrowth: number | null;
 }
 
-const STORE = 'ftc-pulse';
 const LOCAL_DIR = join(process.cwd(), '.data');
 
 function keyFor(season: number): string {
   return `snapshot-${season}.json`;
-}
-
-/**
- * Blobs доступны только внутри функции Netlify.
- *
- * На машине разработчика `getStore` бросает «The environment has not been
- * configured to use Netlify Blobs», поэтому вызов всегда в try, а не по
- * флагу: флаг пришлось бы угадывать.
- */
-async function blobStore() {
-  const { getStore } = await import('@netlify/blobs');
-  return getStore({ name: STORE, consistency: 'strong' });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -218,30 +207,36 @@ function parseLeader(value: unknown): PulseLeader | null {
 }
 
 export async function readSnapshot(season: number): Promise<PulseSnapshot | null> {
-  try {
-    const store = await blobStore();
-    const value = await store.get(keyFor(season), { type: 'json' });
-    const parsed = parseSnapshot(value, season);
-    if (parsed) return parsed;
-  } catch {
-    // Не облако -- читаем файл.
-  }
+  const db = await liveDb();
+  if (!db) return readLocalSnapshot(season);
 
   try {
-    const raw = await readFile(join(LOCAL_DIR, keyFor(season)), 'utf8');
-    return parseSnapshot(JSON.parse(raw), season);
-  } catch {
+    const row = await db.pulseSnapshot.findUnique({ where: { season } });
+    return row ? parseSnapshot(row.data, season) : null;
+  } catch (error) {
+    console.warn('[pulse] readSnapshot failed:', error instanceof Error ? error.message : error);
     return null;
   }
 }
 
 export async function writeSnapshot(snapshot: PulseSnapshot): Promise<boolean> {
-  try {
-    const store = await blobStore();
-    await store.setJSON(keyFor(snapshot.season), snapshot);
-    return true;
-  } catch {
-    // Не облако -- пишем файл.
+  const db = await liveDb();
+
+  if (db) {
+    try {
+      // Prisma описывает колонку Json как InputJsonValue, а наш слепок под
+      // него не подходит по форме, хотя им и является.
+      const data = snapshot as unknown as Prisma.InputJsonValue;
+      await db.pulseSnapshot.upsert({
+        where: { season: snapshot.season },
+        create: { season: snapshot.season, data },
+        update: { data },
+      });
+      return true;
+    } catch (error) {
+      console.warn('[pulse] writeSnapshot failed:', error instanceof Error ? error.message : error);
+      return false;
+    }
   }
 
   const path = join(LOCAL_DIR, keyFor(snapshot.season));
@@ -251,6 +246,16 @@ export async function writeSnapshot(snapshot: PulseSnapshot): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Запасной путь для разработки без базы: страницу надо уметь проверить без Postgres. */
+async function readLocalSnapshot(season: number): Promise<PulseSnapshot | null> {
+  try {
+    const raw = await readFile(join(LOCAL_DIR, keyFor(season)), 'utf8');
+    return parseSnapshot(JSON.parse(raw), season);
+  } catch {
+    return null;
   }
 }
 
