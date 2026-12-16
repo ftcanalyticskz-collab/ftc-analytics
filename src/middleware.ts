@@ -62,6 +62,19 @@ const PERSONAL = /^\/[a-z]{2}\/\d{4}\/(hub|teams\/\d+|today|stories)(\/|$)/;
 const ADMIN = /^\/[a-z]{2}\/admin(\/|$)/;
 
 /**
+ * API-ответы, которые CDN кэшировать не должен.
+ *
+ * `/api/search` сам решает за себя (`no-store`, см. его комментарий про
+ * сломанный ключ кэша на Netlify) -- отдельный заголовок роута, выставленный
+ * ниже по стеку, слабее `CDN-Cache-Control` из миддлвари, так что без
+ * исключения здесь кэш на CDN всё равно бы включился и воспроизвёл тот же
+ * баг. Остальные -- админка, куки посетителя (`watchlist`, `prefs`) и
+ * POST-эндпоинты, которых это не касается по методу, но на всякий случай --
+ * тоже мимо общего кэша.
+ */
+const API_NOT_CACHEABLE = /^\/api\/(search|admin|pulse|scan|prefs|watchlist|upload-schedule|logo-submission)(\/|$)/;
+
+/**
  * Приведение адреса к виду `/{язык}/{сезон}/...` и session id.
  *
  * Куки сезона здесь больше нет, и это весь смысл переделки. Пока сезон жил в
@@ -88,7 +101,19 @@ export function middleware(request: NextRequest): NextResponse {
         { status: 429, headers: { 'Retry-After': String(API_WINDOW_MS / 1000) } },
       );
     }
-    return NextResponse.next();
+
+    const apiResponse = NextResponse.next();
+
+    /**
+     * Та же минута на CDN, что и у страниц -- API здесь читают скрипты
+     * (пулл ленты, аватарки, профиль команды из `/v1/`) не реже, чем люди
+     * сами ходят по сайту, и ответ одинаков для всех, кто спросил то же самое.
+     */
+    if (request.method === 'GET' && !API_NOT_CACHEABLE.test(path)) {
+      apiResponse.headers.set('CDN-Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    }
+
+    return apiResponse;
   }
 
   /**
