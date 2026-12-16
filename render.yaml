@@ -5,12 +5,13 @@
 # scheduled function -- a Cron Job service is the equivalent).
 #
 # Not applied by this file alone: creating the Render account/team, the
-# Starter plan upgrade (free web services sleep; free Postgres expires after
-# 30 days), and the ftcanalytics.kz DNS cutover are manual steps -- see
-# RENDER_MIGRATION.md.
+# paid-plan upgrade (free web services sleep; free Postgres expires after
+# 30 days -- Render retired the old "starter" plan name, so plans here use
+# its current CPU-RAM IDs, e.g. 0.5c-1g), and the ftcanalytics.kz DNS
+# cutover are manual steps -- see RENDER_MIGRATION.md.
 databases:
   - name: ftc-analytics-db
-    plan: starter
+    plan: 0.5c-1g
     region: oregon
     postgresMajorVersion: "16"
 
@@ -18,7 +19,7 @@ services:
   - type: web
     name: ftc-analytics
     runtime: node
-    plan: starter
+    plan: 0.5c-512mb
     region: oregon
     buildCommand: npm ci && npm run build
     startCommand: npm run start
@@ -53,7 +54,7 @@ services:
   - type: cron
     name: ftc-analytics-pulse
     runtime: node
-    plan: starter
+    plan: 0.5c-512mb
     region: oregon
     schedule: "*/15 * * * *"
     buildCommand: "true"
