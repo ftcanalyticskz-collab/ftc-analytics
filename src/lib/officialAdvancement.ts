@@ -58,7 +58,10 @@ export async function getOfficialAdvancement(season: number, code: string): Prom
     }
 
     if (slots === 0 && alreadyAdvanced.size === 0) return null;
-    return { slots: slots || 4, alreadyAdvanced };
+    // Нашли отчёт, и он говорит, что новых мест нет (всё уже забрали
+    // прошедшие раньше) -- это и есть настоящий ответ, а не повод подставить
+    // четвёрку по умолчанию, которой здесь как раз не должно быть места.
+    return { slots, alreadyAdvanced };
   });
 }
 

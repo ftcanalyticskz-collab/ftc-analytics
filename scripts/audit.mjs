@@ -44,7 +44,6 @@ const PAGES = [
   '/compare',
   `/compare?teams=${TEAM},21229`,
   '/records',
-  '/robogame-guide',
   '/match-calc',
   '/hub',
   '/my-team',
