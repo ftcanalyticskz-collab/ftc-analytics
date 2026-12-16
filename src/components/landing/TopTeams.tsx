@@ -34,7 +34,7 @@ export function TopTeams({
       bodyClassName="p-0"
       action={
         <LocaleLink
-          href={`/${season}/teams`}
+          href={`/${season}/rating?tab=team`}
           className="text-[13px] text-muted transition hover:text-crimsonText"
         >
           {t.home.seeAll} {'→'}

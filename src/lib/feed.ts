@@ -518,7 +518,7 @@ function trendItems(season: number, delta: PulseDelta, today: string): FeedItem[
       value: change.current.npOpr,
       previous: change.previous?.npOpr ?? null,
       detail: null,
-      href: `/${season}/teams`,
+      href: `/${season}/rating?tab=team`,
     });
   }
 
@@ -558,7 +558,7 @@ function trendItems(season: number, delta: PulseDelta, today: string): FeedItem[
       value: delta.teamGrowth,
       previous: null,
       detail: null,
-      href: `/${season}/teams`,
+      href: `/${season}/rating?tab=team`,
     });
   }
 

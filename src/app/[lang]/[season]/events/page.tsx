@@ -2,7 +2,6 @@ import { LocaleLink } from '@/components/LocaleLink';
 import type { Metadata } from 'next';
 import { getSeasonEventPage, type EventTab, type SeasonEvent } from '@/lib/eventList';
 import { getShellContext } from '@/lib/prefs.server';
-import { seasonLabel } from '@/lib/seasons';
 import { resolveTab, type TabIconName, type TabSpec } from '@/lib/tabs';
 import { fill, type Dict, isLang } from '@/lib/i18n';
 import { countryCode } from '@/lib/flags';
@@ -20,7 +19,8 @@ import { WeekBadge } from '@/components/WeekBadge';
 import { EventTypeBadge } from '@/components/EventTypeBadge';
 import { EventLevelBadge } from '@/components/EventLevelBadge';
 import { getEventStrength, type EventStrength } from '@/lib/eventStrength';
-import { Badge, Empty, Panel } from '@/components/ui';
+import { Empty, Panel } from '@/components/ui';
+import { SeasonSelect } from '@/components/shell/SeasonSelect';
 
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
@@ -161,7 +161,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
+        eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />}
         title={t.nav.events}
         subtitle={`${counted.counts.all.toLocaleString(locale)} ${t.landing.eventsSub}`}
       />

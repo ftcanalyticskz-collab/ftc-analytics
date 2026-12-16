@@ -423,6 +423,9 @@ interface Dict {
     addLogoSent: string;
     addLogoFailed: string;
     teamRating: string;
+    rating: string;
+    ratingTabTeam: string;
+    ratingTabMatches: string;
     compare: string;
     rankedBy: string;
     order: string;
@@ -775,10 +778,12 @@ interface Dict {
     colPoints: string;
     colPointsHint: string;
     pointsShort: string;
+    oprShort: string;
     sumSlots: string;
     sumSecured: string;
     sumHouston: string;
     tbd: string;
+    seat: string;
     seats: string;
     live: string;
     pickRegion: string;
@@ -1602,6 +1607,9 @@ const en: Dict = {
     eventTag: 'Event',
     guide: 'RoboGame Guide',
     teamRating: 'Team Rating',
+    rating: 'World Rating',
+    ratingTabTeam: 'Top Teams',
+    ratingTabMatches: 'Top Matches',
     compare: 'Compare',
     rankedBy: 'Ranked by',
     order: 'Order',
@@ -2027,11 +2035,13 @@ const en: Dict = {
     colPointsHint:
       'The same advancement points the event’s own Advance tab ranks by — section 4 of the manual, not a separate formula.',
     pointsShort: 'pts',
+    oprShort: 'OPR',
     sumSlots: 'Slots',
     sumSecured: 'Secured',
     sumHouston: 'Houston quota',
     tbd: 'Not played yet',
-    seats: '{count} seats',
+    seat: 'seat',
+    seats: 'seats',
     live: 'Playing now',
     pickRegion: 'Pick a country above to see its tickets.',
     empty: 'No advancing events in this region this season.',

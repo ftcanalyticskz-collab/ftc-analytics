@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
-import { seasonLabel } from '@/lib/seasons';
 import { PageHeader } from '@/components/PageHeader';
 import { UploadPanel } from '@/components/UploadPanel';
-import { Badge, Panel } from '@/components/ui';
+import { Panel } from '@/components/ui';
+import { SeasonSelect } from '@/components/shell/SeasonSelect';
 
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
@@ -37,7 +37,7 @@ export default async function ScoutingPage({ params, searchParams }: PageProps) 
   return (
     <main className="max-w-5xl px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
+        eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />}
         title={t.nav.scouting}
         subtitle={t.scouting.subtitle}
       />

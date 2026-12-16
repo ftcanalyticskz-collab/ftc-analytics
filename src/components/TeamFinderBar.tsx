@@ -38,7 +38,7 @@ export function TeamFinderBar({ t }: { t: Dict }) {
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <input
         value={query}
         onChange={(event) => set({ find: event.target.value.replace(/\D/g, '') })}

@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
-import { seasonLabel } from '@/lib/seasons';
 import { getCountryRanking, isCountrySort, sortCountries } from '@/lib/countryRank';
 import { PageHeader } from '@/components/PageHeader';
 import { CountryTable } from '@/components/CountryTable';
 import { CountriesTabs } from '@/components/CountriesTabs';
-import { Badge, fmt } from '@/components/ui';
+import { fmt } from '@/components/ui';
+import { SeasonSelect } from '@/components/shell/SeasonSelect';
 
 /** Считается из сезонного хранилища, которое обновляет только дневной скан. */
 export const revalidate = 300;
@@ -32,7 +32,7 @@ export default async function CountriesPage({ params, searchParams }: PageProps)
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
+        eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />}
         title={t.countries.title}
         subtitle={t.countries.subtitle}
       />

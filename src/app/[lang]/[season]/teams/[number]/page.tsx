@@ -453,7 +453,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
     <main className="px-3 py-5 sm:px-5">
       <Breadcrumbs
         items={[
-          { label: t.nav.teamRating, href: `/${season}/teams` },
+          { label: t.nav.rating, href: `/${season}/rating?tab=team` },
           { label: `${profile.number} ${profile.name}` },
         ]}
       />
@@ -499,7 +499,13 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
                 </span>{' '}
                 {profile.name}
               </h1>
+            </div>
 
+            {/* Бейджи -- своей строкой, под именем: ранг (серый, с акцентом
+                цвета бренда) и статус продвижения (золото/зелёное) раньше
+                стояли на одной линии с именем и спорили с ним за внимание в
+                первую секунду чтения страницы. */}
+            <div className="mt-1 flex w-full flex-wrap items-center gap-1.5">
               {standing?.live && <StatusBadge status="live" labels={statusLabels} />}
 
               {isEliteRank(worldRank) && (

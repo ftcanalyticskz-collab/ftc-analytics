@@ -12,9 +12,8 @@ import { CURRENT_SEASON } from '@/lib/seasons';
  */
 const PATHS: { path: string; priority: number; frequency: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
   { path: '', priority: 1, frequency: 'daily' },
-  { path: '/teams', priority: 0.9, frequency: 'daily' },
+  { path: '/rating', priority: 0.9, frequency: 'daily' },
   { path: '/events', priority: 0.9, frequency: 'daily' },
-  { path: '/records', priority: 0.8, frequency: 'daily' },
   /**
    * Ленты (`/today`) и разборов (`/stories/*`) здесь нет намеренно.
    *

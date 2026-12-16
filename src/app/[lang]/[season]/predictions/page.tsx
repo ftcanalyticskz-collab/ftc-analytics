@@ -5,7 +5,6 @@ import { getEventPage } from '@/lib/event';
 import { getTeamPage } from '@/lib/team';
 import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
-import { seasonLabel } from '@/lib/seasons';
 import { countryCode } from '@/lib/flags';
 import { EventPredictor } from '@/lib/prediction';
 import { PageHeader } from '@/components/PageHeader';
@@ -16,7 +15,8 @@ import { EventPicker } from '@/components/EventPicker';
 import { ComparePicker } from '@/components/ComparePicker';
 import { CompareBoard } from '@/components/CompareBoard';
 import { Flag } from '@/components/Flag';
-import { Badge, Empty, Panel } from '@/components/ui';
+import { Empty, Panel } from '@/components/ui';
+import { SeasonSelect } from '@/components/shell/SeasonSelect';
 
 /** Больше четырёх колонок в сравнении не читается, и это альянс плюс запас. */
 const MAX_COMPARE = 4;
@@ -111,7 +111,7 @@ export default async function PredictionsPage({ params, searchParams }: PageProp
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
+        eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />}
         title={t.predict.navTitle}
         subtitle={t.predict.intro}
       />

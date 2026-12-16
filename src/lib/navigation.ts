@@ -18,9 +18,8 @@ export type SectionId =
   | 'today'
   | 'stories'
   | 'events'
-  | 'teams'
+  | 'rating'
   | 'predictions'
-  | 'records'
   | 'countries'
   | 'guide'
   | 'hub'
@@ -75,13 +74,18 @@ const startsWith = (pathname: string, ...prefixes: string[]) =>
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    id: 'teams',
-    href: '/teams',
+    // Team Rating и Season Records жили на разных адресах с одним и тем же
+    // фильтром страны наверху -- теперь это одна страница, вкладки team и
+    // matches. Старые /teams и /records остались редиректами, поэтому
+    // владение путём за ними сохраняется.
+    id: 'rating',
+    href: '/rating',
     icon: 'users',
-    key: 'teamRating',
+    key: 'rating',
     accent: 'crimson',
     // Public team profiles live under both spellings; the private dashboard does not.
-    owns: (pathname) => !isHubPath(pathname) && startsWith(pathname, '/teams', '/team'),
+    owns: (pathname) =>
+      !isHubPath(pathname) && startsWith(pathname, '/rating', '/teams', '/team', '/records'),
   },
   {
     id: 'events',
@@ -92,19 +96,11 @@ export const NAV_SECTIONS: NavSection[] = [
     owns: (pathname) => startsWith(pathname, '/events', '/event'),
   },
   {
-    id: 'records',
-    href: '/records',
-    icon: 'trophy',
-    key: 'records',
-    accent: 'scarlet',
-    owns: (pathname) => startsWith(pathname, '/records'),
-  },
-  {
     // Сила страны целиком, а не её лучшая команда: рейтинг команд на этот
     // вопрос не отвечает, сколько его ни фильтруй.
     id: 'countries',
     href: '/countries',
-    icon: 'compare',
+    icon: 'flag',
     key: 'countries',
     accent: 'plasma',
     inSidebar: false,
@@ -114,7 +110,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'predictions',
     href: '/predictions',
-    icon: 'chart',
+    icon: 'wrench',
     key: 'predictions',
     accent: 'cyan',
     inSidebar: false,

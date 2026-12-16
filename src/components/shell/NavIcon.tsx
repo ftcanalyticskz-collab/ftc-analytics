@@ -22,7 +22,9 @@ export type NavIconName =
   | 'timer'
   | 'globe'
   | 'pin'
-  | 'sliders';
+  | 'sliders'
+  | 'flag'
+  | 'wrench';
 
 const PATHS: Record<NavIconName, { d: string; fill?: boolean }[]> = {
   timer: [{ d: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2.5 2.5M9 2.5h6' }],
@@ -48,6 +50,17 @@ const PATHS: Record<NavIconName, { d: string; fill?: boolean }[]> = {
   info: [{ d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 7.6v.5' }],
   book: [{ d: 'M4 4.5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H4zM20 4.5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H20z' }],
   star: [{ d: 'M12 3.5 14.6 9l6 .9-4.3 4.2 1 6-5.3-2.8L6.7 20l1-6L3.4 9.9l6-.9z', fill: true }],
+  /** Флаг страны -- не столбцы, чтобы не путаться с Tools рядом. */
+  flag: [
+    { d: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z' },
+    { d: 'M4 22V15' },
+  ],
+  /** Гаечный ключ -- Tools остаётся инструментами, а не ещё одним графиком. */
+  wrench: [
+    {
+      d: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
+    },
+  ],
 };
 
 export function NavIcon({ name }: { name: NavIconName }) {

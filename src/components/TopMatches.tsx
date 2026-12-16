@@ -25,6 +25,7 @@ export function TopMatches({
   locale,
   t,
   keepQuery,
+  basePath = '/records',
 }: {
   data: TopMatchPage;
   season: number;
@@ -35,6 +36,8 @@ export function TopMatches({
   t: Dict;
   /** Параметры адреса, которые ссылки обязаны сохранить, например вкладку. */
   keepQuery?: Record<string, string>;
+  /** Куда ведут ссылки сортировки и страниц -- своя страница по умолчанию, или вкладка на чужой. */
+  basePath?: string;
 }) {
   if (data.rows.length === 0) {
     return (
@@ -61,7 +64,7 @@ export function TopMatches({
     if (nextDir !== 'desc') params.set('dir', nextDir);
     const page = next.page ?? data.page;
     if (page > 1) params.set('page', String(page));
-    return `/records?${params.toString()}`;
+    return `${basePath}?${params.toString()}`;
   }
 
   return (

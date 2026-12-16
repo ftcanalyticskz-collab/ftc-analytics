@@ -418,6 +418,14 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                 {t.event.recapPng}
               </LocaleLink>
             )}
+
+            {/* Поиск команды -- в одной строке с остальными действиями
+                шапки, а не отдельным блоком ниже: это такой же быстрый
+                инструмент площадки, что и Save Event/Wrapped. */}
+            {teams.length > 0 &&
+              (tab === 'rankings' || tab === 'matches' || tab === 'playoff' || tab === 'bracket' || tab === 'awards' || tab === 'teams') && (
+                <TeamFinderBar t={t} />
+              )}
           </>
         }
       />
@@ -451,11 +459,6 @@ export default async function EventPage({ params, searchParams }: PageProps) {
           />
         </ScaleToFitMobile>
       )}
-
-      {teams.length > 0 &&
-        (tab === 'rankings' || tab === 'matches' || tab === 'playoff' || tab === 'bracket' || tab === 'awards' || tab === 'teams') && (
-          <TeamFinderBar t={t} />
-        )}
 
       <Tabs tabs={tabs} active={tab} accent="plasma" />
 

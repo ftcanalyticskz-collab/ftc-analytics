@@ -19,10 +19,25 @@ export function Tabs({
   tabs,
   active,
   accent = 'crimson',
+  size = 'sm',
+  after,
 }: {
   tabs: TabSpec[];
   active: string;
   accent?: 'crimson' | 'plasma' | 'scarlet' | 'blush';
+  /**
+   * `lg` -- icon beside the label instead of above it, bigger type.
+   *
+   * Для рядов из двух-трёх вкладок, где это главный выбор на странице, а не
+   * один из многих: вертикальная иконка-над-подписью читалась мелко и терялась
+   * рядом с фильтром над ней.
+   */
+  size?: 'sm' | 'lg';
+  /**
+   * Что-то в конце того же ряда, прижатое вправо -- ссылка на соседнюю
+   * страницу, которая не вкладка (не меняет `?tab=`, уводит с этой страницы).
+   */
+  after?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -52,6 +67,7 @@ export function Tabs({
           о том, что за «Наградами» есть ещё четыре, нельзя было догадаться,
           не подвинув ряд пальцем. Двух строк хватает на все девять. */}
       <div className="scroll-thin -mb-px flex flex-wrap items-end gap-x-2 gap-y-0.5 sm:flex-nowrap sm:gap-x-2 sm:gap-y-0 sm:overflow-x-auto">
+        {after && <span className="order-last ml-auto flex shrink-0 items-end pb-1.5 sm:pb-2">{after}</span>}
         {visible.map((tab) => {
           const isActive = tab.id === active;
           return (
@@ -62,16 +78,25 @@ export function Tabs({
               aria-selected={isActive}
               onClick={() => go(tab.id)}
               className={cx(
-                'flex shrink-0 flex-col items-center gap-0.5 whitespace-nowrap border-b-2 px-1 pb-1.5 pt-1 text-[10px] font-bold transition-colors sm:px-2.5 sm:pb-2 sm:text-[14px]',
+                'flex shrink-0 items-center whitespace-nowrap border-b-2 font-bold transition-colors',
+                size === 'lg'
+                  ? 'gap-2 px-1 pb-2.5 pt-1 text-[15px] sm:gap-2.5 sm:px-3 sm:text-[18px]'
+                  : 'flex-col gap-0.5 px-1 pb-1.5 pt-1 text-[10px] sm:px-2.5 sm:pb-2 sm:text-[14px]',
                 tab.wideOnly && 'hidden sm:flex',
                 isActive ? accentClass : 'border-transparent text-dim hover:text-ink',
               )}
             >
-              <span className={cx('flex h-[17px] items-center', !isActive && 'text-crimsonText/70')}>
+              <span
+                className={cx(
+                  'flex items-center',
+                  size === 'lg' ? 'h-[20px] sm:h-[22px]' : 'h-[17px]',
+                  !isActive && 'text-crimsonText/70',
+                )}
+              >
                 {tab.signal ? (
                   <span aria-hidden className={tab.signal === 'on' ? 'live-dot' : 'idle-dot'} />
                 ) : (
-                  tab.icon && <TabIcon name={tab.icon} />
+                  tab.icon && <TabIcon name={tab.icon} size={size === 'lg' ? 20 : 16} />
                 )}
               </span>
 
@@ -134,15 +159,17 @@ const TAB_ICON_PATHS: Record<TabIconName, string> = {
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3',
   /** Проход дальше -- стрелка вверх. */
   rise: 'M4 17l6-6 3.5 3.5L20 7M20 7h-5M20 7v5',
+  /** Лучший счёт -- молния, не кубок: здесь про результат матча, не про место. */
+  bolt: 'M13 2 4 14h6l-1 8 9-12h-6z',
 };
 
-function TabIcon({ name }: { name: TabIconName }) {
+function TabIcon({ name, size = 16 }: { name: TabIconName; size?: number }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 24 24"
-      width={16}
-      height={16}
+      width={size}
+      height={size}
       className="shrink-0"
       fill="none"
       stroke="currentColor"

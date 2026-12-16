@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
-import { seasonLabel } from '@/lib/seasons';
 import { getRegions } from '@/lib/leaderboard';
 import { getRegionCounts } from '@/lib/regionCounts';
 import { groupRegions } from '@/lib/regions';
@@ -12,10 +11,11 @@ import { TicketsTable } from '@/components/TicketsTable';
 import { Tabs } from '@/components/Tabs';
 import { CountriesTabs } from '@/components/CountriesTabs';
 import type { TabSpec } from '@/lib/tabs';
-import { Badge, Empty, Panel } from '@/components/ui';
+import { Empty, Panel } from '@/components/ui';
 import { Flag } from '@/components/Flag';
 import { countryCode } from '@/lib/flags';
 import { LocaleLink } from '@/components/LocaleLink';
+import { SeasonSelect } from '@/components/shell/SeasonSelect';
 
 /** Считается по турнирам сезона, которые обновляет только дневной скан. */
 export const revalidate = 300;
@@ -72,7 +72,7 @@ export default async function TicketsPage({ params, searchParams }: PageProps) {
   return (
     <main className="px-3 py-5 sm:px-5">
       <PageHeader
-        eyebrow={<Badge>{seasonLabel(season)}</Badge>}
+        eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />}
         title={t.tickets.title}
         subtitle={t.tickets.subtitle}
       />
@@ -170,11 +170,16 @@ export default async function TicketsPage({ params, searchParams }: PageProps) {
               </div>
             )}
 
-            {/* Пояснение области и оговорка про квоту -- одним тихим блоком
-                под числом: это сноски к нему, а не две новости. */}
+            {/*
+              Оговорка про догадку ушла в метку на самом турнире (`~` в
+              `TicketsTable`), который показан вперемешку с другими в этом же
+              списке: одной строкой на всю страницу было нельзя сказать,
+              какого из турниров она касается -- Австралия с её настоящими
+              шестью местами от FIRST читалась тем же предупреждением, что и
+              турнир, для которого отчёта и правда нет.
+            */}
             <p className="text-[12.5px] leading-relaxed text-muted">
               {stage === 'worlds' ? t.tickets.scopeWorlds : t.tickets.scopeNationals}
-              {tickets.assumed && <span className="text-flare"> {t.tickets.assumed}</span>}
             </p>
 
             <TicketsTable rows={tickets.rows} season={season} locale={locale} t={t} />
