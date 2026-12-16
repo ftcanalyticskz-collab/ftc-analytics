@@ -29,16 +29,6 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
   const here = usePathname();
   const onHome = here === `/${lang}` || here === '/';
 
-  /**
-   * Страницы со своим полем поиска.
-   *
-   * На списке турниров поиск стоит прямо над таблицей, и тот же поиск в шапке
-   * над ним -- это два одинаковых поля в двадцати пикселях друг от друга.
-   * Верхний прячется: у страницы есть своё. Рейтинг команд своего поля больше
-   * не держит -- поиск команд живёт здесь, в шапке.
-   */
-  const ownSearch = /\/events$/.test(here ?? '');
-
   return (
     <header className="sticky top-0 z-30 border-b border-hairline bg-void/90 backdrop-blur">
       {/* On a phone these five controls do not fit on one line -- they used to
@@ -98,8 +88,12 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
             {/* На телефоне сезон обычно едет со строкой поиска. Там, где у
                 страницы поиск свой и той строки нет, он остаётся здесь: иначе
                 висел один в пустой строке и название сезона обрезалось. */}
+            {/* На телефоне сезон всегда едет строкой ниже -- здесь, в первой
+                строке, для него не хватает места рядом с лупой: на
+                `ownSearch`-страницах (`/events`) он раньше оставался тут и
+                обрезал «FTC Analytics» до «FT…». */}
             {!onHome && (
-              <div className={ownSearch ? 'block' : 'hidden sm:block'}>
+              <div className="hidden sm:block">
                 <SeasonSelect season={season} label={t.nav.season} />
               </div>
             )}
@@ -110,17 +104,12 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
 
         {/* Row two on a phone: the search, full width, which is the thing a
             thumb actually aims at. */}
-        <div
-          className={cx(
-            'w-full min-w-0 items-center gap-1.5 sm:order-2 sm:w-auto sm:flex-1 sm:gap-0',
-            ownSearch ? 'hidden sm:flex' : 'flex',
-          )}
-        >
+        <div className="flex w-full min-w-0 items-center gap-1.5 sm:order-2 sm:w-auto sm:flex-1 sm:gap-0">
           <div className="min-w-0 flex-1">
-            {!ownSearch && <LiveSearch t={t} season={season} variant={onHome ? 'hero' : 'bar'} />}
+            <LiveSearch t={t} season={season} variant={onHome ? 'hero' : 'bar'} />
           </div>
 
-          {!onHome && !ownSearch && (
+          {!onHome && (
             <div className="w-[8.5rem] shrink-0 sm:hidden">
               <SeasonSelect season={season} label={t.nav.season} />
             </div>

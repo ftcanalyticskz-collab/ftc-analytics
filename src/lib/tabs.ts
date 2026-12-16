@@ -19,7 +19,8 @@ export type TabIconName =
   | 'scales'
   | 'bulb'
   | 'search'
-  | 'rise';
+  | 'rise'
+  | 'bolt';
 
 export interface TabSpec {
   id: string;
