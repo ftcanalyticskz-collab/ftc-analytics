@@ -1,0 +1,67 @@
+# Render blueprint for ftcanalytics.kz.
+#
+# Two services share one Postgres: the Next.js app, and a cron job that
+# replaces `netlify/functions/pulse.mjs` (Render has no netlify.toml-style
+# scheduled function -- a Cron Job service is the equivalent).
+#
+# Not applied by this file alone: creating the Render account/team, the
+# Starter plan upgrade (free web services sleep; free Postgres expires after
+# 30 days), and the ftcanalytics.kz DNS cutover are manual steps -- see
+# RENDER_MIGRATION.md.
+databases:
+  - name: ftc-analytics-db
+    plan: starter
+    region: oregon
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: ftc-analytics
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://ftcanalytics.kz
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ftc-analytics-db
+          property: connectionString
+      # Render Postgres has no pooled/direct split like Neon's pgbouncer --
+      # both Prisma connection strings can point at the same database.
+      - key: DATABASE_URL_UNPOOLED
+        fromDatabase:
+          name: ftc-analytics-db
+          property: connectionString
+      - key: CRON_SECRET
+        generateValue: true
+      # Secrets and per-environment values: fill in from the Render
+      # dashboard after the first deploy, not here.
+      - key: FTC_EVENTS_USERNAME
+        sync: false
+      - key: FTC_EVENTS_TOKEN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+
+  - type: cron
+    name: ftc-analytics-pulse
+    runtime: node
+    plan: starter
+    region: oregon
+    schedule: "*/15 * * * *"
+    buildCommand: "true"
+    startCommand: node scripts/render-cron-pulse.mjs
+    envVars:
+      - key: APP_URL
+        value: https://ftcanalytics.kz
+      # Must match the web service's CRON_SECRET -- Render does not share
+      # generated values across services, so set both by hand after deploy.
+      - key: CRON_SECRET
+        sync: false
