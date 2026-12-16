@@ -23,6 +23,11 @@ const nextConfig = {
   // or none of them reach the deployment.
   outputFileTracingIncludes: {
     '/api/avatar/[team]': ['./public/team-logos/**'],
+    // Снимок мирового рейтинга читается по пути, собранному на лету
+    // (`worldRankingsSnapshot.ts`), а не статичным импортом -- тот же случай,
+    // что с логотипами выше, только читают его десятки разных страниц и
+    // роутов, а не один.
+    '/**': ['./data/world-rankings/**'],
   },
   experimental: {
     optimizePackageImports: ['framer-motion'],

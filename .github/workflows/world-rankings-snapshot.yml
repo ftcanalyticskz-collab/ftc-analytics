@@ -1,0 +1,32 @@
+name: World rankings snapshot
+
+# Статистика (per-event, per-region) живая и так -- этот снимок нужен только
+# там, где за один ответ страницы не обойти весь мир: мировой рейтинг команд
+# и мировые рекорды сезона (см. worldRankingsSnapshot.ts, seasonHighlights).
+# Раз в день достаточно -- рейтинг и рекорды не меняются внутри часа.
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Snapshot current seasons
+        env:
+          FTC_EVENTS_TOKEN: ${{ secrets.FTC_EVENTS_TOKEN }}
+        run: npx tsx scripts/snapshot-world-rankings.ts 2025 2026
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/world-rankings/
+          git diff --cached --quiet || git commit -m "Daily world rankings snapshot"
+          git push

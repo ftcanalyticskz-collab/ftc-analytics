@@ -5,6 +5,7 @@ import { createEpa } from './epa';
 import { loadSeasonEvents, type SeasonEvent } from './eventList';
 import { COUNTRY_SENTINEL } from './regions';
 import { scanEvent, scanSeason, type ScanAllianceRow, type ScanTeamRow } from './seasonScan';
+import { snapshotAlliances, snapshotRows } from './worldRankingsSnapshot';
 
 /**
  * Сезон целиком, посчитанный заранее.
@@ -379,7 +380,7 @@ function regionWhere(region: string): { region: string } | { country: string } |
 
 export async function storedTeamRows(season: number, region: string): Promise<ScanTeamRow[] | null> {
   const db = await liveDb();
-  if (!db) return null;
+  if (!db) return snapshotRows(season, region);
 
   return cached(
     `storedTeams:${season}:${region}`,
@@ -446,7 +447,19 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
  */
 export async function resultRegionCounts(season: number): Promise<Record<string, number>> {
   const db = await liveDb();
-  if (!db) return {};
+  if (!db) {
+    const rows = snapshotRows(season, 'All');
+    if (!rows) return {};
+    const counts: Record<string, number> = {};
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const key = `${row.region}:${row.teamNumber}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      counts[row.region] = (counts[row.region] ?? 0) + 1;
+    }
+    return counts;
+  }
 
   return cached(`resultRegionCounts:${season}`, config.ttl.static, async () => {
     try {
@@ -489,7 +502,23 @@ export async function storedMatchPage(
   codes: string[] | null = null,
 ): Promise<{ rows: ScanAllianceRow[]; total: number } | null> {
   const db = await liveDb();
-  if (!db) return null;
+  if (!db) {
+    if (region !== 'All') return null;
+    const snapshotAll = snapshotAlliances(season);
+    if (!snapshotAll) return null;
+
+    const wanted = codes ? new Set(codes) : null;
+    const ordered = snapshotAll
+      .filter((row) => row[sort] != null && (!wanted || wanted.has(row.eventCode)))
+      .sort((a, b) => {
+        const left = a[sort] ?? 0;
+        const right = b[sort] ?? 0;
+        if (left !== right) return desc ? right - left : left - right;
+        return a.eventCode.localeCompare(b.eventCode) || a.matchNumber - b.matchNumber;
+      });
+    if (ordered.length === 0) return null;
+    return { total: ordered.length, rows: ordered.slice(skip, skip + take) };
+  }
 
   const where = {
     season,
@@ -572,9 +601,10 @@ export interface SeasonHighlights {
 /**
  * Рекорды сезона и лучший OPR -- для главной.
  *
- * Берутся из базы, то есть по всему миру. Пока фоновый проход не заполнил её,
- * вместо мира считается один регион на месте: лучше честный рекорд Казахстана,
- * чем пустая главная.
+ * Берутся из базы, то есть по всему миру. Пока база недоступна, то же самое
+ * по снимку (`data/world-rankings/`) -- тоже весь мир, просто раз в день
+ * свежий, а не на лету. Нет и снимка для сезона -- тогда уже один регион
+ * на месте: лучше честный рекорд Казахстана, чем пустая главная.
  */
 export async function seasonHighlights(season: number, fallbackRegion: string): Promise<SeasonHighlights> {
   const db = await liveDb();
@@ -616,6 +646,31 @@ export async function seasonHighlights(season: number, fallbackRegion: string): 
     if (stored) return stored;
   }
 
+  const snapshotAll = snapshotAlliances(season);
+  if (snapshotAll) {
+    const best: SeasonHighlights['best'] = {};
+    for (const field of RECORD_FIELDS) {
+      let top: ScanAllianceRow | null = null;
+      for (const row of snapshotAll) {
+        const value = row[field];
+        if (value == null) continue;
+        const current = top?.[field];
+        if (current == null || value > current) top = row;
+      }
+      if (top) best[field] = top;
+    }
+
+    let topOpr: SeasonHighlights['topOpr'] = null;
+    let bestOpr = -Infinity;
+    for (const row of snapshotRows(season, 'All') ?? []) {
+      if (row.npOpr == null || row.npOpr <= bestOpr) continue;
+      bestOpr = row.npOpr;
+      topOpr = { teamNumber: row.teamNumber, teamName: row.name, eventCode: row.eventCode };
+    }
+
+    return { best, topOpr, worldwide: true };
+  }
+
   const scan = await scanSeason(season, fallbackRegion).catch(() => null);
   const best: SeasonHighlights['best'] = {};
 
@@ -652,6 +707,8 @@ export interface WorldRank {
  *
  * Считается один раз на сезон и держится в кэше: это та же выборка, которую
  * читает страница рейтинга, просто свёрнутая до «команда -- её лучший OPR».
+ * Так же считают FTC Scout и ftsee.app -- оба берут пик сезона, а не форму
+ * последнего турнира.
  * Пока фоновый проход не заполнил базу, мирового места нет -- и тогда в
  * таблице стоит прочерк, а не придуманное число.
  */
