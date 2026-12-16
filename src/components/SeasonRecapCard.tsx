@@ -400,7 +400,12 @@ function RankGrid({ recap, labels, locale }: { recap: SeasonRecap; labels: Recap
             key={column.key}
             className={cx(cell, headRow, index > 0 && 'border-l border-hairline')}
           >
-            <span className="text-[12px] font-extrabold uppercase text-ink sm:text-[13.5px]">{column.label}</span>
+            <span className="flex items-center gap-1">
+              {column.key === 'country' && countryCode(recap.country) && (
+                <Flag code={countryCode(recap.country)!} title={recap.country ?? ''} size="sm" />
+              )}
+              <span className="text-[12px] font-extrabold uppercase text-ink sm:text-[13.5px]">{column.label}</span>
+            </span>
             {column.total ? (
               <span className="nums text-[11.5px] font-bold text-dim">{column.total.toLocaleString(locale)}</span>
             ) : null}

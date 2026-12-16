@@ -42,6 +42,9 @@ interface MatchLineData {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+// Палитра один в один с живой карточкой Season Wrapped
+// (`SeasonRecapCard.tsx`, переменные из `globals.css`): акцент -- приглушённый
+// сине-серый `--c-crimson-text`, а не кричащий красный, как было тут раньше.
 const D = {
   bg: '#0d0d0d',
   card: '#171717',
@@ -49,7 +52,8 @@ const D = {
   ink: '#ededed',
   muted: '#a3a3a3',
   faint: '#8a8a8a',
-  red: '#ff2a1f',
+  accent: '#809095',
+  loss: '#b91c1c',
   win: '#34d399',
 } as const;
 
@@ -124,7 +128,7 @@ function PillRow({ outcomes }: { outcomes: { outcome: 'win' | 'loss' | 'tie' | '
   return (
     <div style={{ display: 'flex', gap: 7, marginBottom: 18 }}>
       {outcomes.map(({ outcome }, i) => {
-        const bg = outcome === 'win' ? D.win : outcome === 'loss' ? D.red : '#3a3a3a';
+        const bg = outcome === 'win' ? D.win : outcome === 'loss' ? D.loss : '#3a3a3a';
         const ink = outcome === 'win' ? '#06281c' : outcome === 'loss' ? '#2a0a08' : D.muted;
         const label = outcome === 'win' ? 'W' : outcome === 'loss' ? 'L' : outcome === 'tie' ? 'T' : '--';
         return (
@@ -143,7 +147,7 @@ function MatchLine({ m }: { m: MatchLineData }) {
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <span style={{ display: 'flex', fontSize: 14, color: D.faint, fontWeight: 600 }}>{m.label}</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 6 }}>
-          <span style={{ display: 'flex', fontSize: 30, fontWeight: 800, color: D.red }}>{num(m.score, 0)}</span>
+          <span style={{ display: 'flex', fontSize: 30, fontWeight: 800, color: D.accent }}>{num(m.score, 0)}</span>
           <span style={{ display: 'flex', fontSize: 14, color: D.faint, fontWeight: 700 }}>npPts</span>
         </div>
       </div>
@@ -157,9 +161,9 @@ function MatchLine({ m }: { m: MatchLineData }) {
       )}
       {m.opponents.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-          <span style={{ display: 'flex', fontSize: 14, color: D.red, fontWeight: 700 }}>vs</span>
+          <span style={{ display: 'flex', fontSize: 14, color: D.accent, fontWeight: 700 }}>vs</span>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ display: 'flex', fontSize: 14, color: D.red, fontWeight: 700, marginBottom: 6 }}>Total {num(m.opponentScore, 0)}</span>
+            <span style={{ display: 'flex', fontSize: 14, color: D.accent, fontWeight: 700, marginBottom: 6 }}>Total {num(m.opponentScore, 0)}</span>
             {m.opponents.map((o, i) => (
               <div key={o.teamNumber} style={{ display: 'flex', marginTop: i > 0 ? 6 : 0 }}>
                 <MiniTeam team={o} />
@@ -298,7 +302,7 @@ export async function GET(
   const schedule =
     tilt !== null
       ? tilt >= 0.08
-        ? { word: 'Tough', bg: 'rgba(255, 42, 31, 0.18)', ink: '#ff2a1f' }
+        ? { word: 'Tough', bg: 'rgba(185, 28, 28, 0.18)', ink: D.loss }
         : tilt <= -0.08
           ? { word: 'Easy', bg: 'rgba(52, 211, 153, 0.18)', ink: '#34d399' }
           : { word: 'Fair', bg: '#2c2c2c', ink: '#a3a3a3' }
@@ -471,7 +475,7 @@ export async function GET(
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-                <span style={{ display: 'flex', fontSize: 28, fontWeight: 800, color: D.red }}>{teamNumber}</span>
+                <span style={{ display: 'flex', fontSize: 28, fontWeight: 800, color: D.accent }}>{teamNumber}</span>
                 {(page.profile.state ?? page.profile.country) && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 700, color: '#b5b5b5' }}>
                     {flagImg}
@@ -503,7 +507,7 @@ export async function GET(
           )}
           <div style={{ display: 'flex', alignItems: 'flex-start' }}>
             <div style={{ display: 'flex', flex: 1.2, paddingRight: 18 }}>
-              <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 50, fontWeight: 800, color: D.red }}>
+              <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 50, fontWeight: 800, color: D.accent }}>
                 {num(seasonBest.opr, 0)}
                 <span style={{ display: 'flex', fontSize: 16, color: D.faint, fontWeight: 700 }}>npOPR</span>
               </span>
@@ -516,10 +520,10 @@ export async function GET(
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <div style={{ display: 'flex', flex: 1.2, gap: 16 }}>
               <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 15, fontWeight: 700, color: D.ink }}>
-                <span style={{ display: 'flex', fontSize: 22, color: D.red }}>{num(seasonBest.autoOpr, 0)}</span>auOPR
+                <span style={{ display: 'flex', fontSize: 22, color: D.accent }}>{num(seasonBest.autoOpr, 0)}</span>auOPR
               </span>
               <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 15, fontWeight: 700, color: D.ink }}>
-                <span style={{ display: 'flex', fontSize: 22, color: D.red }}>{num(seasonBest.teleOpr, 0)}</span>teOPR
+                <span style={{ display: 'flex', fontSize: 22, color: D.accent }}>{num(seasonBest.teleOpr, 0)}</span>teOPR
               </span>
             </div>
             <AutoTeleColumn autoTele={[seasonBest.autoRank, seasonBest.teleRank]} />
@@ -530,7 +534,7 @@ export async function GET(
             <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
               <Hdiv />
               <div style={{ display: 'flex', flexWrap: 'wrap', width: '100%', alignItems: 'baseline', gap: 14 }}>
-                <span style={{ display: 'flex', fontSize: 25, fontWeight: 800, color: D.red }}>{num(seasonBest.bestMatch, 0)}</span>
+                <span style={{ display: 'flex', fontSize: 25, fontWeight: 800, color: D.accent }}>{num(seasonBest.bestMatch, 0)}</span>
                 <span style={{ display: 'flex', fontSize: 14, color: D.faint, fontWeight: 700 }}>
                   {seasonBestRawTotal !== null && seasonBestRawTotal !== seasonBest.bestMatch ? 'npPts' : 'highest match'}
                 </span>
@@ -559,7 +563,7 @@ export async function GET(
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <Label>RP Rank</Label>
-                <span style={{ display: 'flex', fontSize: 30, fontWeight: 800, color: D.red, marginTop: 6 }}>{rankText}</span>
+                <span style={{ display: 'flex', fontSize: 30, fontWeight: 800, color: D.accent, marginTop: 6 }}>{rankText}</span>
                 {performance?.rankingPoints !== null && performance?.rankingPoints !== undefined && (
                   <span style={{ display: 'flex', fontSize: 13, color: D.faint, fontWeight: 600, marginTop: 4 }}>
                     avg RP <span style={{ display: 'flex', color: D.ink, marginLeft: 4 }}>{num(performance.rankingPoints, 2)}</span>
@@ -573,7 +577,7 @@ export async function GET(
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <Label>OPR Rank</Label>
-                <span style={{ display: 'flex', fontSize: 30, fontWeight: 800, color: D.red, marginTop: 6 }}>{oprRankText ?? '--'}</span>
+                <span style={{ display: 'flex', fontSize: 30, fontWeight: 800, color: D.accent, marginTop: 6 }}>{oprRankText ?? '--'}</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                 <span style={{ display: 'flex', fontSize: 14, fontWeight: 700, color: '#a3a3a3' }}>npOPR <span style={{ display: 'flex', color: D.ink, marginLeft: 4 }}>{num(performance?.opr ?? null, 0)}</span></span>

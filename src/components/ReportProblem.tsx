@@ -110,10 +110,13 @@ export function ReportProblem({
         </button>
       )}
 
+      {/* Текстовой ссылкой, не обведённой кнопкой: рядом стоит Follow --
+          действие, которое страница хочет от большинства посетителей, а
+          «сообщить о проблеме» редкое и не должно спорить с ним весом. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-9 rounded-lg border border-hairline px-3 text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted transition hover:border-crimson/50 hover:text-crimsonText"
+        className="h-9 px-1 text-[12.5px] font-semibold text-dim underline decoration-dotted underline-offset-4 transition hover:text-crimsonText"
       >
         {label}
       </button>
