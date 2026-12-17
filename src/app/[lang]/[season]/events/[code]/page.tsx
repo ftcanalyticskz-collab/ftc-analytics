@@ -18,7 +18,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { EventAdvancement } from '@/components/EventAdvancement';
 import { teamsAlreadyAdvanced } from '@/lib/advancedAlready';
 import { getOfficialAdvancement } from '@/lib/officialAdvancement';
-import { eventAdvances, advancesTo, isChampionshipLevel } from '@/lib/eventTypes';
+import { eventAdvances, advancesTo, isChampionshipLevel, isLeagueScoped } from '@/lib/eventTypes';
 import { countryCode } from '@/lib/flags';
 import { AllianceSimulator } from '@/components/AllianceSimulator';
 import { CompareBoard } from '@/components/CompareBoard';
@@ -533,6 +533,9 @@ export default async function EventPage({ params, searchParams }: PageProps) {
       {tab === 'rankings' && (
         <TabPanel id="rankings">
           <Panel title={`${t.event.rankings} (${teams.length})`} bodyClassName="p-0">
+            {isLeagueScoped(event.type) && (
+              <p className="border-b border-hairline px-3 py-2 text-xs text-dim sm:px-4">{t.event.leagueMeetNote}</p>
+            )}
             {teams.length === 0 ? (
               <Empty>{t.event.noRankings}</Empty>
             ) : (

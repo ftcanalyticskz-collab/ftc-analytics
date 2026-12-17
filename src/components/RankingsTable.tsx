@@ -76,6 +76,12 @@ export function RankingsTable({ teams, season, t }: { teams: EventTeamRow[]; sea
                * as every other row's.
                */
               const position = mode === 'filter' ? (row.rank ?? index + 1) : index + 1;
+              /**
+               * FTC Events publishes a team's ranking record faster than its
+               * match-by-match scores for an event still fresh -- real data,
+               * just not all of it yet, not a broken row.
+               */
+              const oprPending = row.opr == null && row.matchesPlayed > 0;
               return (
                 <tr
                   key={row.teamNumber}
@@ -106,17 +112,34 @@ export function RankingsTable({ teams, season, t }: { teams: EventTeamRow[]; sea
                   <td className="whitespace-nowrap px-1.5 py-1.5 text-right text-muted sm:px-3 sm:py-2">
                     {recordText({ wins: row.wins, losses: row.losses, ties: row.ties })}
                   </td>
-                  <td className="hidden px-1.5 py-1.5 text-right text-muted sm:table-cell sm:px-3 sm:py-2">
+                  <td
+                    className="hidden px-1.5 py-1.5 text-right text-muted sm:table-cell sm:px-3 sm:py-2"
+                    title={oprPending ? t.landing.oprPending : undefined}
+                  >
                     {fmt(row.avgScore, 0)}
                   </td>
-                  <td className="px-1.5 py-1.5 text-right text-crimsonText sm:px-3 sm:py-2">{fmt(row.opr, 1)}</td>
-                  <td className="hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
+                  <td
+                    className="px-1.5 py-1.5 text-right text-crimsonText sm:px-3 sm:py-2"
+                    title={oprPending ? t.landing.oprPending : undefined}
+                  >
+                    {fmt(row.opr, 1)}
+                  </td>
+                  <td
+                    className="hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2"
+                    title={oprPending ? t.landing.oprPending : undefined}
+                  >
                     {fmt(row.autoOpr, 1)}
                   </td>
-                  <td className="hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2">
+                  <td
+                    className="hidden px-1.5 py-1.5 text-right text-muted md:table-cell sm:px-3 sm:py-2"
+                    title={oprPending ? t.landing.oprPending : undefined}
+                  >
                     {fmt(row.teleOpr, 1)}
                   </td>
-                  <td className="hidden px-1.5 py-1.5 text-right text-muted lg:table-cell sm:px-3 sm:py-2">
+                  <td
+                    className="hidden px-1.5 py-1.5 text-right text-muted lg:table-cell sm:px-3 sm:py-2"
+                    title={oprPending ? t.landing.oprPending : undefined}
+                  >
                     {fmt(row.endgameOpr, 1)}
                   </td>
                   <td className="hidden px-1.5 py-1.5 text-right text-ink lg:table-cell sm:px-3 sm:py-2">

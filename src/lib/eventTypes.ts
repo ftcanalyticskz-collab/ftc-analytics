@@ -75,6 +75,20 @@ export function eventTypeGroup(value: string): EventGroupId {
 }
 
 /**
+ * A League Meet's or League Tournament's own rankings cover more than this
+ * one event: FTC Events publishes a League Meet's ranking as the league's
+ * season-to-date standing ("These Rankings reflect only League Meets"), and a
+ * League Tournament's as that standing plus its own qualification matches
+ * ("Visit a League Tournament's page to view Rankings that include its
+ * Qualification Matches") -- both confirmed on FTC's own event page. Our OPR
+ * is computed from only this event's matches, so it never covers the same
+ * scope as the record/RP shown next to it.
+ */
+export function isLeagueScoped(value: string | null): boolean {
+  return value != null && (key(value) === key('LeagueMeet') || key(value) === key('LeagueTournament'));
+}
+
+/**
  * The types this season actually has, grouped and labelled.
  *
  * Built from the values present rather than the catalog, so the filter never

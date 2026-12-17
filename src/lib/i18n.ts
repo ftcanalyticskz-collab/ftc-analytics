@@ -287,6 +287,7 @@ interface Dict {
     highestAuto: string;
     rankings: string;
     noRankings: string;
+    leagueMeetNote: string;
     /** Найти свою команду в таблице рейтинга турнира, не открывая её профиль. */
     findTeam: string;
     findTeamHighlight: string;
@@ -889,6 +890,7 @@ interface Dict {
     watchLive: string;
     topMatches: string;
     colEarned: string;
+    oprPending: string;
     colScoreboard: string;
     colAlliance: string;
     colEvent: string;
@@ -1492,6 +1494,8 @@ const en: Dict = {
     highestAuto: 'Highest auto',
     rankings: 'Rankings',
     noRankings: 'No standings published yet.',
+    leagueMeetNote:
+      "Record and RP cover more than this event alone (the league's season-to-date standing for a League Meet, plus this event's own matches for a League Tournament). OPR and Earned are only this event's matches, so a team can show a record with no OPR yet if it hasn't played here.",
     findTeam: 'Team #',
     findTeamHighlight: 'Highlight',
     findTeamFilter: 'Filter',
@@ -1684,6 +1688,8 @@ const en: Dict = {
     watchLive: 'Watch live',
     topMatches: 'Top-scoring matches this season',
     colEarned: 'Earned',
+    oprPending:
+      "This team has no counted match at this event: at a League Meet, the record shown is the whole league's season-to-date standing, not just this meet.",
     colScoreboard: 'Scoreboard',
     colAlliance: 'Alliance',
     colEvent: 'Event',
