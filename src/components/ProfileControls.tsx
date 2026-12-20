@@ -32,6 +32,7 @@ export function ProfileControls({
   recapLabels,
   locale,
   summary,
+  extra,
 }: {
   /** Seasons the team actually competed in, newest first. */
   seasons: number[];
@@ -47,6 +48,8 @@ export function ProfileControls({
   locale: string;
   /** Счёт сезона одной строкой -- он встаёт рядом с кнопками. */
   summary?: ReactNode;
+  /** Что-то ещё в том же ряду, что и кнопки -- после них. */
+  extra?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [showRecap, setShowRecap] = useState(false);
@@ -116,6 +119,7 @@ export function ProfileControls({
           >
             {recapOpen}
           </button>
+          {extra}
         </div>
       </div>
 

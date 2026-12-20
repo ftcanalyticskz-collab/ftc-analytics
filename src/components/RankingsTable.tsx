@@ -103,7 +103,7 @@ export function RankingsTable({ teams, season, t }: { teams: EventTeamRow[]; sea
                       href={`/${season}/teams/${row.teamNumber}`}
                       className="flex min-w-0 items-center gap-1.5 font-semibold text-ink transition hover:text-crimsonText sm:gap-2"
                     >
-                      <TeamAvatar teamNumber={row.teamNumber} season={season} size={20} />
+                      <TeamAvatar teamNumber={row.teamNumber} season={season} size={24} />
                       <span className="shrink-0">{row.teamNumber}</span>
                       <span className="min-w-0 truncate font-normal text-muted">{row.name ?? ''}</span>
                     </LocaleLink>

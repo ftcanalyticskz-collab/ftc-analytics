@@ -28,6 +28,7 @@ export async function getOfficialAdvancement(season: number, code: string): Prom
     try {
       const res = await fetch(`https://ftc-events.firstinspires.org/${season}/${code}/advancementpoints`, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) return null;
       html = await res.text();
@@ -77,6 +78,7 @@ export async function getTeamCapacity(season: number, code: string): Promise<num
     try {
       const res = await fetch(`https://ftc-events.firstinspires.org/${season}/${code}`, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) return null;
       const html = await res.text();

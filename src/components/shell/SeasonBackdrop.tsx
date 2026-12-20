@@ -1,20 +1,62 @@
 /**
- * Фон страницы: звёзды и больше ничего.
+ * Фон страницы: звёзды, и совсем слабый намёк на игру сезона.
  *
- * Раньше здесь лежал сезон целиком -- поле сот, красные свечения по углам,
- * залитые ячейки с логотипа BioBuzz, пунктир пчелиных трасс, кометы и ракета.
- * Всё это снято намеренно: сайт читается как таблица цифр, а за цифрами не
- * должно ничего двигаться. Узор под плотной таблицей спорит с ней, подсветка
- * по углам красит числа, и страница кажется темнее, чем есть.
+ * Было оформление сезона целиком -- поле сот, свечения по углам, залитые
+ * ячейки с логотипа, кометы и ракета -- и оно было снято намеренно: узор
+ * спорил с плотной таблицей цифр и красил числа. Урок остался в силе здесь:
+ * мотив ниже рисует то же самое неизмеримо тише -- на пару порядков
+ * прозрачнее звёзд, той же инертной плиткой, без единого движущегося слоя
+ * поверх таблиц.
  *
- * Звёзды оставлены: команда 32728 -- Celestial, и это знак сайта, а не
- * сезона. Они точечные, не светятся и плывут медленно настолько, что
- * движение замечают, только если искать.
- *
- * Сезонное оформление лежит в истории git: вернуть -- `git log` по этому
- * файлу. Рисовалось оно инертными SVG и CSS, поэтому ни запросов, ни места в
- * раскладке не стоило и не стоит.
+ * Звёзды остаются сами по себе: команда 32728 -- Celestial, и это знак
+ * сайта, а не сезона.
  */
+import { seasonInfo } from '@/lib/seasons';
+
+/**
+ * Один мотив на игру -- CSS-плитка, без файлов и запросов.
+ *
+ * Добавлены только игры, для которых мотив напрашивается сам; у остальных
+ * сезонов фон остаётся чистым звёздным небом -- придумывать узор без повода
+ * не стоит.
+ */
+const SEASON_MOTIFS: Record<string, { tile: string; size: string }> = {
+  // BioBuzz: соты и пчёлы -- сама игра про опыление.
+  BioBuzz: {
+    tile: [
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E",
+      "%3Cpath d='M28 0 56 16 56 49 28 65 0 49 0 16Z' fill='none' stroke='%23f2b705' stroke-width='1'/%3E",
+      "%3Cpath d='M28 33 56 49 56 82 28 98 0 82 0 49Z' fill='none' stroke='%23f2b705' stroke-width='1'/%3E",
+      "%3C/svg%3E",
+    ].join(''),
+    size: '56px 98px',
+  },
+  // Decode: игра про расшифровку -- россыпь мелких рун на решётке.
+  Decode: {
+    tile: [
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E",
+      "%3Cpath d='M36 14v16M28 22h16M20 50h10v10H20zM42 50h10v10H42z' fill='none' stroke='%2300d4a8' stroke-width='1.4'/%3E",
+      "%3C/svg%3E",
+    ].join(''),
+    size: '72px 72px',
+  },
+  // Into the Deep: вода -- ряды волн.
+  'Into The Deep': {
+    tile: [
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40' viewBox='0 0 120 40'%3E",
+      "%3Cpath d='M0 20q15 -14 30 0t30 0 30 0 30 0' fill='none' stroke='%232aabee' stroke-width='1.4'/%3E",
+      "%3C/svg%3E",
+    ].join(''),
+    size: '120px 40px',
+  },
+};
+
+/** Пара пчёл над сотами -- тот же приём, что Большая Медведица у звёзд: один
+ * рисунок, не плитка, и его единственное право на внимание -- что он один. */
+const BEES = [
+  { x: 120, y: 60, r: 0 },
+  { x: 210, y: 110, r: -14 },
+];
 
 /**
  * Звёзды -- повторяющаяся плитка из радиальных градиентов, а не сотни
@@ -57,7 +99,9 @@ const STARS_NEAR = [
  */
 const DIPPER_POINTS = '60,40 180,70 300,55 420,140 520,180 640,120 760,90';
 
-export function SeasonBackdrop() {
+export function SeasonBackdrop({ season }: { season?: number }) {
+  const motif = season !== undefined ? SEASON_MOTIFS[seasonInfo(season).game] : undefined;
+
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
       {/* Два слоя, плывущие с разной скоростью: так поле не читается плоской
@@ -67,6 +111,27 @@ export function SeasonBackdrop() {
         className="starfield starfield-near"
         style={{ backgroundImage: STARS_NEAR, backgroundSize: '260px 260px' }}
       />
+
+      {/* Мотив сезона -- на порядок тише звёзд: заметен, только если искать. */}
+      {motif && (
+        <div
+          className="absolute inset-0"
+          style={{ backgroundImage: `url("${motif.tile}")`, backgroundSize: motif.size, opacity: 0.05 }}
+        />
+      )}
+
+      {season !== undefined && seasonInfo(season).game === 'BioBuzz' && (
+        <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.1 }} aria-hidden>
+          {BEES.map((bee) => (
+            <g key={`${bee.x}-${bee.y}`} transform={`translate(${bee.x} ${bee.y}) rotate(${bee.r})`}>
+              <ellipse cx={0} cy={0} rx={7} ry={4} fill="#f2b705" />
+              <ellipse cx={-8} cy={-2} rx={5} ry={3} fill="#e8e8e8" opacity={0.6} />
+              <ellipse cx={8} cy={-2} rx={5} ry={3} fill="#e8e8e8" opacity={0.6} />
+              <path d="M-7 -4 L7 -4 M-5 0 L5 0 M-7 4 L7 4" stroke="#111" strokeWidth={1.4} />
+            </g>
+          ))}
+        </svg>
+      )}
       <svg
         style={{
           position: 'absolute',

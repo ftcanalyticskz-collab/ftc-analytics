@@ -6,7 +6,86 @@ import type { TeamAward } from '@/lib/team';
 import type { Lang } from '@/lib/i18n';
 import { CATEGORY_LABEL, allianceRole, awardMeta, categoryRank, isMajor, placementLabel } from '@/lib/awards';
 import { seasonInfo, seasonLabel } from '@/lib/seasons';
+import { Modal } from './Modal';
 import { Panel, cx } from './ui';
+
+/**
+ * Draws one banner straight onto a canvas, at whatever size asked -- a share
+ * image needs real pixels, not a screenshot of the clipped, gradient `<div>`
+ * the grid shows.
+ */
+function paintBanner(
+  canvas: HTMLCanvasElement,
+  { season, label, role, event, tournament }: { season: number; label: string; role: string | null; event: string; tournament: boolean },
+) {
+  const w = 640;
+  const h = 640;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const gradient = ctx.createLinearGradient(0, 0, 0, h);
+  if (tournament) {
+    gradient.addColorStop(0, '#1f5fa8');
+    gradient.addColorStop(1, '#17497f');
+  } else {
+    gradient.addColorStop(0, '#e2701a');
+    gradient.addColorStop(1, '#c25510');
+  }
+
+  const notch = h * 0.14;
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w, h - notch);
+  ctx.lineTo(w / 2, h);
+  ctx.lineTo(0, h - notch);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.font = '900 56px system-ui, sans-serif';
+  ctx.fillText(String(season), w / 2, 110);
+
+  ctx.font = '900 34px system-ui, sans-serif';
+  wrapText(ctx, label.toUpperCase(), w / 2, 190, w - 120, 42);
+
+  if (role) {
+    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    const metrics = ctx.measureText(role);
+    const padX = 14;
+    const boxW = metrics.width + padX * 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(w / 2 - boxW / 2, 270, boxW, 44);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(role, w / 2, 300);
+  }
+
+  ctx.font = '500 26px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  wrapText(ctx, event, w / 2, h - notch - 60, w - 140, 32);
+}
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
+  const words = text.split(' ');
+  let line = '';
+  let cursorY = y;
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, cursorY);
+      line = word;
+      cursorY += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, cursorY);
+}
 
 /**
  * Awards, grouped the way the Competition Manual groups them.
@@ -39,6 +118,7 @@ export function AwardsTimeline({
   );
 
   const majors = awards.filter((award) => isMajor(award.name, award.placement));
+  const [enlarged, setEnlarged] = useState<TeamAward | null>(null);
 
   function toggle(season: number) {
     setCollapsed((current) => {
@@ -73,10 +153,11 @@ export function AwardsTimeline({
             const tournament = meta.category === 'tournament';
 
             return (
-              <LocaleLink
+              <button
+                type="button"
                 key={`${award.season}-${award.eventCode}-${award.name}-${award.placement}`}
-                href={`/${award.season}/events/${award.eventCode}`}
                 title={award.eventName ?? award.eventCode}
+                onClick={() => setEnlarged(award)}
                 className={cx(
                   'group flex h-[8.5rem] w-[8.5rem] flex-col items-center gap-0.5 px-2 pb-8 pt-2.5 text-center transition-transform duration-150 hover:-translate-y-0.5',
                   tournament
@@ -102,10 +183,14 @@ export function AwardsTimeline({
                 <span className="line-clamp-2 text-[10.5px] leading-tight text-white/85">
                   {award.eventName ?? award.eventCode}
                 </span>
-              </LocaleLink>
+              </button>
             );
           })}
         </div>
+      )}
+
+      {enlarged && (
+        <BannerModal award={enlarged} lang={lang} onClose={() => setEnlarged(null)} />
       )}
 
       <div className="space-y-2">
@@ -201,5 +286,59 @@ export function AwardsTimeline({
         })}
       </div>
     </Panel>
+  );
+}
+
+/** Увеличенный вымпел поверх страницы, со своей скачиваемой картинкой. */
+function BannerModal({ award, lang, onClose }: { award: TeamAward; lang: Lang; onClose: () => void }) {
+  const meta = awardMeta(award.name);
+  const role = allianceRole(award.name, award.placement);
+  const tournament = meta.category === 'tournament';
+  const event = award.eventName ?? award.eventCode;
+
+  function download() {
+    const canvas = document.createElement('canvas');
+    paintBanner(canvas, { season: award.season, label: meta.label, role: role?.code ?? null, event, tournament });
+    const link = document.createElement('a');
+    link.download = `${award.season}-${award.eventCode}-${meta.label.replace(/\s+/g, '-').toLowerCase()}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={meta.label}
+      subtitle={event}
+      size="md"
+      action={
+        <button
+          type="button"
+          onClick={download}
+          className="shrink-0 rounded-lg border border-hairline bg-panel2 px-3 py-1.5 text-[12.5px] font-bold text-ink transition hover:border-crimson/40 hover:text-crimsonText"
+        >
+          {'\u2B07\uFE0F'} PNG
+        </button>
+      }
+      bodyClassName="flex items-center justify-center p-8"
+    >
+      <div
+        className={cx(
+          'flex h-[18rem] w-[18rem] flex-col items-center gap-1.5 px-6 pb-14 pt-6 text-center',
+          tournament ? 'bg-gradient-to-b from-[#1f5fa8] to-[#17497f]' : 'bg-gradient-to-b from-[#e2701a] to-[#c25510]',
+        )}
+        style={{ clipPath: 'polygon(0 0, 100% 0, 100% 86%, 50% 100%, 0 86%)' }}
+      >
+        <span className="nums text-[34px] font-black leading-none text-white">{award.season}</span>
+        <span className="text-[17px] font-black uppercase leading-tight tracking-[0.06em] text-white">{meta.label}</span>
+        {role && (
+          <span className="nums rounded bg-black/25 px-2 py-0.5 text-[13px] font-bold leading-[1.35] text-white">
+            {role.label[lang]}
+          </span>
+        )}
+        <span className="line-clamp-3 text-[14px] leading-tight text-white/85">{event}</span>
+      </div>
+    </Modal>
   );
 }

@@ -5,6 +5,7 @@ import type { Dict, Lang } from '@/lib/i18n';
 import { LiveSearch } from './LiveSearch';
 import { SeasonSelect } from './SeasonSelect';
 import { ThemeToggle } from './ThemeToggle';
+import { TopNavIcons } from './TopNavIcons';
 import Link from 'next/link';
 import { cx } from '../ui';
 import { localeHref } from '@/lib/locale';
@@ -69,10 +70,14 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
           </div>
 
           {/* Название сайта -- пока колонка слева спрятана. На широком экране
-              её голова несёт его сама, и здесь оно было бы вторым подряд. */}
+              её голова несёт его сама, и здесь оно было бы вторым подряд --
+              но когда колонку сворачивают в ничто (см. Sidebar.tsx), она
+              перестаёт его нести, и слева остаётся пустота. `topnav-brand`
+              решает это тем же атрибутом, что и иконки разделов рядом: видно
+              только пока колонки нет. */}
           <Link
             href={localeHref(lang, season, '/')}
-            className="flex min-w-0 shrink items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.02em] text-ink transition hover:text-crimsonText sm:gap-2 sm:text-[14px] sm:tracking-[0.06em] lg:hidden"
+            className="topnav-brand flex min-w-0 shrink items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.02em] text-ink transition hover:text-crimsonText sm:gap-2 sm:text-[14px] sm:tracking-[0.06em]"
           >
             <span className="text-crimsonText">
               <Mark size={27} />
@@ -97,6 +102,8 @@ export function TopBar({ t, lang, season }: { t: Dict; lang: Lang; season: numbe
                 <SeasonSelect season={season} label={t.nav.season} />
               </div>
             )}
+
+            <TopNavIcons t={t} lang={lang} season={season} />
 
             <ThemeToggle labels={{ toLight: t.nav.lightMode, toDark: t.nav.darkMode }} />
           </div>

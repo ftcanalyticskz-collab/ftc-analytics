@@ -26,7 +26,6 @@ import { getTeamVideos, videosConfigured, youtubeSearchUrl, youtubeSearches } fr
 import { MediaHub } from '@/components/MediaHub';
 import { AddInstagram } from '@/components/AddInstagram';
 import { getShellContext } from '@/lib/prefs.server';
-import { seasonInfo, seasonLabel } from '@/lib/seasons';
 import { resolveTab, type TabSpec } from '@/lib/tabs';
 import { fill, ordinalLabel, type Dict, isLang } from '@/lib/i18n';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
@@ -38,8 +37,6 @@ import { eliteGlow, getEliteHistory, isEliteRank } from '@/lib/eliteTeams';
 import { getTickets, ALL_REGIONS } from '@/lib/tickets';
 import { Badge, Empty, Panel, cx, fmt, pct, recordText, teamTag } from '@/components/ui';
 import type { TeamMatchView } from '@/lib/types';
-import { LineChart } from '@/components/LineChart';
-import { weekOf } from '@/lib/seasonWeeks';
 
 /**
  * 15 секунд, как у страниц турнира и сезона -- не `force-dynamic`.
@@ -133,73 +130,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
   // World ranking is season-wide analytics, not an event statistic. It comes
   // with the page payload, so the watchlist and this profile agree.
-  const { rankedTeams, worldRank, percentile } = analytics;
-
-  /**
-   * Турниры по сезонам, новые сверху.
-   *
-   * `careerEvents` уже отсортирован от свежего к старому, так что порядок
-   * внутри сезона сохраняется сам -- группировка его не трогает.
-   */
-  const careerSeasons = careerEvents.reduce<{ season: number; events: typeof careerEvents }[]>((groups, entry) => {
-    const last = groups[groups.length - 1];
-    if (last && last.season === entry.summary.season) last.events.push(entry);
-    else groups.push({ season: entry.summary.season, events: [entry] });
-    return groups;
-  }, []);
-
-  /**
-   * NP OPR at every event this season, oldest first -- a snapshot says how
-   * strong a team is; this says whether that is still rising. Read straight
-   * off `careerEvents`, which already carries npOpr for the viewed season.
-   */
-  const oprTrend = careerEvents
-    .filter((entry) => entry.summary.season === season && entry.performance.opr !== null)
-    .slice()
-    .sort((a, b) => (a.summary.startDate ?? '').localeCompare(b.summary.startDate ?? ''))
-    .map((entry) => {
-      const week = weekOf(season, entry.summary.startDate);
-      return {
-        key: entry.summary.code,
-        label: week !== null ? `W${week}` : entry.summary.code,
-        value: entry.performance.opr,
-        title: entry.summary.name,
-      };
-    });
-
-  /**
-   * Жребий квалификации на каждом турнире сезона, по порядку.
-   *
-   * Та же величина, что в карточке турнира (`TeamEventCard`), только на
-   * уровне всего сезона разом: одна тяжёлая сетка -- случайность, а вот
-   * устойчивый перекос из турнира в турнир -- это уже про то, с кем команду
-   * сводит жребий регулярно. Читается тем же `LineChart`, что и форма по
-   * OPR выше: ноль -- ровно поле, выше -- соперники стабильно сильнее
-   * партнёров, ниже -- наоборот.
-   */
-  const scheduleTrend = careerEvents
-    .filter((entry) => entry.summary.season === season && entry.performance.scheduleTilt !== null)
-    .slice()
-    .sort((a, b) => (a.summary.startDate ?? '').localeCompare(b.summary.startDate ?? ''))
-    .map((entry) => {
-      const week = weekOf(season, entry.summary.startDate);
-      return {
-        key: entry.summary.code,
-        label: week !== null ? `W${week}` : entry.summary.code,
-        value: (entry.performance.scheduleTilt as number) * 100,
-        title: entry.summary.name,
-      };
-    });
-
-  const scheduleAvg = scheduleTrend.length > 0 ? mean(scheduleTrend.map((point) => point.value)) : null;
-  const scheduleWord =
-    scheduleAvg === null
-      ? null
-      : scheduleAvg >= 8
-        ? t.event.schedTough
-        : scheduleAvg <= -8
-          ? t.event.schedEasy
-          : t.event.schedFair;
+  const { rankedTeams, worldRank } = analytics;
 
   /**
    * Country and region standings, read off each regional ranking. The provider
@@ -387,8 +318,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
 
   const tabs: TabSpec[] = [
     { id: 'overview', label: t.tabs.overview },
-    { id: 'stats', label: t.tabs.stats },
-    { id: 'matches', label: t.tabs.matches, count: matchCount || null },
     { id: 'awards', label: t.tabs.awards, count: awards.length || null },
   ];
   const tab = resolveTab(query.tab, tabs);
@@ -631,7 +560,9 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
           />
         </div>
 
-        {/* Что относится ко всей истории команды, а не к сезону. */}
+        {/* Что относится ко всей истории команды, а не к сезону -- и рядом,
+            одной строкой, счёт текущего сезона: это те же "сколько и как",
+            просто один про карьеру, другой про последние турниры. */}
         <dl className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hairline pt-2 text-[12px] sm:text-[16px]">
           {profile.rookieYear && (
             <span className="flex items-center gap-1.5">
@@ -647,6 +578,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
             <dt className="label">{t.compare.events}</dt>
             <dd className="nums font-bold text-ink">{careerEvents.length}</dd>
           </span>
+          {seasonSummary && <span className="ml-auto">{seasonSummary}</span>}
         </dl>
       </section>
 
@@ -676,8 +608,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
         </div>
       )}
 
-      <Tabs tabs={tabs} active={tab} accent="crimson" />
-
       {/* Season pills, and the two things that open: the analytics dashboard
           (closed, so the profile stays readable) and the season report. */}
       {evolution && evolution.seasons.some((row) => row.competed) && (
@@ -693,7 +623,31 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
           recapOpen={t.predict.recapOpen}
           recapLabels={recapLabels(t)}
           locale={locale}
-          summary={seasonSummary}
+          extra={
+            tab === 'awards' ? (
+              <LocaleLink
+                href="?tab=overview"
+                scroll={false}
+                className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-panel px-3 text-[11.5px] font-bold uppercase tracking-[0.08em] text-ink transition hover:border-crimson/50 hover:text-crimsonText sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
+              >
+                <svg aria-hidden viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M15.5 4.5 8 12l7.5 7.5" />
+                </svg>
+                {t.tabs.overview}
+              </LocaleLink>
+            ) : awards.length > 0 ? (
+              <LocaleLink
+                href="?tab=awards"
+                scroll={false}
+                className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-gold/30 bg-gold/10 px-3 text-[11.5px] font-bold uppercase tracking-[0.08em] text-gold transition hover:bg-gold/15 sm:h-10 sm:px-5 sm:text-[13.5px] sm:tracking-[0.1em]"
+              >
+                <svg aria-hidden viewBox="0 0 24 24" width={14} height={14} fill="currentColor">
+                  <path d="M12 2a1 1 0 0 1 1 1v1h4a1 1 0 0 1 1 1v2a4 4 0 0 1-4 4h-.08A5.01 5.01 0 0 1 13 14.9V17h2a1 1 0 0 1 1 1v1h1a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2h1v-1a1 1 0 0 1 1-1h2v-2.1A5.01 5.01 0 0 1 6.08 11H6a4 4 0 0 1-4-4V5a1 1 0 0 1 1-1h4V3a1 1 0 0 1 1-1zM6 6H4v1a2 2 0 0 0 2 1.73zm12 0v2.73A2 2 0 0 0 20 7V6z" />
+                </svg>
+                {t.tabs.awards}
+              </LocaleLink>
+            ) : undefined
+          }
           evolution={
             <TeamEvolution
               seasons={evolution.seasons}
@@ -709,9 +663,59 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
       {tab === 'overview' && (
         <TabPanel id="overview">
           <div className="space-y-4">
+            {/* Разбор OPR -- раньше жил на отдельной вкладке «Статистика»,
+                которую почти никто не открывал отдельно от обзора: тут это
+                первое, что видно, до списка турниров. Место в мире сюда не
+                дублируется -- оно уже в шапке профиля. */}
+            <div className="grid grid-cols-1 gap-4">
+              <Panel
+                title={t.tabs.oprBreakdown}
+                bodyClassName="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5"
+              >
+                <MetricCard
+                  label={t.tabs.totalNp}
+                  value={analytics.opr}
+                  standing={analytics.standings?.npOpr ?? null}
+                  locale={locale}
+                  t={t}
+                  lead
+                />
+                <MetricCard
+                  label={t.event.auto}
+                  value={analytics.autoOpr}
+                  standing={analytics.standings?.autoOpr ?? null}
+                  locale={locale}
+                  t={t}
+                />
+                <MetricCard
+                  label={t.event.teleop}
+                  value={analytics.teleOpr}
+                  standing={analytics.standings?.teleOpr ?? null}
+                  locale={locale}
+                  t={t}
+                />
+                <MetricCard
+                  label={t.event.endgame}
+                  value={analytics.endgameOpr}
+                  standing={analytics.standings?.endgameOpr ?? null}
+                  locale={locale}
+                  t={t}
+                />
+                <MetricCard
+                  label={t.tabs.totalOpr}
+                  value={analytics.standings?.totalOpr.value ?? null}
+                  standing={analytics.standings?.totalOpr ?? null}
+                  note={t.tabs.withPenalties}
+                  locale={locale}
+                  t={t}
+                />
+
+                <p className="col-span-full text-[12px] leading-relaxed text-dim">{t.tabs.npNote}</p>
+              </Panel>
+            </div>
+
             {/* Итог сезона одной строкой: сколько турниров, с каким счётом и
-                какая доля побед. Раньше это стояло только на вкладке
-                «Матчи», хотя отвечает на первый же вопрос о сезоне. */}
+                какая доля побед. */}
             {/* Порядок карточек: идущий турнир первым, остальные по дате. */}
             {page.seasonMatches.length === 0 && (
               <Panel title={t.event.latestEvent}>
@@ -789,276 +793,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
         </TabPanel>
       )}
 
-      {tab === 'stats' && (
-        <TabPanel id="stats">
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-            {/* Место в мире -- крупной цифрой, с полосой, на которой видно,
-                где команда стоит среди отранжированных. Пустых прочерков
-                здесь больше нет: нет данных -- так и написано. */}
-            <Panel title={t.tabs.worldStanding}>
-              {worldRank && rankedTeams ? (
-                <div>
-                  <div className="flex items-end gap-3">
-                    <div className="nums text-[40px] font-black leading-none tracking-tight text-crimsonText">
-                      #{worldRank.toLocaleString(locale)}
-                    </div>
-                    <div className="pb-1 text-[13px] text-muted">
-                      {t.header.ofTeams} {rankedTeams.toLocaleString(locale)}
-                    </div>
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="flex items-baseline justify-between">
-                      <span className="label">{t.tabs.percentile}</span>
-                      <span className="nums text-[15px] font-bold text-ink">
-                        {percentile !== null ? pct(percentile, 1) : '--'}
-                      </span>
-                    </div>
-                    <PositionBar rank={worldRank} outOf={rankedTeams} />
-                    {percentile !== null && (
-                      <div className="mt-1.5 text-[12.5px] text-dim">
-                        {fill(t.tabs.topShare, { percent: pct(1 - percentile + 1 / rankedTeams, 1) })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <Empty>{t.tabs.noWorldRank}</Empty>
-              )}
-            </Panel>
-
-            {/* Разбор OPR: крупное общее значение и рядом фазы, у каждой свои
-                место и перцентиль -- сразу видно, чем команда сильна. */}
-            <Panel
-              title={t.tabs.oprBreakdown}
-              className="xl:col-span-2"
-              bodyClassName="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5"
-            >
-              {/* Сначала NP -- по нему строится весь рейтинг сайта, и он
-                  ровно складывается из трёх фаз справа. Total OPR стоит
-                  последним и подписан: это тот же счёт плюс штрафы
-                  соперника, которыми команда не управляет. Без подписи два
-                  почти одинаковых числа рядом читались как опечатка. */}
-              <MetricCard
-                label={t.tabs.totalNp}
-                value={analytics.opr}
-                standing={analytics.standings?.npOpr ?? null}
-                locale={locale}
-                t={t}
-                lead
-              />
-              <MetricCard
-                label={t.event.auto}
-                value={analytics.autoOpr}
-                standing={analytics.standings?.autoOpr ?? null}
-                locale={locale}
-                t={t}
-              />
-              <MetricCard
-                label={t.event.teleop}
-                value={analytics.teleOpr}
-                standing={analytics.standings?.teleOpr ?? null}
-                locale={locale}
-                t={t}
-              />
-              <MetricCard
-                label={t.event.endgame}
-                value={analytics.endgameOpr}
-                standing={analytics.standings?.endgameOpr ?? null}
-                locale={locale}
-                t={t}
-              />
-              <MetricCard
-                label={t.tabs.totalOpr}
-                value={analytics.standings?.totalOpr.value ?? null}
-                standing={analytics.standings?.totalOpr ?? null}
-                note={t.tabs.withPenalties}
-                locale={locale}
-                t={t}
-              />
-
-              <p className="col-span-full text-[12px] leading-relaxed text-dim">{t.tabs.npNote}</p>
-            </Panel>
-
-            {/* A single event is a score, not a trend -- the chart only earns
-                its place once there are at least two to compare. */}
-            {oprTrend.length > 1 && (
-              <Panel title={t.tabs.oprTrendTitle} className="xl:col-span-2" bodyClassName="space-y-2">
-                <p className="text-[13px] leading-relaxed text-dim">{t.tabs.oprTrendSub}</p>
-                <LineChart points={oprTrend} format={(value) => fmt(value, 0)} noData={t.common.noData} />
-              </Panel>
-            )}
-
-            {/* Та же логика, что одно поле жребия в карточке турнира, но за
-                сезон разом -- случайность одного турнира усредняется, и
-                виден устойчивый перекос, если он есть. */}
-            {scheduleTrend.length > 1 && (
-              <Panel
-                title={t.tabs.scheduleTitle}
-                className="xl:col-span-2"
-                bodyClassName="space-y-2"
-                action={
-                  scheduleWord && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[12px] font-semibold"
-                      style={
-                        scheduleAvg !== null && scheduleAvg >= 8
-                          ? { background: 'rgb(var(--c-loss) / 0.18)', color: 'rgb(var(--c-loss))' }
-                          : scheduleAvg !== null && scheduleAvg <= -8
-                            ? { background: 'rgb(var(--c-live) / 0.18)', color: 'rgb(var(--c-live))' }
-                            : { background: 'rgb(var(--c-panel2))', color: 'rgb(var(--c-muted))' }
-                      }
-                    >
-                      {scheduleWord}
-                    </span>
-                  )
-                }
-              >
-                <p className="text-[13px] leading-relaxed text-dim">{t.tabs.scheduleSub}</p>
-                <LineChart
-                  points={scheduleTrend}
-                  format={(value) => (value === null ? t.common.noData : `${value > 0 ? '+' : ''}${fmt(value, 0)}%`)}
-                  noData={t.common.noData}
-                />
-              </Panel>
-            )}
-
-            {/* Турниры -- по сезонам, а не одним списком: сезон это и свой
-                набор правил, и своя шкала очков, и сравнивать турниры разных
-                сезонов подряд нечестно. */}
-            <Panel
-              title={`${t.competitions.title} (${careerEvents.length})`}
-              className="xl:col-span-3"
-              bodyClassName="p-0"
-            >
-              {careerSeasons.map((group) => {
-                const info = seasonInfo(group.season);
-                return (
-                <section key={group.season}>
-                  <header className="flex items-center justify-between gap-3 border-y border-hairline bg-panel2 px-3 py-2 first:border-t-0">
-                    <LocaleLink
-                      href={`/${group.season}/teams/${teamNumber}`}
-                      className="flex min-w-0 items-center gap-1.5 truncate text-[13px] font-bold uppercase tracking-wide text-ink transition hover:text-crimsonText"
-                    >
-                      {/* The season's own artwork, the way the picker shows it. */}
-                      <img
-                        src={info.logo}
-                        alt=""
-                        title={info.game}
-                        width={18}
-                        height={18}
-                        loading="lazy"
-                        className="h-[18px] w-[18px] shrink-0 object-contain"
-                      />
-                      {seasonLabel(group.season)}
-                    </LocaleLink>
-                    <span className="nums shrink-0 rounded-full border border-hairline px-2 py-0.5 text-[12px] font-bold text-muted">
-                      {group.events.length} {t.common.events.toLowerCase()}
-                    </span>
-                  </header>
-
-                  <ul className="divide-y divide-hairline">
-                    {group.events.map((entry) => (
-                      <li key={`${entry.summary.season}-${entry.summary.code}`}>
-                        <LocaleLink
-                          href={`/${entry.summary.season}/events/${entry.summary.code}`}
-                          className="row-link flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5"
-                        >
-                          <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
-                            {entry.summary.name}
-                          </span>
-                          {/* A parent championship event carries no stats of its own;
-                              printing 0-0-0 there would read as a real record. */}
-                          <span className="nums shrink-0 text-[13px] text-muted">
-                            {entry.pending ? (
-                              <span className="text-dim">{t.competitions.noStats}</span>
-                            ) : (
-                              <>
-                                {ordinalLabel(entry.performance.rank, lang)}
-                                {' · '}
-                                {recordText(entry.performance.record)}
-                              </>
-                            )}
-                          </span>
-                          <span className="nums w-16 shrink-0 text-right text-[13px] font-bold text-crimsonText">
-                            {fmt(entry.performance.opr, 1)}
-                          </span>
-                        </LocaleLink>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-                );
-              })}
-            </Panel>
-          </div>
-        </TabPanel>
-      )}
-
-      {tab === 'matches' && (
-        <TabPanel id="matches">
-          {/* Every event of the season, newest first -- a team's match history
-              is the whole season, not just the event the page opened on. */}
-          {page.seasonMatches.length === 0 ? (
-            <Panel title={t.event.previousMatches}>
-              <Empty>{t.event.noMatches}</Empty>
-            </Panel>
-          ) : (
-            <div className="space-y-3">
-              {/* Season total, so the page answers "how did the season go?"
-                  before anything is expanded. */}
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-panel px-3 py-2.5">
-                <span className="label">{t.matches.seasonTotal}</span>
-                <span className="nums flex items-center gap-1.5 text-[13.5px] font-bold">
-                  <span className="rounded bg-blush/10 px-1.5 py-0.5 text-blush">
-                    {seasonWins} {t.matches.winShort}
-                  </span>
-                  <span className="rounded bg-magma/10 px-1.5 py-0.5 text-magma">
-                    {seasonLosses} {t.matches.lossShort}
-                  </span>
-                  {seasonTies > 0 && (
-                    <span className="rounded bg-panel2 px-1.5 py-0.5 text-muted">
-                      {seasonTies} {t.matches.tieShort}
-                    </span>
-                  )}
-                </span>
-                <span className="nums ml-auto text-[13px] text-dim">
-                  {matchCount} {t.common.matches} · {page.seasonMatches.length}
-                </span>
-              </div>
-
-              {seasonEvents.map((group, index) => (
-                <TeamEventCard
-                  key={`${group.season}-${group.eventCode}`}
-                  event={group}
-                  // Турниры идут от свежего к старому, и раскрыт тот, ради
-                  // которого чаще всего и заходят, -- последний.
-                  defaultOpen={index === 0}
-                  lang={lang}
-                  awards={awards.filter(
-                    (award) => award.eventCode === group.eventCode && award.season === group.season,
-                  )}
-                  performance={
-                    careerEvents.find(
-                      (entry) => entry.summary.code === group.eventCode && entry.summary.season === group.season,
-                    )?.performance ?? null
-                  }
-                  place={
-                    careerEvents.find(
-                      (entry) => entry.summary.code === group.eventCode && entry.summary.season === group.season,
-                    )?.summary ?? null
-                  }
-                  teamNumber={teamNumber}
-                  season={season}
-                  locale={locale}
-                  t={t}
-                />
-              ))}
-            </div>
-          )}
-        </TabPanel>
-      )}
-
       {tab === 'awards' && (
         <TabPanel id="awards">
           <AwardsTimeline
@@ -1072,12 +806,6 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
       )}
     </main>
   );
-}
-
-
-function mean(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 /** Playoff finish in the reader's language. */

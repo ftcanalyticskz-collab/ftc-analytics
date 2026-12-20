@@ -37,8 +37,6 @@ import { SocialLinks } from './SocialLinks';
 const MIN_WIDTH = 208;
 const MAX_WIDTH = 340;
 const DEFAULT_WIDTH = 240;
-/** Свёрнутая полоска: значок 18px плюс поля, ровно под палец. */
-const RAIL_WIDTH = 60;
 const WIDTH_KEY = 'ftc_sidebar_w';
 const COLLAPSED_KEY = 'ftc_sidebar_collapsed';
 
@@ -114,11 +112,31 @@ export function Sidebar({
     return () => window.removeEventListener('ftc:menu', openMenu);
   }, []);
 
+  /**
+   * Развернуть обратно, позванным из шапки.
+   *
+   * Свёрнутая колонка занимает нулевую ширину (см. `toggleCollapsed`), и её
+   * собственная кнопка разворачивания пропадает вместе с ней -- без этого
+   * свернуть сайдбар можно было бы, а вот развернуть обратно нечем.
+   * `TopNavIcons.tsx` в шапке зовёт это тем же окном-событием, что и ящик на
+   * телефоне.
+   */
+  useEffect(() => {
+    const expand = () => {
+      setCollapsed(false);
+      document.documentElement.removeAttribute('data-sidebar-collapsed');
+      applyWidth(width);
+      remember(COLLAPSED_KEY, '0');
+    };
+    window.addEventListener('ftc:sidebar-expand', expand);
+    return () => window.removeEventListener('ftc:sidebar-expand', expand);
+  }, [width]);
+
   const toggleCollapsed = useCallback(() => {
     setCollapsed((was) => {
       const next = !was;
       document.documentElement.toggleAttribute('data-sidebar-collapsed', next);
-      applyWidth(next ? RAIL_WIDTH : width);
+      applyWidth(next ? 0 : width);
       remember(COLLAPSED_KEY, next ? '1' : '0');
       return next;
     });
@@ -315,7 +333,7 @@ export function Sidebar({
           // стояли строкой таблеток в шапке: там они соревновались за место с
           // поиском и сезоном, и каждый новый раздел отнимал ширину у поля
           // поиска. В колонке их можно читать списком и добавлять не считая.
-          'fixed inset-y-0 left-0 z-[60] w-[17rem] border-r border-hairline bg-carbon/95 backdrop-blur',
+          'sb-aside fixed inset-y-0 left-0 z-[60] w-[17rem] border-r border-hairline bg-carbon/95 backdrop-blur',
           'lg:w-[var(--ftc-sidebar,240px)]',
           // Пока тянут за край, переход выключен: он превращал слежение за
           // курсором в запаздывание на полкадра.

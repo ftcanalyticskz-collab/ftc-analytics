@@ -34,7 +34,7 @@ export function Shell({
   return (
     <>
       <HtmlLang lang={lang} />
-      <SeasonBackdrop />
+      <SeasonBackdrop season={season} />
 
       {/* Пункты админки меню спрашивает само, у /api/admin: чтение куки
           здесь делало динамической каждую страницу сайта. */}

@@ -57,6 +57,7 @@ async function fetchQuotas(season: number): Promise<{ byRegion: Map<string, Regi
   try {
     const res = await fetch(`https://ftc-events.firstinspires.org/${season}/FTCCMP1/advancement`, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return { byRegion, byEvent };
     html = await res.text();

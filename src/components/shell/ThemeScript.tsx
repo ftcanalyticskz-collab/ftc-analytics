@@ -29,7 +29,7 @@ var c=localStorage.getItem('ftc_sidebar_collapsed')==='1';
 var w=parseInt(localStorage.getItem('ftc_sidebar_w'),10);
 if(!(w>=208&&w<=340))w=240;
 if(c)e.setAttribute('data-sidebar-collapsed','');
-e.style.setProperty('--ftc-sidebar',(c?60:w)+'px');
+e.style.setProperty('--ftc-sidebar',(c?0:w)+'px');
 }catch(x){e.setAttribute('data-theme','dark');}})();`;
 
   return <script dangerouslySetInnerHTML={{ __html: code }} />;

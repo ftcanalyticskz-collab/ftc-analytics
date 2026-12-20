@@ -443,7 +443,7 @@ function PhoneAlliance({
             prefetch={false}
             className="flex min-w-0 items-center gap-1 rounded bg-void/40 py-0.5 pl-0.5 pr-1.5"
           >
-            <TeamAvatar teamNumber={entry.teamNumber} season={season} size={20} />
+            <TeamAvatar teamNumber={entry.teamNumber} season={season} size={24} />
             <span
               className={cx(
                 'nums shrink-0 text-[13px] font-bold',
@@ -494,7 +494,7 @@ function AllianceBlock({
               allianceHoverClass(won),
             )}
           >
-            <TeamAvatar teamNumber={team.teamNumber} season={season} size={20} />
+            <TeamAvatar teamNumber={team.teamNumber} season={season} size={24} />
             <span className="min-w-0">
             <span
               className={cx(

@@ -110,14 +110,19 @@ export function ReportProblem({
         </button>
       )}
 
-      {/* Текстовой ссылкой, не обведённой кнопкой: рядом стоит Follow --
-          действие, которое страница хочет от большинства посетителей, а
-          «сообщить о проблеме» редкое и не должно спорить с ним весом. */}
+      {/* Рядом с Follow, но заметно слабее по весу -- действие редкое. Иконка
+          вместо голого пунктира: дотнутое подчёркивание читалось то как
+          плейсхолдер, то как недоступный текст, а не как кнопка. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-9 px-1 text-[12.5px] font-semibold text-dim underline decoration-dotted underline-offset-4 transition hover:text-crimsonText"
+        className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-dim transition hover:text-crimsonText"
       >
+        <svg aria-hidden viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <circle cx={12} cy={12} r={9} />
+          <path d="M12 8v5" />
+          <path d="M12 16h.01" />
+        </svg>
         {label}
       </button>
 
