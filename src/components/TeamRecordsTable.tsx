@@ -1,7 +1,7 @@
 import { LocaleLink } from '@/components/LocaleLink';
 import type { RecordSort, TeamRecordRow, TeamRecordsPage } from '@/lib/leaderboard';
 import { fill, type Dict } from '@/lib/i18n';
-import { regionName } from '@/lib/regions';
+import { regionName, subdivisionName } from '@/lib/regions';
 import { countryCode, stateCode } from '@/lib/flags';
 import { Flag } from './Flag';
 import { TeamAvatar } from './TeamAvatar';
@@ -132,7 +132,9 @@ export function TeamRecordsTable({
    * отрицательные значения, поэтому длина берётся от нуля вверх: отрицательное
    * рисуется пустым, а не уходит за край.
    */
-  const maxOpr = Math.max(...rows.map((row) => valueOf(row) ?? 0), 1);
+  const values = rows.map((row) => valueOf(row)).filter((value): value is number => value !== null);
+  const maxOpr = values.length ? Math.max(...values) : 1;
+  const minOpr = values.length ? Math.min(...values) : 0;
   const from = (data.page - 1) * data.pageSize + 1;
   const to = from + data.rows.length - 1;
 
@@ -141,57 +143,6 @@ export function TeamRecordsTable({
       title={region === 'All' ? t.teams.topTitle : fill(t.teams.regionTitle, { region: regionName(region) })}
       action={
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {/* What the marks in the rows mean, said once where they are used
-              rather than left for people to work out. */}
-          {/* Hidden on a phone: the marks are beside the rows they describe,
-              and on a narrow screen this key took more room than the first
-              two teams it was explaining. */}
-          <span className="hidden flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap rounded-lg border border-hairline px-2 py-1 lg:flex">
-            <Key>
-              <WorldsMark title={t.nav.qualWorlds} size={11} />
-              {t.nav.atWorld}
-            </Key>
-            {/* The grey one, so a reader is not left guessing why some globes
-                are dim. It only appears while last season's roster is the one
-                with anybody on it. */}
-            <Key>
-              {/* Год подставляется и в подсказку: иначе она читается вслух
-                  как «Была на Worlds в {season}». */}
-              <WorldsMark
-                tone="past"
-                title={t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
-                size={11}
-              />
-              {t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
-            </Key>
-            <Key>
-              <NationalsMark title={t.nav.qualNationals} size={11} />
-              {t.nav.atNational}
-            </Key>
-            <Key>
-              <span aria-hidden className="block h-3 w-[3px] rounded-[1px] bg-crimson" />
-              {t.nav.eliteTeams}
-            </Key>
-            {/* The number's own colour says where a team stands. */}
-            <Key>
-              <span aria-hidden className="nums rank-first text-[13px] font-bold">
-                1
-              </span>
-              {t.nav.glowFirst}
-            </Key>
-            <Key>
-              <span aria-hidden className="nums rank-top5 text-[13px] font-bold">
-                5
-              </span>
-              {t.nav.glowTop5}
-            </Key>
-            <Key>
-              <span aria-hidden className="nums rank-top10 text-[13px] font-bold">
-                10
-              </span>
-              {t.nav.glowTop10}
-            </Key>
-          </span>
           <span className="nums text-[13px] text-dim">
             {fill(t.teams.showing, { from, to, total: data.total.toLocaleString(locale) })}
           </span>
@@ -352,12 +303,16 @@ export function TeamRecordsTable({
                 </td>
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 lg:table-cell">
                   {/* Only US subdivisions have flags in this set; every other
-                      region shows its code, which is what it is known by. */}
+                      region shows its code, which is what it is known by --
+                      except where that code is a bare number, which is known
+                      by nobody, and is spelled out instead. */}
                   <span className="flex items-center gap-2 text-muted">
                     {stateCode(row.country, row.state) && (
                       <Flag code={stateCode(row.country, row.state)!} title={row.state ?? ''} />
                     )}
-                    <span className="font-semibold">{row.state ?? '--'}</span>
+                    <span className="block max-w-[7rem] truncate font-semibold" title={subdivisionName(row.country, row.state) ?? undefined}>
+                      {subdivisionName(row.country, row.state) ?? '--'}
+                    </span>
                   </span>
                 </td>
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
@@ -368,7 +323,7 @@ export function TeamRecordsTable({
                   )}
                 </td>
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 sm:table-cell">
-                  <OprBar value={valueOf(row)} max={maxOpr} />
+                  <OprBar value={valueOf(row)} min={minOpr} max={maxOpr} />
                 </td>
 
                 <td className="hidden px-1.5 py-1 sm:px-2.5 sm:py-1.5 lg:table-cell">
@@ -426,23 +381,96 @@ export function TeamRecordsTable({
         </PageLink>
       </div>
 
-      <p className="border-t border-hairline px-3 py-2 text-[13px] leading-relaxed text-dim">{t.teams.topNote}</p>
+      {/**
+       * Легенда переехала под таблицу.
+       *
+       * Она стояла над ней, в шапке панели: семь пояснений одной строкой --
+       * самый плотный текст на странице, и лежал он между заголовком и первой
+       * командой. Пометки объясняют строки, а не предваряют их, так что место
+       * им там же, где примечание: под данными, куда смотрят, уже увидев
+       * саму пометку.
+       */}
+      <div className="flex flex-col gap-2 border-t border-hairline px-3 py-2.5">
+          {/* What the marks in the rows mean, said once where they are used
+            rather than left for people to work out. */}
+        {/* Hidden on a phone: the marks are beside the rows they describe,
+            and on a narrow screen this key took more room than the first
+            two teams it was explaining. */}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Key>
+            <WorldsMark title={t.nav.qualWorlds} size={11} />
+            {t.nav.atWorld}
+          </Key>
+          {/* The grey one, so a reader is not left guessing why some globes
+              are dim. It only appears while last season's roster is the one
+              with anybody on it. */}
+          <Key>
+            {/* Год подставляется и в подсказку: иначе она читается вслух
+                как «Была на Worlds в {season}». */}
+            <WorldsMark
+              tone="past"
+              title={t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
+              size={11}
+            />
+            {t.nav.atWorldLast.replace('{season}', String(elite.previousSeason))}
+          </Key>
+          <Key>
+            <NationalsMark title={t.nav.qualNationals} size={11} />
+            {t.nav.atNational}
+          </Key>
+          <Key>
+            <span aria-hidden className="block h-3 w-[3px] rounded-[1px] bg-crimson" />
+            {t.nav.eliteTeams}
+          </Key>
+          {/* The number's own colour says where a team stands. */}
+          <Key>
+            <span aria-hidden className="nums rank-first text-[13px] font-bold">
+              1
+            </span>
+            {t.nav.glowFirst}
+          </Key>
+          <Key>
+            <span aria-hidden className="nums rank-top5 text-[13px] font-bold">
+              5
+            </span>
+            {t.nav.glowTop5}
+          </Key>
+          <Key>
+            <span aria-hidden className="nums rank-top10 text-[13px] font-bold">
+              10
+            </span>
+            {t.nav.glowTop10}
+          </Key>
+        </span>
+        <p className="text-[13px] leading-relaxed text-dim">{t.teams.topNote}</p>
+      </div>
     </Panel>
   );
 }
 
-/** The value with a proportional bar behind it. */
-function OprBar({ value, max }: { value: number | null; max: number }) {
-  const share = value && value > 0 ? Math.min(1, value / max) : 0;
+/**
+ * The value with a proportional rule under it.
+ *
+ * It used to be a fill behind the number, scaled from zero, and on a page of
+ * teams within a few points of each other every row came out a full box: the
+ * thing meant to show the gap showed none. The rule spans the page's own
+ * range instead, from the weakest row on screen to the strongest, so the
+ * fifty rows a reader is actually comparing spread across its whole width.
+ */
+function OprBar({ value, min, max }: { value: number | null; min: number; max: number }) {
+  const span = max - min;
+  // A floor, so the last row on the page is still a mark rather than nothing.
+  const share = value === null ? 0 : span > 0 ? 0.06 + 0.94 * Math.min(1, Math.max(0, (value - min) / span)) : 1;
 
   return (
-    <span className="relative flex h-6 w-24 items-center justify-end overflow-hidden rounded-md bg-panel2">
-      <span
-        className="absolute inset-y-0 left-0 bg-crimson/25"
-        style={{ width: `${(share * 100).toFixed(1)}%` }}
-        aria-hidden
-      />
-      <span className="relative px-2 font-semibold text-ink">{fmt(value, 1)}</span>
+    <span className="flex w-24 flex-col items-end gap-1">
+      <span className="nums font-semibold text-ink">{fmt(value, 1)}</span>
+      <span className="h-[3px] w-full overflow-hidden rounded-full bg-panel2" aria-hidden>
+        <span
+          className="block h-full rounded-full bg-crimson/70"
+          style={{ width: `${(share * 100).toFixed(1)}%` }}
+        />
+      </span>
     </span>
   );
 }

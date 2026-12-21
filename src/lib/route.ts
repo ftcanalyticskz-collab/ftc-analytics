@@ -55,5 +55,7 @@ export function normalizePath(parts: string[], asked: string | null): string {
   const season = isKnownSeason(fromQuery) ? fromQuery : CURRENT_SEASON;
   const tail = [second, ...rest].filter(Boolean);
 
-  return `/${[lang, season, ...(tail.length > 0 ? tail : ['teams'])].join('/')}`;
+  // `teams` itself only redirects on to `rating`, so sending the root there
+  // cost every first visit a second hop.
+  return `/${[lang, season, ...(tail.length > 0 ? tail : ['rating'])].join('/')}`;
 }

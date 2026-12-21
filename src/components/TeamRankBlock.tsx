@@ -75,9 +75,17 @@ export function TeamRankBlock({
                   процент из первых двух и считается. */}
               {row.standing.rank && row.standing.total ? (
                 <span className="ml-1 hidden font-semibold text-white/90 sm:inline">
-                  {/* Доля того, кого команда опережает -- #1 из 5102 значит
-                      100%, а не 0.02%, которые давала rank/total. */}
-                  ({pct((row.standing.total - row.standing.rank + 1) / row.standing.total, 0)})
+                  {/**
+                   * «Верхние X%», как и везде на сайте.
+                   *
+                   * Здесь стояла обратная доля -- та, кого команда опережает,
+                   * -- и первая в мире читалась как «100%», тогда как в
+                   * таблице рейтинга та же команда в той же строке читалась
+                   * как «0.0%», а на странице стран порог зовётся «Top 1%».
+                   * Одно число, три прочтения; осталось одно, и со словом,
+                   * чтобы скобка не требовала догадки.
+                   */}
+                  (top {pct(row.standing.rank / row.standing.total, 1)})
                 </span>
               ) : null}
             </span>

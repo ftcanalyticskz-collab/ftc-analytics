@@ -24,6 +24,7 @@ import { WeekBadge } from './WeekBadge';
 import { Mark } from './shell/Mark';
 import { seasonInfo } from '@/lib/seasons';
 import { matchClock } from '@/lib/matchClock';
+import { placeLine } from '@/lib/regions';
 
 type Phase = 'qual' | 'playoff' | 'recap' | 'schedule';
 
@@ -125,7 +126,7 @@ export function TeamEventCard({
   teamName?: string | null;
   t: Dict;
 }) {
-  const where = [place?.city, place?.state, place?.country].filter(Boolean).join(', ');
+  const where = placeLine(place?.city, place?.state, place?.country);
   const placeIso = countryCode(place?.country ?? null);
 
   const quals = event.played.filter((view) => view.match.level === 'qualification');

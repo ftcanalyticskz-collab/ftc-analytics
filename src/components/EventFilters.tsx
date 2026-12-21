@@ -57,6 +57,7 @@ export function EventFilters({
   return (
     <div className={cx('grid grid-cols-3 items-end gap-x-1.5 gap-y-1.5 sm:flex sm:flex-wrap sm:gap-3', pending && 'opacity-60')}>
       <CountryPicker
+        icon="globe"
         countries={countries}
         value={country}
         label={t.events.country}

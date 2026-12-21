@@ -115,9 +115,17 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
         <PageHeader eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />} title={t.nav.rating} subtitle={t.teams.subtitle} />
 
         <div className="space-y-4">
-          <Panel bodyClassName="flex flex-col gap-2.5 p-0 py-2.5">
-            <div className="px-2.5 sm:px-4">
-              <div className="flex w-fit max-w-full flex-wrap items-center gap-x-5 gap-y-2.5">
+          {/**
+           * Фильтры -- панель инструментов, а не карточка.
+           *
+           * Раньше ряд лежал в Panel: рамка с фоном, внутри неё рамки групп, а
+           * внутри них пилюли -- три вложенных серых прямоугольника подряд, и
+           * ни один из них ничего не значил. Снаружи осталась одна линия,
+           * отделяющая выбор от таблицы, и вложенность стала на уровень
+           * меньше.
+           */}
+          <div className="border-b border-hairline pb-3">
+            <div className="flex max-w-full flex-wrap items-center gap-x-5 gap-y-2.5">
                 <RegionCascade
                   groups={groupRegions(regions)}
                   region={region}
@@ -137,9 +145,8 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
                   bestLabel={t.records.best}
                   worstLabel={t.records.worst}
                 />
-              </div>
             </div>
-          </Panel>
+          </div>
 
           <Tabs tabs={tabs} active={tab} accent="crimson" size="lg" />
 
@@ -181,11 +188,15 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
     const dir = isSortDir(query.dir) ? query.dir : 'desc';
     const types = parseTypes(query.type);
 
-    const [overview, eventTypes, codes, matches, regionCounts] = await Promise.all([
+    // The event codes have to be in hand before the records are asked for:
+    // the type filter is the list of codes, and passing `null` here was what
+    // made picking a type on this tab change nothing at all.
+    const codes = await eventCodesOfTypes(season, types);
+
+    const [overview, eventTypes, matches, regionCounts] = await Promise.all([
       getLandingOverview(season),
       seasonEventTypes(season),
-      eventCodesOfTypes(season, types),
-      getTopMatches({ season, page: current, sort, region, dir, codes: null }),
+      getTopMatches({ season, page: current, sort, region, dir, codes }),
       getRegionCounts(season),
     ]);
 
@@ -198,7 +209,7 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
         <PageHeader eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />} title={t.nav.rating} subtitle={t.landing.recordsIntro} />
 
         <div className="space-y-4">
-          <Panel bodyClassName="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-hairline pb-3">
             <RecordPicker
               options={overview.records.map((record) => ({
                 key: record.key,
@@ -218,7 +229,7 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
               locale={locale}
             />
             <RecordTypePicker types={eventTypes} value={query.type ?? ''} t={t} />
-          </Panel>
+          </div>
 
           <Tabs tabs={tabs} active={tab} accent="crimson" size="lg" />
 

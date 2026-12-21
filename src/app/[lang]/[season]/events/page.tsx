@@ -21,6 +21,7 @@ import { EventLevelBadge } from '@/components/EventLevelBadge';
 import { getEventStrength, type EventStrength } from '@/lib/eventStrength';
 import { Empty, Panel } from '@/components/ui';
 import { SeasonSelect } from '@/components/shell/SeasonSelect';
+import { subdivisionName } from '@/lib/regions';
 
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
@@ -176,31 +177,29 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
         />
       </div>
 
-      {/* Счётчики сезона строкой. Состояния берутся по всему сезону, а не по
-          окну вкладок: «сыгранные» плюс «впереди» плюс «идут сейчас» должны
-          давать ровно столько, сколько стоит в «всего». */}
-      <div className="mb-4 hidden gap-2 sm:grid sm:grid-cols-3 lg:grid-cols-5">
-        {[
-          { key: 'all', value: counted.counts.all, label: t.events.allEvents },
-          { key: 'live', value: counted.counts.live, label: t.landing.liveEvents },
-          { key: 'completed', value: counted.seasonCounts.completed, label: t.events.scopeCompleted },
-          { key: 'future', value: counted.seasonCounts.future, label: t.events.scopeFuture },
-          { key: 'championship', value: counted.counts.championship, label: t.events.championship },
-        ].map((tile) => (
-          <div key={tile.key} className="min-w-0 rounded-xl border border-hairline bg-panel px-3 py-2.5">
-            <div className="nums text-[22px] font-black leading-none tracking-tight text-crimsonText">
-              {tile.value.toLocaleString(locale)}
-            </div>
-            {/* Подпись под числом, а не рядом: «Championship» и «Completed»
-                в строку не помещаются и обрезаются многоточием. */}
-            <div className="mt-1 truncate text-[11.5px] uppercase tracking-wide text-muted">{tile.label}</div>
-          </div>
-        ))}
-      </div>
+      {/**
+       * Счётчики сезона -- строкой под заголовком, а не плиткой из пяти карточек.
+       *
+       * Три из пяти плиток («всего», «идут сейчас», «чемпионаты») повторяли
+       * ровно те же числа, что стоят на вкладках десятью пикселями ниже, --
+       * и повторяли их крупно, занимая целую полосу экрана до первого
+       * турнира. Сыгранные и предстоящие за сезон вкладки не показывают (у
+       * них своё окно в тридцать дней), поэтому эти два остались -- здесь,
+       * рядом с общим числом, где их и читают.
+       */}
+      <p className="nums mb-4 -mt-2 text-[13.5px] text-dim">
+        <span className="font-bold text-muted">{counted.seasonCounts.completed.toLocaleString(locale)}</span>{' '}
+        {t.events.scopeCompleted.toLowerCase()}
+        <span className="mx-2 text-hairline">·</span>
+        <span className="font-bold text-muted">{counted.seasonCounts.future.toLocaleString(locale)}</span>{' '}
+        {t.events.scopeFuture.toLowerCase()}
+      </p>
 
       {/* Page-level filters sit above the tabs: they narrow the season, not
           whichever tab happens to be open. */}
-      <Panel className="mb-4" bodyClassName="space-y-2.5 py-2.5 sm:space-y-3 sm:py-3">
+      {/* Фильтры -- панель инструментов, как на рейтинге: ряд контролов,
+          отделённый линией, а не карточка с фоном и рамкой вокруг них. */}
+      <div className="mb-4 border-b border-hairline pb-3">
         <EventFilters
           countries={data.countries}
           countryCounts={data.countryCounts}
@@ -212,7 +211,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
           locale={locale}
           t={t}
         />
-      </Panel>
+      </div>
 
       <Tabs tabs={tabs} active={tab} accent="crimson" />
 
@@ -418,7 +417,7 @@ function EventRow({
       <td className="hidden overflow-hidden px-2 py-1.5 sm:px-3 sm:py-2 md:table-cell">
         <span className="flex min-w-0 items-center gap-2 text-muted">
           {code && <Flag code={code} title={event.country ?? ''} />}
-          <span className="min-w-0 truncate">{[event.city, event.state].filter(Boolean).join(', ') || '--'}</span>
+          <span className="min-w-0 truncate">{[event.city, subdivisionName(event.country, event.state)].filter(Boolean).join(', ') || '--'}</span>
         </span>
       </td>
       <td className="nums hidden px-2 py-1.5 text-right text-muted sm:table-cell sm:px-3 sm:py-2">{teams ?? '--'}</td>

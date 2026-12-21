@@ -110,21 +110,23 @@ export function ListPicker({
 
   return (
     <div ref={box} className="relative flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial sm:gap-2">
-      {/* Подпись слева, как на табло: фильтры встают одной строкой, а не
-          лесенкой из подписей и полей разной высоты. */}
-      {/* Подпись -- только на широком экране: на телефоне в одной строке с
-          соседним фильтром ей места нет, а сама кнопка уже называет выбор. */}
-      <span className="hidden shrink-0 items-center gap-1.5 text-[13px] text-dim sm:flex">
-        {icon && <NavIcon name={icon} />}
-        {label}
-      </span>
-
+      {/* Подписи рядом с кнопкой больше нет.
+          Она стояла слева -- «Country» перед кнопкой «All countries», -- и
+          называла то же самое второй раз, занимая при этом столько же места,
+          сколько сам выбор. Иконка переехала внутрь кнопки: она и так
+          говорит, о чём фильтр, а строка стала вдвое короче. Текст подписи
+          остался там, где он работает: в aria-label, в поле поиска -- и на
+          телефоне над кнопкой, где её собственный текст обрезается до
+          «All coun...» и узнать фильтр больше не по чему. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-initial sm:gap-0">
+      <span className="label sm:hidden">{label}</span>
       <button
         ref={trigger}
         type="button"
         onClick={() => setOpen((state) => !state)}
         disabled={disabled}
         aria-haspopup="listbox"
+        aria-label={label}
         aria-expanded={open}
         className={cx(
           'flex h-10 w-full items-center gap-2 rounded-lg border border-hairline bg-panel2 px-2.5 text-left text-[14px] text-ink transition sm:w-[12rem]',
@@ -132,6 +134,7 @@ export function ListPicker({
           (pending || disabled) && 'opacity-60',
         )}
       >
+        {icon && !valueIcon && <NavIcon name={icon} />}
         {valueIcon}
         {/* Пока ничего не выбрано, на телефоне кнопка называется просто своим
             лейблом: полная надпись («All countries» и т.п.) туда не помещалась
@@ -149,6 +152,7 @@ export function ListPicker({
           ▼
         </span>
       </button>
+      </div>
 
       {open &&
         at &&

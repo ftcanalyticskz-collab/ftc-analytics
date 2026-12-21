@@ -660,6 +660,15 @@
       0 0 12px rgba(255, 255, 255, 0.25);
   }
 
+  /**
+   * On the light theme the white glow is invisible and the white fill makes
+   * the number disappear into the row, so top ten reads as ink, bold.
+   */
+  :root[data-theme='light'] .rank-top10 {
+    color: rgb(var(--c-ink));
+    text-shadow: 0 0 1px rgb(var(--c-ink) / 0.35);
+  }
+
   .rank-top5 {
     color: rgb(var(--c-alliance-blue));
     text-shadow:

@@ -7,6 +7,7 @@ import type { SearchResults } from '@/lib/search';
 import { clearRecent, readRecent, rememberSearch, type RecentSearch } from '@/lib/recentSearch';
 import { TeamAvatar } from '../TeamAvatar';
 import { cx } from '../ui';
+import { placeLine } from '@/lib/regions';
 
 /**
  * Answers already received, kept for the life of the page.
@@ -162,7 +163,7 @@ export function LiveSearch({
       key: `team-${team.number}`,
       href: `/${season}/teams/${team.number}`,
       primary: `${team.number} — ${team.name}`,
-      secondary: [team.city, team.state, team.country].filter(Boolean).join(', '),
+      secondary: placeLine(team.city, team.state, team.country),
       tag: t.nav.teamTag,
       tone: 'crimson' as const,
     })),

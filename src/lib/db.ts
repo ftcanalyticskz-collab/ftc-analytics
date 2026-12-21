@@ -55,7 +55,19 @@ export function hasPersistence(): boolean {
  * десять секунд; на лежащей -- одна попытка вместо сотни, и страница
  * собирается из провайдера сразу, как будто хранилища нет вовсе.
  */
-const PROBE_TIMEOUT_MS = 1_500;
+const PROBE_TIMEOUT_MS = 3_000;
+
+/**
+ * Первой проверке времени даётся больше.
+ *
+ * В первый запрос к базе входит не только сам `SELECT 1`, но и запуск движка
+ * Prisma и установка соединения: на холодном процессе это секунды, а не
+ * миллисекунды. С общим полуторасекундным потолком первая проверка почти
+ * всегда не успевала, база объявлялась мёртвой, и страница собиралась из
+ * провайдера -- то есть пустой, если провайдер недоступен. Отсюда и бралось
+ * «рейтинг ещё не опубликован» на живой базе с шестью тысячами команд.
+ */
+const FIRST_PROBE_TIMEOUT_MS = 10_000;
 const PROBE_TTL_MS = 10_000;
 
 /**
@@ -91,9 +103,10 @@ export async function databaseLive(): Promise<boolean> {
     const was = probeState.live;
     const first = probeState.at === 0;
     try {
+      const limit = first ? FIRST_PROBE_TIMEOUT_MS : PROBE_TIMEOUT_MS;
       await Promise.race([
         db.$queryRaw`SELECT 1`,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('probe timeout')), PROBE_TIMEOUT_MS)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('probe timeout')), limit)),
       ]);
       if (!was && !first) console.info('[db] сервер базы снова отвечает');
       probeState.live = true;

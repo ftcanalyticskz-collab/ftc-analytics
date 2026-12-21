@@ -4,7 +4,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 import type { RecordSort } from '@/lib/leaderboard';
 import { cx } from './ui';
-import { NavIcon, type NavIconName } from './shell/NavIcon';
 
 /**
  * Which figure the ranking is by, as a segmented control.
@@ -78,7 +77,7 @@ export function MetricSwitch({
 
   return (
     <div className={cx('flex min-w-0 flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-3', pending && 'opacity-60')}>
-      <Group label={label} icon="chart">
+      <Group label={label}>
         {METRICS.map((metric) => (
           <Pill key={metric.id} active={metric.id === sort} onClick={() => pick(metric.id)}>
             {metric.label}
@@ -86,43 +85,38 @@ export function MetricSwitch({
         ))}
       </Group>
 
-      {/* Which end of the ranking. It lived above the table, away from the
-          figure it applies to; "ranked by auOPR, worst first" is one choice
-          made in two halves, so the halves sit together. */}
-      <Group label={orderLabel} icon="sliders" fixed>
-        <Pill active={desc} onClick={() => setDesc(true)}>
-          {bestLabel}
-        </Pill>
-        <Pill active={!desc} onClick={() => setDesc(false)}>
-          {worstLabel}
-        </Pill>
-      </Group>
+      {/**
+       * Которым концом ранжировать -- одна кнопка, а не пара.
+       *
+       * Было: подпись «Order» и две пилюли, Best и Worst, в собственной
+       * рамке -- три элемента и столько же места, сколько у всех четырёх
+       * метрик вместе, ради выбора из двух состояний, одно из которых и так
+       * видно по таблице. Теперь кнопка называет текущий порядок и
+       * переключает его: читается как состояние, а не как ещё один фильтр.
+       */}
+      <button
+        type="button"
+        onClick={() => setDesc(!desc)}
+        aria-label={orderLabel}
+        className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-hairline px-2.5 text-[13.5px] font-semibold text-muted transition hover:border-crimson/40 hover:text-ink active:scale-[0.97]"
+      >
+        <span aria-hidden className="text-[11px] text-dim">
+          {desc ? '\u2193' : '\u2191'}
+        </span>
+        {desc ? bestLabel : worstLabel}
+      </button>
     </div>
   );
 }
 
-function Group({
-  label,
-  children,
-  fixed,
-  icon,
-}: {
-  label: string;
-  children: React.ReactNode;
-  /** Never shrinks: the order pills are two words and must stay readable. */
-  fixed?: boolean;
-  icon?: NavIconName;
-}) {
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className={cx('flex min-w-0 items-center gap-2', fixed && 'shrink-0')}>
+    <div className="flex min-w-0 items-center gap-2">
       {/* Подпись -- только на широком экране.
           На телефоне «Ranked by» и «Order» занимали больше места, чем сами
           пилюли, и ряд не помещался в строку. Что означает выбор, видно по
           самим кнопкам. */}
-      <span className="hidden shrink-0 items-center gap-1.5 text-[13px] text-dim sm:flex">
-        {icon && <NavIcon name={icon} />}
-        {label}
-      </span>
+      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
       <div
         role="group"
         aria-label={label}

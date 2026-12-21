@@ -14,6 +14,7 @@ import { Flag } from './Flag';
 import { EventLevelBadge } from './EventLevelBadge';
 import type { EventStrength } from '@/lib/eventStrength';
 import { fmt } from './ui';
+import { placeLine } from '@/lib/regions';
 
 /**
  * Итоги турнира на самой странице турнира.
@@ -158,7 +159,7 @@ export function EventRecapPanel({
 
   const game = seasonInfo(season);
   const flag = countryCode(event.country);
-  const where = [event.city, event.state, event.country].filter(Boolean).join(', ');
+  const where = placeLine(event.city, event.state, event.country);
   const week = weekOf(season, event.startDate);
   const dates =
     event.endDate && event.endDate !== event.startDate

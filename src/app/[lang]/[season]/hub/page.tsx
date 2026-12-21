@@ -21,6 +21,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { AddEventForm, AddTeamForm, RemoveTeamButton } from '@/components/WatchlistControls';
 import { Badge, Panel, cx, fmt, recordText } from '@/components/ui';
+import { placeLine } from '@/lib/regions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Team Hub' };
@@ -216,7 +217,7 @@ function WatchedTeam({ page, t, season, lang }: { page: TeamPage; t: Dict; seaso
   const awardPlace = latestAward ? placementLabel(latestAward.name, latestAward.placement) : null;
   const awardMetaInfo = latestAward ? awardMeta(latestAward.name) : null;
 
-  const where = [profile.city, profile.state, profile.country].filter(Boolean).join(', ');
+  const where = placeLine(profile.city, profile.state, profile.country);
 
   return (
     <Panel

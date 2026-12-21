@@ -43,6 +43,7 @@ import { EventLevelBadge } from '@/components/EventLevelBadge';
 import { getEventStrength } from '@/lib/eventStrength';
 import { Badge, Empty, Panel, cx, fmt, recordText } from '@/components/ui';
 import type { MatchRecord } from '@/lib/types';
+import { placeLine } from '@/lib/regions';
 
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
@@ -257,7 +258,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
   /** Админская ссылка сильнее: её ставил тот, кто ведёт турнир. */
   const liveStream = override.stream || event.liveStream;
 
-  const place = [event.venue, [event.city, event.state, event.country].filter(Boolean).join(', ')]
+  const place = [event.venue, placeLine(event.city, event.state, event.country)]
     .filter(Boolean)
     .join(' · ');
 

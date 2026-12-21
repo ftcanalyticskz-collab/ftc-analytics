@@ -22,7 +22,13 @@ export function EventTypeBadge({ type }: { type: string | null | undefined }) {
   // No stake in the season -- a kickoff, a demo -- gets the plain name, not
   // a badge implying it ranks against tournaments it isn't one of.
   if (!code || weight === null) {
-    return <span className="text-muted">{label}</span>;
+    // Одной строкой: «Non-advancing event» в узкой колонке переносился на
+    // три строки и растягивал строку турнира втрое против соседних.
+    return (
+      <span title={label} className="block max-w-[7rem] truncate text-muted">
+        {label}
+      </span>
+    );
   }
 
   const gold = weight >= 9;

@@ -272,7 +272,10 @@ function Head({
       title={hint}
       className={cx(
         column === 'quota' ? 'pl-1.5 pr-1 sm:pl-3 sm:pr-2' : 'px-1.5 sm:px-3',
-        'py-1 font-semibold sm:py-2',
+        // Одной строкой: «Share of world» и «Median npOPR» переносились на
+        // три строки, и шапка выходила втрое выше любой строки под ней.
+        // Полная формулировка осталась в подсказке (`title`).
+        'whitespace-nowrap py-1 font-semibold sm:py-2',
         align === 'left' ? 'text-left' : 'text-right',
         hide === 'sm' && 'hidden sm:table-cell',
         hide === 'md' && 'hidden md:table-cell',

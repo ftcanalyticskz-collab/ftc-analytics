@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { GROUP_ORDER, eventTypeLabel, groupEventTypes, type EventGroupId } from '@/lib/eventTypes';
 import { EventTypeBadge } from './EventTypeBadge';
 import { cx } from './ui';
+import { NavIcon } from './shell/NavIcon';
 
 /**
  * Event-type filter: grouped, named, and more than one at a time.
@@ -95,14 +96,17 @@ export function TypePicker({
       ref={box}
       className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-initial sm:flex-row sm:items-center sm:gap-2"
     >
+      {/* Подпись -- только на телефоне: там текст самой кнопки обрезается до
+          «All ty...», и узнать фильтр больше не по чему. На широком экране
+          кнопка называет себя сама, а подпись была лишней. */}
       <span className="label sm:hidden">{label}</span>
-      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
 
       <button
         ref={trigger}
         type="button"
         onClick={() => setOpen((state) => !state)}
         aria-haspopup="listbox"
+        aria-label={label}
         aria-expanded={open}
         className={cx(
           'flex h-10 w-full items-center gap-2 rounded-lg border border-hairline bg-panel2 px-2.5 text-left text-[14px] text-ink transition sm:w-[12rem]',
@@ -110,6 +114,7 @@ export function TypePicker({
           pending && 'opacity-60',
         )}
       >
+        <NavIcon name="sliders" />
         <span className="min-w-0 flex-1 truncate">{summary}</span>
         <span aria-hidden className="text-[11.5px] text-dim">
           ▼

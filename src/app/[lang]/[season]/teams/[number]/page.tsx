@@ -37,6 +37,7 @@ import { eliteGlow, getEliteHistory, isEliteRank } from '@/lib/eliteTeams';
 import { getTickets, ALL_REGIONS } from '@/lib/tickets';
 import { Badge, Empty, Panel, cx, fmt, pct, recordText, teamTag } from '@/components/ui';
 import type { TeamMatchView } from '@/lib/types';
+import { placeLine } from '@/lib/regions';
 
 /**
  * 15 секунд, как у страниц турнира и сезона -- не `force-dynamic`.
@@ -123,7 +124,7 @@ export default async function TeamPage({ params, searchParams }: PageProps) {
         )?.performance ?? null
       : null;
   const locale = lang === 'ru' ? 'ru-RU' : 'en-US';
-  const place = [profile.city, profile.state, profile.country].filter(Boolean).join(', ');
+  const place = placeLine(profile.city, profile.state, profile.country);
   const flag = countryCode(profile.country);
   const link = classifyLink(profile.website);
 

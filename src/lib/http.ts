@@ -45,45 +45,85 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-    if (options.signal) {
-      options.signal.addEventListener('abort', () => controller.abort(), { once: true });
-    }
+    /**
+     * Таймаут заводится за шлагбаумом, а не перед ним.
+     *
+     * Секундомер стоял здесь же, но строкой выше `limited()`, и двадцать
+     * секунд начинали течь, пока запрос ещё ждал своей очереди. На странице
+     * команды, где фетчей десятки, а мест восемь, последние в очереди ждали
+     * дольше собственного таймаута: их обрывало -- часть до отправки, часть
+     * посреди тела, откуда и бралось `Failed to set fetch cache ...
+     * [TypeError: terminated]`. Каждый обрыв уходил в retry, retry вставал в
+     * конец той же очереди, очередь росла -- и второй заход на страницу
+     * выходил медленнее первого, а кэш Next не прогревался никогда.
+     *
+     * Теперь отсчёт начинается, когда запрос действительно уходит, и
+     * двадцать секунд снова означают «двадцать секунд на ответ».
+     */
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let release: (() => void) | undefined;
 
     try {
-      const response = await limited(() =>
-        fetch(url, {
+      const answer = await limited(async () => {
+        const controller = new AbortController();
+        timer = setTimeout(() => controller.abort(), timeoutMs);
+
+        if (options.signal) {
+          const stop = () => controller.abort();
+          options.signal.addEventListener('abort', stop, { once: true });
+          // Слушатель снимается вместе с попыткой: при трёх попытках и общем
+          // сигнале на вызов они иначе копятся на нём до конца запроса.
+          release = () => options.signal?.removeEventListener('abort', stop);
+        }
+
+        const response = await fetch(url, {
           headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...headers },
           signal: controller.signal,
           next: revalidate > 0 ? { revalidate } : undefined,
           cache: revalidate > 0 ? undefined : 'no-store',
-        } as RequestInit),
-      );
+        } as RequestInit);
 
-      if (response.status === 404 && nullOn404) return null;
+        const { ok, status, statusText } = response;
+        if (status === 404 && nullOn404) return { ok, status, statusText, text: null };
 
-      if (!response.ok) {
-        const retryable = response.status >= 500 || response.status === 429;
+        /**
+         * Тело читается под тем же шлагбаумом, что и сам запрос.
+         *
+         * Место в очереди освобождалось по приходу заголовков, а сокет после
+         * этого ещё качал свои девяносто килобайт -- уже снаружи барьера. На
+         * странице команды, где запросов сотни, «восемь одновременных» на
+         * деле означало десятки открытых соединений к одному хосту: Node
+         * упирался в них и отвечал ENOTFOUND и десятисекундными таймаутами
+         * на подключение там, где curl с той же машины соединяется за треть
+         * секунды. Теперь место занято до последнего байта, и восемь значит
+         * восемь.
+         */
+        const text = await response.text().catch(() => (ok ? null : ''));
+        return { ok, status, statusText, text };
+      });
+
+      if (answer.status === 404 && nullOn404) return null;
+
+      if (!answer.ok) {
+        const retryable = answer.status >= 500 || answer.status === 429;
         if (retryable && attempt < retries) {
           await sleep(250 * 2 ** attempt);
           continue;
         }
-        const body = await response.text().catch(() => '');
+        const body = answer.text ?? '';
         throw new ProviderError(
-          `${response.status} ${response.statusText}${body ? ` -- ${body.slice(0, 180)}` : ''}`,
-          response.status,
+          `${answer.status} ${answer.statusText}${body ? ` -- ${body.slice(0, 180)}` : ''}`,
+          answer.status,
           url,
         );
       }
 
-      const text = await response.text();
+      const text = answer.text;
       if (!text) return null;
       // A provider behind a CDN challenge answers 200 with an HTML page; that is
       // not data, and parsing it as JSON would throw a useless SyntaxError.
       if (text.trimStart().startsWith('<')) {
-        throw new ProviderError('provider returned HTML instead of JSON', response.status, url);
+        throw new ProviderError('provider returned HTML instead of JSON', answer.status, url);
       }
       return JSON.parse(text) as T;
     } catch (error) {
@@ -94,7 +134,8 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         continue;
       }
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
+      release?.();
     }
   }
 
