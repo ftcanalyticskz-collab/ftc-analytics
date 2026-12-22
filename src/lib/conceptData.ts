@@ -103,7 +103,17 @@ export function getConceptData(season: number): Promise<ConceptData> {
   return cached(`concept:${season}`, 300, () => build(season),
     // Пустой ответ тоже держим коротко: чаще всего это база не ответила на
     // проверку, а не сезон без данных, -- и пустая главная висела 5 минут.
-    (d) => (d.empty || (season === CURRENT_SEASON && !d.houston) || !d.progress ? 15 : 300));
+    (d) => (d.empty || !d.progress ? 15 : 300));
+}
+
+/*
+ * Места на Houston -- сотни запросов к FIRST, и каждый старый код пишет в
+ * журнал базы. Считаются отдельно и держатся час: главная не ждёт их дольше
+ * 3 с и не пересобирается ради них, а досчитанное подхватит следующая сборка.
+ */
+function houstonSeats(season: number) {
+  return cached(`concept-hou:${season}`, 3600,
+    () => getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })));
 }
 
 async function build(season: number): Promise<ConceptData> {
@@ -169,7 +179,7 @@ async function build(season: number): Promise<ConceptData> {
     // Страница ждёт их три секунды; досчитанное ляжет в кэш к следующему
     // заходу. Места на Houston -- только у текущего сезона.
     season === CURRENT_SEASON
-      ? within(getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })), 3000)
+      ? within(houstonSeats(season), 3000)
       : Promise.resolve(null),
     within(scanProgress(season), 3000),
   ]);

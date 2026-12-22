@@ -36,7 +36,8 @@ function load() {
 
 export async function renderConcept(season: number): Promise<string> {
   load();
-  const D = await getConceptData(season);
+  // База бывает занята на секунды (общий пул на 5 соединений): одна повторная попытка вместо ошибки 500.
+  const D = await getConceptData(season).catch(() => new Promise<void>((r) => setTimeout(r, 1500)).then(() => getConceptData(season)));
   const info = seasonInfo(season);
   // Проход по сезону не закончен: числа верные, но мир не весь.
   const partial = !!D.progress && D.progress.total > 0 && D.progress.scanned < D.progress.total * 0.95;

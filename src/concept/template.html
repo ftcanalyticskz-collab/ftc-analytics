@@ -768,6 +768,13 @@ a.nm:focus-visible, a.nm-s:focus-visible { outline: 2px solid var(--accent); out
 .ev { min-width: 150px; }
 .ev .n { font-size: 14px; color: var(--muted); }
 .ev .d { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+/* Ровный ритм: каждая строка таблицы одной высоты, имя и событие -- в одну
+   строку с многоточием (полностью -- в подсказке), справа события в две строки. */
+tbody tr[data-row] { height: 76px; }
+.team .nm, .ev .n, .ev .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team .nm { max-width: 210px; }
+.ev .n, .ev .d { max-width: 230px; }
+.rail-ev .n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
 
 .share { font-family: var(--mono); font-size: 13px; color: var(--faint); text-align: right; white-space: nowrap; }
 
@@ -1318,6 +1325,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   /* Профиль команды живёт на самом сайте -- концепт на него и ведёт,
      вместо того чтобы заводить вторую такую же страницу рядом. */
   const who = (n) => `/en/${D.season}/teams/${n}`;
+  const at = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
 
   /* Чемпионат прошлого сезона: профиль команды -- того же сезона. */
@@ -1467,7 +1475,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <span class="team-cell">
             <span class="crest"><img src="${logo(r.n, r.lg)}" alt="" width="30" height="30" loading="lazy"></span>
             <span>
-              <a class="nm" style="display:block" href="${who(r.n)}">${r.m}</a>
+              <a class="nm" style="display:block" href="${who(r.n)}" title="${at(r.m)}">${r.m}</a>
               <span class="loc">
                 <img src="/flags/${r.c}-40.png" alt="${r.c}" width="17" height="12" loading="lazy">
                 ${r.c === 'us' && r.s ? `<img src="/flags/us-${r.s.toLowerCase()}-40.png" alt="" width="17" height="12" loading="lazy" onerror="this.remove()">` : ''}
@@ -1487,7 +1495,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
             ${r.l ? `<i style="background:var(--crit);width:${(r.l / (r.w + r.l + r.t) * 100).toFixed(1)}%"></i>` : ''}
           </span>
         </td>
-        <td class="ev"><div class="n">${r.ev}</div><div class="d">${when(r.ed)}${r.mx != null ? ` &middot; best match ${r.mx}` : ''}</div></td>
+        <td class="ev"><div class="n" title="${at(r.ev)}">${r.ev}</div><div class="d">${when(r.ed)}${r.mx != null ? ` &middot; best ${r.mx}` : ''}</div></td>
       </tr>`).join('');
   }
 
@@ -1711,7 +1719,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       <div class="rail-when">${e.d}</div>
       <div class="rail-ev">
         <img src="/flags/${e.c}-40.png" alt="" width="18" height="12" loading="lazy">
-        <span class="n">${e.e}</span>
+        <span class="n" title="${at(e.e)}">${e.e}</span>
       </div>
       <div class="rail-top">
         <span class="best">Best</span>
