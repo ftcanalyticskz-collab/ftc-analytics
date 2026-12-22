@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { isLang } from '@/lib/i18n';
 import { SiteJsonLd } from '@/components/SiteJsonLd';
+import { Motion } from '@/components/Motion';
 
 /**
  * Языковой слой: только проверка языка, без оболочки.
@@ -25,6 +26,9 @@ export default async function LangLayout({
     <>
       {/* Кто мы и как называемся -- один раз на все страницы языка. */}
       <SiteJsonLd lang={lang} />
+      {/* Набегающие числа и рост полос -- один слушатель на весь язык, а не
+          по компоненту на каждое число. Ничего не рисует. */}
+      <Motion />
       {children}
     </>
   );
