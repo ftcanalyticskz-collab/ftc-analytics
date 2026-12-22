@@ -266,7 +266,7 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
  * ==================================================================== */
 .ticker { position: relative; z-index: 3; margin-top: 46px;
   border-top: 1px solid var(--line); padding-top: 16px; }
-.tick-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.tick-head { display: flex; align-items: center; gap: 12px; margin-bottom: 7px; }
 .tick-head h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
 .tick-head .sub { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
 .tick-head .sp { flex: 1; }
@@ -279,6 +279,7 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
 }
 .hold:hover { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
 
+.tick-note { margin: 0 0 12px; font-size: 12.5px; color: var(--faint); }
 .tick-win { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 .tick-run { display: flex; gap: 10px; width: max-content; animation: roll 62s linear infinite; }
@@ -659,11 +660,15 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
       <div class="ticker" id="tick">
         <div class="tick-head">
-          <h2>Houston, the season before</h2>
-          <span class="sub">DECODE &middot; FIRST Championship &middot; April 2026</span>
+          <h2>FIRST Championship</h2>
+          <span class="sub">DECODE &middot; 2025-26 &middot; Houston, April 2026</span>
           <span class="sp"></span>
           <button class="hold" id="hold" type="button" aria-pressed="false">Pause</button>
         </div>
+        <!-- The strip named an event and left the reader to guess why these
+             eighteen teams and not any others. It says so now, in the same
+             place and the same words as the side list does. -->
+        <p class="tick-note">Best teams of each division: the Inspire Award, and the two teams that won the final.</p>
         <div class="tick-win">
           <ul class="tick-run" id="tickrun"></ul>
         </div>
