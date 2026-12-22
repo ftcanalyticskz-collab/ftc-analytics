@@ -1519,6 +1519,16 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .mx-rp i.off { border: 1px solid var(--line-2); color: var(--faint); text-decoration: line-through; }
 .mx-src { margin: 0; font-size: 12px; color: var(--faint); }
 @media (max-width: 560px) { .mx-al, .mx-rps { grid-template-columns: 1fr; } }
+
+/* Поиск по команде -- в полосе фильтров, до правого края; число команд рядом. */
+.fgrow { flex: 1 1 220px; }
+.fsearch { position: relative; display: block; }
+.fsearch svg { position: absolute; left: 12px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+.fsearch input { width: 100%; height: 40px; padding: 0 12px 0 34px; border: 1px solid var(--line-2); border-radius: 8px; background: #121416;
+  color: var(--ink); font: 500 14px var(--sans); outline: none; box-sizing: border-box; transition: border-color .2s ease; }
+.fsearch input:focus { border-color: var(--accent); } .fsearch input::placeholder { color: var(--faint); }
+.fbar .count { align-self: flex-end; height: 40px; display: inline-flex; align-items: center; font: 600 12.5px var(--mono); color: var(--faint); white-space: nowrap; }
+.fnote:empty { display: none; }
 </style>
 </head>
 <body>
@@ -1613,6 +1623,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       <label class="fsel"><span>Season</span><select id="f-season" aria-label="Season"></select></label>
       <label class="fsel"><span>Country</span><select id="f-country" aria-label="Country" disabled><option value="">All countries</option></select></label>
       <label class="fsel"><span>State / Region</span><select id="f-state" aria-label="State or region" disabled><option value="">All</option></select></label>
+      <label class="fsel fgrow" for="find"><span>Team</span>
+        <span class="fsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+        <input id="find" type="search" placeholder="Name, number or city" autocomplete="off"></span></label>
+      <span class="count" id="count"></span>
       <button class="fclear" id="f-clear" type="button" hidden>Clear filters</button>
       <span class="fnote" id="f-note" aria-live="polite"></span>
     </div>
@@ -1643,15 +1657,6 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <div class="with-rail">
     <div class="scroll-wrap" id="swrap">
     <div class="scroll" id="sbox">
-      <div class="tools">
-        <label class="find" for="find"><span class="lab">Filter</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path>
-          </svg>
-          <input id="find" type="search" placeholder="team, number or state">
-        </label>
-        <span class="count" id="count"></span>
-      </div>
       <table>
         <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">{{CAPTION}}</caption>
         <thead>
