@@ -373,6 +373,9 @@ export interface ConceptTeamEvent {
   code: string; name: string; start: string | null; rank: number | null; w: number; l: number; t: number;
   np: number | null; au: number | null; te: number | null; en: number | null; mx: number | null; avg: number | null;
   matches: ConceptTeamMatch[];
+  /** Сколько команд было на турнире (для «1 из 37»). */
+  of: number | null;
+  where: string | null;
 }
 export interface ConceptTeamPage {
   n: number; m: string; city: string | null; state: string | null; country: string | null; c: string | null; g: string | null;
@@ -389,13 +392,17 @@ export interface ConceptTeamPage {
   banners: { season: number; name: string; series: number; event: string }[];
   /** Турниры сезона из API, когда в базе по нему нет строк. */
   apiEvents: { code: string; name: string; start: string | null }[];
+  /** Турниры сезона, которые ещё впереди (по API FIRST). */
+  upcoming: { code: string; name: string; start: string | null; where: string | null }[];
+  /** С кем команда чаще всего играла в одном альянсе: матчи и рекорд. */
+  partners: { n: number; m: string; g: string | null; games: number; w: number; l: number }[];
 }
 
 /*
  * Карьера команды по API FIRST: в каких сезонах играла, на каких турнирах и
  * что выиграла. Два запроса на сезон, держится сутки -- прошлые сезоны не меняются.
  */
-type Career = { seasons: number[]; banners: ConceptTeamPage['banners']; events: Record<number, ConceptTeamPage['apiEvents']> };
+type Career = { seasons: number[]; banners: ConceptTeamPage['banners']; events: Record<number, ConceptTeamPage['upcoming']> };
 function teamCareerApi(team: number): Promise<Career> {
   return cached(`concept-career:${team}`, 86400, async () => {
     const per = await Promise.all(SEASONS.map(async ({ season }) => {
@@ -406,7 +413,8 @@ function teamCareerApi(team: number): Promise<Career> {
       const name = new Map(evs.map((e) => [e.code, e.name]));
       return {
         season, played: evs.length > 0,
-        events: evs.map((e) => ({ code: e.code, name: e.name, start: (e as { dateStart?: string }).dateStart?.slice(0, 10) ?? null })),
+        events: evs.map((e) => ({ code: e.code, name: e.name, start: (e as { dateStart?: string }).dateStart?.slice(0, 10) ?? null,
+          where: [e.venue, e.city, e.stateprov].filter(Boolean).join(', ') || null })),
         banners: aws.filter((a) => a.teamNumber === team).map((a) => ({ season, name: a.name, series: a.series, event: name.get(a.eventCode ?? '') ?? a.eventCode ?? '' })),
       };
     }));
@@ -435,6 +443,12 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       db.teamCareerSeason.findMany({ where: { teamNumber: team }, orderBy: { season: 'asc' } }).catch(() => []),
       teamCareerApi(team),
     ]);
+    const codes = evs.map((e) => String(e.eventCode));
+    const sizes = codes.length ? await slot(() => db.$queryRawUnsafe<Row[]>(
+      `SELECT "eventCode", COUNT(*) n FROM season_team_stats WHERE season = $1 AND "eventCode" = ANY($2::text[]) GROUP BY "eventCode"`,
+      season, codes)).catch(() => []) : [];
+    const size = new Map(sizes.map((r) => [String(r.eventCode), num(r.n)]));
+    const apiEv = new Map((api.events[season] ?? []).map((e) => [e.code, e]));
     const me = evs[0];
     const row = all.find((r) => r.n === team) ?? null;
     // Сезона нет ни в базе, ни в API -- такой команды в этом сезоне не было.
@@ -476,6 +490,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       },
       events: evs.map((e) => ({
         code: String(e.eventCode), name: String(e.eventName), start: (e.eventStart as string) ?? null,
+        of: size.get(String(e.eventCode)) ?? null, where: apiEv.get(String(e.eventCode))?.where ?? null,
         rank: e.rank == null ? null : num(e.rank), w: num(e.wins), l: num(e.losses), t: num(e.ties),
         np: f1(e.npOpr), au: f1(e.autoOpr), te: f1(e.teleOpr), en: f1(e.endgameOpr), mx: e.npMax == null ? null : num(e.npMax), avg: f1(e.npAvg),
         matches: byEvent.get(String(e.eventCode)) ?? [],
@@ -486,6 +501,17 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       metrics,
       banners: api.banners.sort((a, b) => b.season - a.season || (a.name.startsWith('Inspire') ? -1 : 0) - (b.name.startsWith('Inspire') ? -1 : 0)),
       apiEvents: evs.length ? [] : api.events[season] ?? [],
+      upcoming: (api.events[season] ?? []).filter((e) => !codes.includes(e.code) && (e.start ?? '') > new Date().toISOString().slice(0, 10))
+        .sort((a, b) => String(a.start).localeCompare(String(b.start))),
+      partners: (() => {
+        const p = new Map<number, { n: number; m: string; g: string | null; games: number; w: number; l: number }>();
+        for (const list of byEvent.values()) for (const m of list) for (const t of m.with) {
+          const x = p.get(t.n) ?? { ...t, games: 0, w: 0, l: 0 };
+          x.games++; if (m.res === 'W') x.w++; if (m.res === 'L') x.l++;
+          p.set(t.n, x);
+        }
+        return [...p.values()].sort((a, b) => b.games - a.games || b.w - a.w).slice(0, 6);
+      })(),
     };
   }, (r) => (r ? 300 : 15));
 }
