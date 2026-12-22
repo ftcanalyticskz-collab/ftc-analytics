@@ -1634,6 +1634,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   .mrow.cm .cm-sum > .pl { grid-area: pl; } .mrow.cm .cm-al.red { grid-area: red; } .mrow.cm .cm-sc { grid-area: sc; }
   .mrow.cm .cm-al.blue { grid-area: blue; } .mrow.cm .mt-where { grid-area: wh; } .mrow.cm .mt-go { grid-area: go; justify-self: start; }
 }
+
+/* Концепт: команды уже видны в табло -- в раскрытом блоке не повторяем. */
+.mrow.cm .ms-who a { display: none; }
 </style>
 </head>
 <body>
@@ -2227,15 +2230,14 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const usWon = !o || (m.tot ?? m.p) >= (o.tot ?? o.p);
     return `
     <details class="mrow${start + i === 0 ? ' first' : ''}${CONCEPT ? ' cm' : ''}" style="--i:${i}" data-ec="${at(m.ec)}" data-key="${at(m.key)}">
-      ${CONCEPT ? cmSum(m, start + i + 1) : ''}
-      <summary${CONCEPT ? ' hidden' : ''}>
+      ${CONCEPT ? cmSum(m, start + i + 1) : `<summary>
         <span class="pl">${start + i + 1}</span>
         <span class="mt-score"><b>${m.p}</b><small>${o ? `vs ${o.p}` : ''}</small></span>
         <span class="mt-pair">${m.tm.map(tmini).join('')}</span>
         <span class="mt-opp">${o ? `<i>vs</i>${o.tm.map((t) => `<img src="${logo(t.n, t.g)}" alt="" width="18" height="18" loading="lazy" title="${at(t.m)}">`).join('')}<span>${o.tm.map((t) => at(t.m)).join(' + ')}</span>` : ''}</span>
         <span class="mt-where"><span class="n" title="${at(m.ev)}">${m.ev}</span><span class="d">${m.no ?? m.lv} &middot; ${when(m.d)}</span></span>
         <span class="mt-go">Result<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
-      </summary>
+      </summary>`}
       <div class="msheet">
         ${sideRow(m.side === 'blue' ? 'Blue alliance' : 'Red alliance', us, usWon, m.side === 'blue' ? 'blue' : 'red')}
         ${sideRow(m.side === 'blue' ? 'Red alliance' : 'Blue alliance', o, !usWon, m.side === 'blue' ? 'red' : 'blue')}
