@@ -1544,10 +1544,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .search:hover:not(:focus-within), .cy-find:hover:not(:focus-within), .fsearch input:hover:not(:focus), .fsel select:hover:not(:focus):not(:disabled) { border-color: rgba(255,255,255,.2); }
 
 /* Колонка тянется до низа таблицы; события делят остаток поровну. */
-@media (min-width: 1041px) {
-  .with-rail > aside.fill { display: flex; flex-direction: column; align-self: stretch; }
-  .with-rail > aside.fill #rail { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
-}
+#rail .rail-item.end { border-bottom: 0; padding-bottom: 0; }
 
 /* ---- Выпадающие списки фильтров с лого сезона и флагами ---- */
 .fsel { position: relative; }
@@ -1600,10 +1597,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .cc-btn { display: block; width: 100%; height: 36px; margin-top: 10px; border: 1px solid var(--line-2); border-radius: 8px; background: none;
   color: var(--ink); font: 700 13px var(--sans); cursor: pointer; transition: border-color .18s ease, background .18s ease; }
 .cc-btn:hover { border-color: var(--accent); background: rgba(235,98,99,.1); }
-.cc-kz { align-self: flex-end; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 8px;
   background: none; color: var(--ink); font: 600 13.5px var(--sans); cursor: pointer; transition: border-color .18s ease, background .18s ease; }
-.cc-kz img { border-radius: 2px; } .cc-kz:hover { border-color: rgba(255,255,255,.22); }
-.cc-kz.on { border-color: var(--accent); background: rgba(235,98,99,.12); }
 .concept #board tbody tr[data-row] { cursor: pointer; transition: background .15s ease; }
 .concept #board tbody tr[data-row]:hover { background: var(--film-2); }
 @media (min-width: 1041px) {
@@ -2496,16 +2490,25 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const wrap = document.getElementById('swrap'), aside = document.querySelector('.with-rail > aside');
     const fit = () => {
       const items = [...document.querySelectorAll('#rail .rail-item')];
-      if (!items.length) return;
-      items.forEach((li) => { li.hidden = false; }); aside && aside.classList.remove('fill');
-      if (!aside || Math.abs(aside.getBoundingClientRect().top - wrap.getBoundingClientRect().top) > 60) return;
-      const end = wrap.getBoundingClientRect().bottom;
-      const low = () => Math.max(...items.filter((li) => !li.hidden).map((li) => li.getBoundingClientRect().bottom));
+      if (!items.length || !aside) return;
+      items.forEach((li) => { li.hidden = false; li.classList.remove('end'); li.style.marginTop = ''; });
+      if (Math.abs(aside.getBoundingClientRect().top - wrap.getBoundingClientRect().top) > 60) return;
+      // Низ последней карточки колонки = низ последней строки таблицы (кнопки страниц -- ниже, под таблицей).
+      const end = document.getElementById('sbox').getBoundingClientRect().bottom;
+      const vis = () => items.filter((li) => !li.hidden);
+      const low = () => { const v = vis(); v.forEach((li, k) => li.classList.toggle('end', k === v.length - 1)); return v.at(-1).getBoundingClientRect().bottom; };
       for (let k = items.length - 1; k > 0 && low() > end + 1; k--) items[k].hidden = true;
-      aside.classList.add('fill');
-      const live = aside.querySelector('.live'); if (live) live.textContent = live.textContent.replace(/^\d+/, String(items.filter((li) => !li.hidden).length));
+      const v = vis(), gap = end - low();
+      if (gap > 0 && v.length > 1) v.slice(1).forEach((li) => { li.style.marginTop = (gap / (v.length - 1)).toFixed(2) + 'px'; });
+      const live = aside.querySelector('.live'); if (live) live.textContent = live.textContent.replace(/^\d+/, String(v.length));
     };
-    if (wrap && 'ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(fit)).observe(wrap);
+    if (wrap && 'ResizeObserver' in window) {
+      const ro = new ResizeObserver(() => requestAnimationFrame(fit));
+      ro.observe(wrap); ro.observe(document.getElementById('sbox')); if (aside) ro.observe(aside);
+    }
+    document.fonts?.ready.then(fit);
+    // shortcut: страховка на поздние логотипы/данные; если всё ещё бывает сдвиг -- считать по событию отрисовки таблицы.
+    [800, 2500, 5000].forEach((t) => setTimeout(fit, t));
     window.addEventListener('load', fit);
   }
 
@@ -2527,17 +2530,6 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       if (!tr || e.target.closest('a, button')) return;
       const a = tr.querySelector('a.nm'); if (a) location.href = a.href;
     });
-    // Быстрая кнопка: Kazakhstan.
-    const kz = document.createElement('button');
-    kz.type = 'button'; kz.className = 'cc-kz';
-    kz.innerHTML = '<img src="/flags/kz-40.png" alt="" width="20" height="14">Kazakhstan';
-    kz.addEventListener('click', () => {
-      const on = fCountry.value === 'Kazakhstan';
-      fCountry.value = on ? '' : 'Kazakhstan'; ddCountry.sync(); fCountry.dispatchEvent(new Event('change'));
-      kz.classList.toggle('on', !on);
-    });
-    fCountry.addEventListener('change', () => kz.classList.toggle('on', fCountry.value === 'Kazakhstan'));
-    document.getElementById('f-clear').before(kz);
     // Карточка мирового рекорда наверху правой колонки.
     const r = D.mt && D.mt[0], aside = document.querySelector('.with-rail > aside');
     if (r && aside) {
