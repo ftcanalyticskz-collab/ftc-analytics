@@ -58,7 +58,10 @@ async function track<T>(
   stats.calls[provider] += 1;
   try {
     const value = await work();
-    void persist('syncLog', (db) =>
+    // Удачные вызовы больше не пишутся в журнал: места на Houston -- это сотни
+    // вызовов, и запись каждого занимала весь пул базы (5 соединений), так что
+    // страницы не могли прочитать ни строчки. В журнал идут только ошибки.
+    if (process.env.SYNC_LOG_OK === '1') void persist('syncLog', (db) =>
       db.syncLog.create({
         data: {
           scope,

@@ -138,26 +138,12 @@ export async function liveDb(): Promise<PrismaClient | null> {
 }
 
 /*
- * Отдельный клиент для страниц нового дизайна. Старый код пишет журнал
- * синхронизации на каждый запрос к FIRST и занимает весь общий пул (5
- * соединений): тогда проверка базы не успевала, и главная выходила пустой.
- * Свой пул в 3 соединения старый код занять не может. Проверки «жива ли
- * база» здесь нет: запрос либо выполнится, либо упадёт, и это видно сразу.
+ * Клиент для страниц нового дизайна: общий, но без проверки «жива ли база».
+ * Проверка ошибалась, когда пул был занят, и главная выходила пустой.
+ * Отдельный пул пробовали -- база не даёт открыть больше ~5 соединений.
  */
-const globalForConcept = globalThis as unknown as { conceptPrisma?: PrismaClient | null };
 export function conceptDb(): PrismaClient | null {
-  if (!config.database.enabled) return null;
-  if (globalForConcept.conceptPrisma !== undefined) return globalForConcept.conceptPrisma;
-  const url = process.env.DATABASE_URL;
-  try {
-    const { PrismaClient: Client } = require('@prisma/client') as {
-      PrismaClient: new (o?: { datasources?: { db?: { url?: string } } }) => PrismaClient };
-    const own = url ? url.replace(/([?&])connection_limit=\d+/, '$1connection_limit=3') : undefined;
-    globalForConcept.conceptPrisma = new Client(own ? { datasources: { db: { url: own } } } : undefined);
-  } catch {
-    globalForConcept.conceptPrisma = null;
-  }
-  return globalForConcept.conceptPrisma;
+  return getDb();
 }
 
 /** Run a persistence side effect that must never break a request. */
