@@ -373,6 +373,59 @@ export async function renderTeam(season: number, team: number): Promise<string |
     return [...m].map(([a, k]) => `<span class="tp-aw${/^Inspire/.test(a) ? ' i' : /Winning Alliance/.test(a) ? ' w' : ''}">${esc(a)}${k > 1 ? ` <b>&times;${k}</b>` : ''}</span>`).join('');
   };
   const career = P.career.filter((c) => c.events > 0 || c.w + c.l + c.t > 0);
+  // --- Выбор сезона: только сезоны, в которых команда играла.
+  const pills = P.seasons.length > 1 ? `<nav class="tp-pills" aria-label="Season">${P.seasons.map((y) => {
+    const si = seasonInfo(y);
+    return `<a class="tp-pill${y === season ? ' on' : ''}" href="/en/${y}/teams/${P.n}"${y === season ? ' aria-current="page"' : ''}>
+      <img src="${si.logo}" alt="" width="22" height="22" loading="lazy"><span>${esc(si.years.slice(0, 4))}</span></a>`; }).join('')}</nav>` : '';
+  // --- Места в мире по цифрам + радар сильных сторон (доля команд ниже).
+  const byK = Object.fromEntries(P.metrics.map((m) => [m.k, m]));
+  const axes = (['np', 'au', 'te', 'en'] as const).map((k, i) => ({ k, i, label: ({ np: 'npOPR', au: 'Auto', te: 'TeleOp', en: 'Endgame' })[k], pct: byK[k]?.pct ?? 0 }));
+  const pt = (i: number, r: number) => { const a = -Math.PI / 2 + i * Math.PI / 2; return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r].map((v) => v.toFixed(1)).join(','); };
+  const radar = P.metrics.length ? `<svg class="tp-radar" viewBox="-26 -6 252 212" role="img" aria-label="${axes.map((a) => `${a.label}: better than ${a.pct}% of teams`).join(', ')}">
+      ${[25, 50, 75, 100].map((r) => `<polygon class="g" points="${axes.map((a) => pt(a.i, r * .8)).join(' ')}"/>`).join('')}
+      ${axes.map((a) => `<line class="g" x1="100" y1="100" x2="${pt(a.i, 80).split(',')[0]}" y2="${pt(a.i, 80).split(',')[1]}"/>`).join('')}
+      <polygon class="shape" points="${axes.map((a) => pt(a.i, Math.max(4, a.pct) * .8)).join(' ')}"/>
+      ${axes.map((a) => `<circle class="dot" cx="${pt(a.i, Math.max(4, a.pct) * .8).split(',')[0]}" cy="${pt(a.i, Math.max(4, a.pct) * .8).split(',')[1]}" r="3.5"/>`).join('')}
+      ${axes.map((a) => { const [x, y] = pt(a.i, 95).split(','); return `<text x="${x}" y="${(+y + 3).toFixed(1)}" text-anchor="middle">${a.label}</text>`; }).join('')}
+    </svg>` : '';
+  const topPct = (m: { rank: number; of: number }) => { const t = (m.rank / m.of) * 100; return t < 1 ? Math.max(0.1, +t.toFixed(1)).toString() : String(Math.ceil(t)); };
+  const metricsBlock = P.metrics.length ? `
+    <section class="wrap tp-sec">
+      <div class="sec-head"><h2>Against the world</h2><span class="rule"></span><span class="note">Place among ${n0(P.metrics[0].of)} ranked teams</span></div>
+      <div class="tp-world">
+        <div class="tp-rad">${radar}<p>Share of the world&rsquo;s teams each figure beats</p></div>
+        <div class="tp-ms6">${P.metrics.map((m, i) => `
+          <div class="tp-m" style="--i:${i}">
+            <span class="tp-ml">${m.label}</span>
+            <b class="tp-mv" data-count="${m.v}" data-dec="${Number.isInteger(m.v) ? 0 : 1}">${m.v}</b>
+            <span class="tp-mr"><b>#${n0(m.rank)}</b> in world${m.rank === 1 ? ' &middot; <span class="tp-best">best of all</span>' : ` &middot; top ${topPct(m)}%`}</span>
+            <span class="tp-mb"><i style="--w:${m.pct}%"></i></span>
+          </div>`).join('')}
+        </div>
+      </div>
+    </section>` : '';
+  // --- Награды-вымпелы: цвет по виду, роль в альянсе, место, турнир.
+  const banner = (b: { season: number; name: string; series: number; event: string }, i: number) => {
+    const alliance = /(Winning|Finalist) Alliance/.exec(b.name);
+    const kind = /^Inspire/.test(b.name) ? 'insp' : alliance?.[1] === 'Winning' ? 'win' : alliance ? 'fin' : /Dean.s List/.test(b.name) ? 'dean' : 'other';
+    const role = alliance ? `${alliance[1][0]}A${/Captain/.test(b.name) ? 'C' : 'P'}` : '';
+    const division = /^(.*?) Division /.exec(b.name)?.[1];
+    const title = alliance ? `${alliance[1]} Alliance` : b.name.replace(/ Award.*$/, '').replace(/ (2nd|3rd) Place$/, '');
+    const place = !alliance && b.series > 1 ? (b.series === 2 ? '2nd' : b.series === 3 ? '3rd' : `${b.series}th`) : '';
+    return `<div class="bn ${kind}${i >= 14 ? ' more' : ''}" style="--i:${Math.min(i, 30)}" title="${esc(b.name)} · ${esc(b.event)}">
+        <span class="bn-y">${b.season}</span>
+        <span class="bn-t">${esc(title)}${kind === 'insp' || (!alliance && kind !== 'dean') ? ' Award' : ''}</span>
+        ${role || place || division ? `<span class="bn-r">${[division, role, place].filter(Boolean).map((x) => esc(x!)).join(' &middot; ')}</span>` : ''}
+        <span class="bn-e">${esc(b.event)}</span>
+      </div>`;
+  };
+  const banners = P.banners.length ? `
+    <section class="wrap tp-sec">
+      <div class="sec-head"><h2>Awards</h2><span class="rule"></span><span class="note">${P.banners.length} awards, every season</span></div>
+      <div class="bns" id="bns">${P.banners.map(banner).join('')}</div>
+      ${P.banners.length > 14 ? `<button class="bn-all" type="button" aria-controls="bns" aria-expanded="false" onclick="const b=document.getElementById('bns'),on=b.classList.toggle('all');this.setAttribute('aria-expanded',on);this.textContent=on?'Show fewer':'Show all ${P.banners.length} awards'">Show all ${P.banners.length} awards</button>` : ''}
+    </section>` : '';
   const seasons = career.length ? `
     <section class="wrap tp-sec">
       <div class="sec-head"><h2>Seasons</h2><span class="rule"></span><span class="note">${career.length} seasons on record</span></div>
@@ -381,12 +434,14 @@ export async function renderTeam(season: number, team: number): Promise<string |
         return `<div class="tp-s" style="--i:${i}">
           <span class="tp-sy">${esc(seasonInfo(c.season).years)}<small>${esc(seasonInfo(c.season).game)}</small></span>
           <span class="tp-sr"><b>${c.w}&ndash;${c.l}${c.t ? '&ndash;' + c.t : ''}</b><span class="tp-bar"><i style="--w:${wr.toFixed(1)}%"></i></span><small>${Math.round(wr)}% won &middot; ${c.events} events${c.peak ? ` &middot; best rank ${c.peak}` : ''}</small></span>
-          <span class="tp-sa">${c.awards.length ? awardChips(c.awards) : '<span class="tp-none">No awards</span>'}</span>
+          <span class="tp-sa">${c.awards.length ? `<span class="tp-none">${c.awards.length} awards</span>` : ''}</span>
         </div>`; }).join('')}
       </div>
     </section>` : '';
   const body = `
     <section class="tp-o">
+      <img class="tp-bg" src="${logo(P.n, P.g)}" alt="" aria-hidden="true">
+      <div class="tp-hud" aria-hidden="true"></div>
       <div class="wrap tp-grid">
         <div>
           <a class="tp-back" href="/en/${season}/rating">&larr; World rankings</a>
@@ -396,16 +451,22 @@ export async function renderTeam(season: number, team: number): Promise<string |
             <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>
           </div>
           <p class="tp-where">${flagImg(P.c)}${where}</p>
+          ${pills}
           <div class="tp-rks">${chip(P.rank.world, P.rank.worldOf, 'World')}${chip(P.rank.country, P.rank.countryOf, esc(P.country ?? 'Country'))}${chip(P.rank.state, P.rank.stateOf, esc(P.state ?? 'State'))}</div>
         </div>
         ${card}
       </div>
     </section>
     <section class="wrap tp-sec">${stats}</section>
+    ${metricsBlock}
     <section class="wrap tp-sec">
-      <div class="sec-head"><h2>Events this season</h2><span class="rule"></span><span class="note">${P.events.length} events &middot; ${P.events.reduce((a, e) => a + e.matches.length, 0)} matches</span></div>
-      <div class="tp-evs">${events || '<p class="tp-none">No events this season yet.</p>'}</div>
+      <div class="sec-head"><h2>Events this season</h2><span class="rule"></span><span class="note">${P.events.length || P.apiEvents.length} events${P.events.length ? ` &middot; ${P.events.reduce((a, e) => a + e.matches.length, 0)} matches` : ''}</span></div>
+      <div class="tp-evs">${events || (P.apiEvents.length ? P.apiEvents.map((e, i) => `
+        <div class="tp-ev tp-ev-api" style="--i:${i}"><div class="tp-evrow"><span class="tp-d">${short(e.start)}</span><span class="tp-n">${esc(e.name)}</span></div></div>`).join('')
+        + '<p class="tp-none">Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.</p>'
+        : '<p class="tp-none">No events this season yet.</p>')}</div>
     </section>
+    ${banners}
     ${seasons}`;
   return `${head}<main id="main">${body}${footer}</main>
 ${shared}
@@ -417,6 +478,9 @@ ${shared}
     requestAnimationFrame(step);
   });
   setTimeout(() => document.querySelectorAll('.grow').forEach((g, i) => setTimeout(() => { g.style.width = g.dataset.w + '%'; }, i * 120)), 250);
+  // Блоки ниже первого экрана оживают, когда до них докрутили.
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .2 });
+  document.querySelectorAll('.tp-world, .bns').forEach((el) => io.observe(el));
 </script>
 </body>
 </html>`;

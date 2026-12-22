@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { cached } from './cache';
 import { conceptDb } from './db';
 import { countryCode } from './flags';
-import { CURRENT_SEASON } from './seasons';
+import { CURRENT_SEASON, SEASONS } from './seasons';
+import { getTeamAwards, getTeamEvents } from './providers/ftcEvents';
 import { scanProgress } from './seasonStore';
 import { getTickets } from './tickets';
 import { robotPhoto, teamInstagram } from './teamMedia';
@@ -380,13 +381,48 @@ export interface ConceptTeamPage {
   rank: { world: number; worldOf: number; country: number; countryOf: number; state: number | null; stateOf: number };
   events: ConceptTeamEvent[];
   career: { season: number; events: number; w: number; l: number; t: number; peak: number | null; awards: string[] }[];
+  /** Сезоны, в которых команда выступала (по API FIRST и базе), новые первыми. */
+  seasons: number[];
+  /** Места в мире по каждой цифре сезона: место, из скольких, доля команд ниже. */
+  metrics: { k: string; label: string; v: number; rank: number; of: number; pct: number }[];
+  /** Все награды за все сезоны, с турниром. */
+  banners: { season: number; name: string; series: number; event: string }[];
+  /** Турниры сезона из API, когда в базе по нему нет строк. */
+  apiEvents: { code: string; name: string; start: string | null }[];
+}
+
+/*
+ * Карьера команды по API FIRST: в каких сезонах играла, на каких турнирах и
+ * что выиграла. Два запроса на сезон, держится сутки -- прошлые сезоны не меняются.
+ */
+type Career = { seasons: number[]; banners: ConceptTeamPage['banners']; events: Record<number, ConceptTeamPage['apiEvents']> };
+function teamCareerApi(team: number): Promise<Career> {
+  return cached(`concept-career:${team}`, 86400, async () => {
+    const per = await Promise.all(SEASONS.map(async ({ season }) => {
+      const [evs, aws] = await Promise.all([
+        within(getTeamEvents(season, team), 8000).then((v) => v ?? []).catch(() => []),
+        within(getTeamAwards(season, team), 8000).then((v) => v ?? []).catch(() => []),
+      ]);
+      const name = new Map(evs.map((e) => [e.code, e.name]));
+      return {
+        season, played: evs.length > 0,
+        events: evs.map((e) => ({ code: e.code, name: e.name, start: (e as { dateStart?: string }).dateStart?.slice(0, 10) ?? null })),
+        banners: aws.filter((a) => a.teamNumber === team).map((a) => ({ season, name: a.name, series: a.series, event: name.get(a.eventCode ?? '') ?? a.eventCode ?? '' })),
+      };
+    }));
+    return {
+      seasons: per.filter((p) => p.played).map((p) => p.season).sort((a, b) => b - a),
+      banners: per.flatMap((p) => p.banners),
+      events: Object.fromEntries(per.map((p) => [p.season, p.events])),
+    };
+  }, (c) => (c.seasons.length ? 86400 : 60));
 }
 
 export function getConceptTeam(season: number, team: number): Promise<ConceptTeamPage | null> {
   return cached(`concept-team:${season}:${team}`, 300, async () => {
     const db = conceptDb();
     if (!db) return null;
-    const [all, evs, ms, past] = await Promise.all([
+    const [all, evs, ms, past, api] = await Promise.all([
       getConceptTeamsAll(season),
       slot(() => db.$queryRawUnsafe<Row[]>(
         `SELECT "eventCode", "eventName", "eventStart", name, city, state, country, rank, wins, losses, ties,
@@ -397,10 +433,21 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
            FROM season_match_stats WHERE season = $1 AND teams::jsonb @> $2::jsonb
           ORDER BY "eventCode", level DESC, series, "matchNumber"`, season, JSON.stringify([{ number: team }]))),
       db.teamCareerSeason.findMany({ where: { teamNumber: team }, orderBy: { season: 'asc' } }).catch(() => []),
+      teamCareerApi(team),
     ]);
     const me = evs[0];
     const row = all.find((r) => r.n === team) ?? null;
-    if (!me && !row) return null;
+    // Сезона нет ни в базе, ни в API -- такой команды в этом сезоне не было.
+    if (!me && !row && !api.seasons.includes(season)) return null;
+    // Имя для сезона, которого нет в базе, -- из текущего рейтинга.
+    const known = me ?? (season === CURRENT_SEASON ? null : (await getConceptTeamsAll(CURRENT_SEASON)).find((r) => r.n === team));
+    // Места в мире по каждой цифре: 1 + сколько команд строго лучше.
+    const M: [keyof ConceptTeamFull, string][] = [['np', 'npOPR'], ['au', 'Auto'], ['te', 'TeleOp'], ['en', 'Endgame'], ['mx', 'Best match'], ['avg', 'Average']];
+    const metrics = row ? M.filter(([k]) => row[k] != null).map(([k, label]) => {
+      const v = row[k] as number, have = all.filter((r) => r[k] != null);
+      const rank = 1 + have.filter((r) => (r[k] as number) > v).length;
+      return { k: String(k), label, v, rank, of: have.length, pct: Math.round((1 - (rank - 1) / have.length) * 1000) / 10 };
+    }) : [];
     const mini = (j: unknown): Mini[] => ((j as T) ?? []).map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) }));
     const byEvent = new Map<string, ConceptTeamMatch[]>();
     for (const m of ms) {
@@ -419,7 +466,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
     const c = row?.c ?? flag((me?.country as string) ?? null);
     const inCountry = all.filter((r) => r.c === c), inState = all.filter((r) => r.c === c && r.s === row?.s);
     return {
-      n: team, m: String(me?.name ?? row?.m), city: (me?.city as string) ?? row?.ct ?? null, state: (me?.state as string) ?? row?.s ?? null,
+      n: team, m: String(me?.name ?? row?.m ?? (known as { m?: string; name?: string } | undefined)?.m ?? (known as { name?: string } | undefined)?.name ?? `Team ${team}`), city: (me?.city as string) ?? row?.ct ?? null, state: (me?.state as string) ?? row?.s ?? null,
       country: COUNTRY_NAME[String(me?.country)] ?? ((me?.country as string) ?? null), c, g: logoExt(team),
       photo: robotPhoto(team), instagram: teamInstagram(team), row,
       rank: {
@@ -435,6 +482,10 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       })),
       career: past.map((p) => ({ season: p.season, events: p.events, w: p.wins, l: p.losses, t: p.ties, peak: p.peakPlacement,
         awards: ((p.awards as { type: string }[]) ?? []).map((a) => a.type) })),
+      seasons: [...new Set([...api.seasons, ...(row || me ? [season] : [])])].sort((a, b) => b - a),
+      metrics,
+      banners: api.banners.sort((a, b) => b.season - a.season || (a.name.startsWith('Inspire') ? -1 : 0) - (b.name.startsWith('Inspire') ? -1 : 0)),
+      apiEvents: evs.length ? [] : api.events[season] ?? [],
     };
   }, (r) => (r ? 300 : 15));
 }
