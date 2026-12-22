@@ -86,7 +86,7 @@ export async function renderConcept(season: number): Promise<string> {
     NAVRATING: 'aria-current="page"',
     FOOT: `<p>Every figure is read from FIRST&rsquo;s official event records, through the site&rsquo;s own database${D.asOf ? `, last event ${esc(longDate(D.asOf))}` : ''}. Team emblems are as FIRST publishes them; robot photographs are the teams&rsquo; own.</p>`,
     DATA: JSON.stringify({ ...D, hou: JSON.parse(hou!), winRate: D.leader?.winRate ?? [], awards: D.leader?.awards ?? [],
-      seasons: SEASONS.map((x) => ({ y: x.season, t: x.years, g: x.game })) })
+      seasons: SEASONS.map((x) => ({ y: x.season, t: x.years, g: x.game, l: x.logo })) })
       .replace(/</g, '\\u003c'),
   };
 
