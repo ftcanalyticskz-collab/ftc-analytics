@@ -443,9 +443,11 @@ thead th[aria-sort] .ar { opacity: 1; }
   display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
   font-size: 11.5px; font-weight: 600; color: var(--dim);
 }
-.rail-head .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); flex: none; }
+/* It read as a live indicator and was not one: this is a count of what
+   the list shows against the season, which is what a reader wants here. */
 
 .rail-list { list-style: none; margin: 0; padding: 0; }
+.rail-note { margin: 9px 0 2px; font-size: 12.5px; line-height: 1.45; color: var(--faint); }
 .rail-item { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .rail-when { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
 .rail-ev { display: flex; align-items: flex-start; gap: 8px; margin-top: 5px; }
@@ -455,12 +457,26 @@ thead th[aria-sort] .ar { opacity: 1; }
   display: flex; align-items: baseline; gap: 8px; margin-top: 7px;
   padding: 7px 9px; border-radius: 8px; background: var(--film-2);
 }
+/* The row says what it is: best at this event, who, and the measure. */
+.rail-top .best { flex: none; padding: 2px 6px; border-radius: 5px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--accent); background: rgba(235,98,99,.11); }
 .rail-top .no { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--dim); }
+/* The unit is said once, in the line above the list: repeating it on
+   every row cost the width the team names needed. */
 .rail-top .nm { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-top .v { margin-left: auto; font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.rail-top .v { margin-left: auto; white-space: nowrap; font-family: var(--mono); font-size: 13px; font-weight: 700; }
 
 .pulse { margin-top: 22px; }
-.pulse-bars { display: flex; align-items: flex-end; gap: 4px; height: 56px; margin-top: 12px; }
+/* The bars had no scale at all, so a hundred and sixteen events looked
+   the same as any other tall bar. The busiest day carries its own count. */
+.pulse-wrap { position: relative; margin-top: 14px; }
+.pulse-peak { position: absolute; top: -2px; left: 0; right: 0; pointer-events: none;
+  font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.pulse-bars { display: flex; align-items: flex-end; gap: 4px; height: 56px; }
+.pulse-bars span { position: relative; }
+.pulse-bars b { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 3px);
+  font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--muted); }
 .pulse-bars span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
 .pulse-bars i { display: block; width: 100%; height: 0; border-radius: 2px 2px 0 0; background: var(--s-auto);
   transition: height .9s cubic-bezier(.2,.78,.26,1); }
@@ -682,16 +698,24 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     </div>
 
     <aside data-enter>
+      <!-- "Just finished" named a list but described nothing in it: a
+           reader could not tell what the boxed team was doing there or
+           what the number beside it measured. The heading says what the
+           list is, the line under it says what each row holds, and each
+           row now says it again in miniature. -->
       <div class="rail-head">
-        <h3>Just finished</h3>
-        <span class="live"><i></i>to 21 Dec</span>
+        <h3>Events just finished</h3>
+        <span class="live">7 of 760</span>
       </div>
+      <p class="rail-note">The last events to be scored, each with the best robot that played it and its npOPR.</p>
       <ul class="rail-list" id="rail"></ul>
 
       <div class="pulse">
         <div class="rail-head"><h3>Events a day</h3></div>
-        <div class="pulse-bars" id="pulse" role="img"
+        <p class="rail-note">How many finished on each of the last ten days with any.</p>
+        <div class="pulse-wrap"><div class="pulse-bars" id="pulse" role="img"
              aria-label="Events finishing each day: 9 December one, 10 December six, 11 December two, 12 December 116, 13 December 20, 15 December one, 16 December three, 19 December 43, 20 December ten, 21 December two."></div>
+        </div>
         <div class="pulse-days" id="pulse-days"></div>
       </div>
     </aside>
@@ -829,6 +853,13 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   const count = document.getElementById('count');
   let key = 'np', desc = true, q = '';
 
+  /* 2026-12-05 is how the database keeps a date, not how anyone says one. */
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const when = (iso) => {
+    const [y, m, d] = iso.split('-');
+    return `${+d} ${MON[+m - 1]} ${y}`;
+  };
+
   const wr = (r) => (r.w + r.l + r.t) ? r.w / (r.w + r.l + r.t) : 0;
   const get = (r, k) => (k === 'wr' ? wr(r) : r[k]);
 
@@ -885,7 +916,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
             ${r.l ? `<i style="background:var(--crit);width:${(r.l / (r.w + r.l + r.t) * 100).toFixed(1)}%"></i>` : ''}
           </span>
         </td>
-        <td class="ev"><div class="n">${r.ev}</div><div class="d">${r.ed}</div></td>
+        <td class="ev"><div class="n">${r.ev}</div><div class="d">${when(r.ed)} &middot; best match ${r.mx}</div></td>
       </tr>`).join('');
   }
 
@@ -926,6 +957,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <span class="n">${e.e}</span>
       </div>
       <div class="rail-top">
+        <span class="best">Best</span>
         <span class="no">${e.n}</span>
         <span class="nm">${e.m}</span>
         <span class="v">${e.o.toFixed(1)}</span>
@@ -937,7 +969,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
      cannot see that reads every quiet day as the site being broken. */
   const P = D.pulse, pTop = Math.max(...P.map(d => d[1]));
   document.getElementById('pulse').innerHTML =
-    P.map(d => `<span title="${d[0]}: ${d[1]}"><i data-h="${(d[1] / pTop * 100).toFixed(1)}"></i></span>`).join('');
+    P.map(d => `<span title="${d[0]}: ${d[1]} events">${d[1] === pTop ? `<b>${d[1]}</b>` : ''}<i data-h="${(d[1] / pTop * 100).toFixed(1)}"></i></span>`).join('');
   document.getElementById('pulse-days').innerHTML =
     P.map((d, i) => `<span>${i % 3 === 0 ? d[0].split(' ')[0] : ''}</span>`).join('');
 
