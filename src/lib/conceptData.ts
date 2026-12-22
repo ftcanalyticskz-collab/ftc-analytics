@@ -74,6 +74,20 @@ const COUNTRY_NAME: Record<string, string> = { USA: 'United States' };
 
 type Row = Record<string, unknown>;
 
+/*
+ * Не больше трёх запросов главной разом. Пул базы -- пять соединений
+ * (connection_limit=5). Когда главная занимала все, проверка `SELECT 1`
+ * ждала в очереди дольше своих 3 с, сайт решал, что база лежит, и отдавал
+ * пустую страницу. Два соединения остаются проверке и остальным страницам.
+ */
+let busy = 0;
+const waiting: (() => void)[] = [];
+async function slot<T>(run: () => Promise<T>): Promise<T> {
+  if (busy >= 3) await new Promise<void>((r) => waiting.push(r));
+  busy++;
+  try { return await run(); } finally { busy--; waiting.shift()?.(); }
+}
+
 function within<T>(p: Promise<T>, ms = 8000): Promise<T | null> {
   return Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 }
@@ -83,7 +97,9 @@ export function getConceptData(season: number): Promise<ConceptData> {
   // Не успели досчитать места на Houston или прогресс -- держим такой ответ
   // 15 с, а не 5 минут, чтобы следующий заход получил полный.
   return cached(`concept:${season}`, 300, () => build(season),
-    (d) => (!d.empty && ((season === CURRENT_SEASON && !d.houston) || !d.progress) ? 15 : 300));
+    // Пустой ответ тоже держим коротко: чаще всего это база не ответила на
+    // проверку, а не сезон без данных, -- и пустая главная висела 5 минут.
+    (d) => (d.empty || (season === CURRENT_SEASON && !d.houston) || !d.progress ? 15 : 300));
 }
 
 async function build(season: number): Promise<ConceptData> {
@@ -93,7 +109,7 @@ async function build(season: number): Promise<ConceptData> {
     top: [], mt: [], rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
   };
   if (!db) return blank;
-  const q = <T = Row>(sql: string, ...args: unknown[]) => db.$queryRawUnsafe<T[]>(sql, ...args);
+  const q = <T = Row>(sql: string, ...args: unknown[]) => slot(() => db.$queryRawUnsafe<T[]>(sql, ...args));
 
   /*
    * Все запросы разом, а не по очереди: друг от друга они не зависят, а
@@ -232,7 +248,7 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
   return cached(`concept-all:${season}`, 300, async () => {
     const db = await liveDb();
     if (!db) return [];
-    const rows = await db.$queryRawUnsafe<Row[]>(
+    const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
       `WITH s AS (SELECT * FROM season_team_stats WHERE season = $1),
        best AS (SELECT DISTINCT ON ("teamNumber") * FROM s WHERE "npOpr" IS NOT NULL ORDER BY "teamNumber", "npOpr" DESC),
        agg AS (SELECT "teamNumber", SUM(wins) w, SUM(losses) l, SUM(ties) t, COUNT(*) e FROM s GROUP BY "teamNumber"),
@@ -244,7 +260,7 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
               a.w, a.l, a.t, a.e, ba.v ba, ba.ev bae, bv.v bv, bv.ev bve, uw.v uw, uw.ev uwe
          FROM best b JOIN agg a USING ("teamNumber")
          LEFT JOIN ba USING ("teamNumber") LEFT JOIN bv USING ("teamNumber") LEFT JOIN uw USING ("teamNumber")
-        ORDER BY b."npOpr" DESC`, season);
+        ORDER BY b."npOpr" DESC`, season));
     return rows.map((r, i) => ({
       r: i + 1, n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null),
       s: (r.state as string | null) ?? null, ct: (r.city as string | null) ?? null,
@@ -258,7 +274,7 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
       bv: r.bv == null ? null : round1(r.bv as number), bve: r.bve === r.eventName ? null : ((r.bve as string | null) ?? null),
       uw: r.uw == null ? 0 : num(r.uw), uwe: r.uwe === r.eventName ? null : ((r.uwe as string | null) ?? null),
     }));
-  });
+  }, (rows) => (rows.length ? 300 : 15));
 }
 
 /** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
@@ -266,9 +282,9 @@ export function getConceptMatches(season: number, page: number): Promise<{ rows:
   return cached(`concept-mt:${season}:${page}`, 300, async () => {
     const db = await liveDb();
     if (!db) return { rows: [], total: 0 };
-    const [total] = await db.$queryRawUnsafe<Row[]>(
-      `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0`, season);
-    const rows = await db.$queryRawUnsafe<Row[]>(
+    const [total] = await slot(() => db.$queryRawUnsafe<Row[]>(
+      `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0`, season));
+    const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT m.*, o."npPoints" opp FROM (
          SELECT * FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0
           ORDER BY "npPoints" DESC, "eventCode", "matchKey" LIMIT 10 OFFSET $2) m
@@ -277,7 +293,7 @@ export function getConceptMatches(season: number, page: number): Promise<{ rows:
           WHERE o.season = m.season AND o."eventCode" = m."eventCode" AND o.alliance <> m.alliance
             AND regexp_replace(o."matchKey", ':[a-z]+$', '') = regexp_replace(m."matchKey", ':[a-z]+$', '')
           LIMIT 1) o ON true
-       ORDER BY m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * 10);
+       ORDER BY m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * 10));
     return { rows: rows.map(toMatch), total: num(total?.n ?? 0) };
   });
 }

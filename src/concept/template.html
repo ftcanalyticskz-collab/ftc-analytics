@@ -389,62 +389,55 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
  * seconds owes the reader a way to stop it. It also stops on hover, on
  * focus, and under reduced motion.
  * ==================================================================== */
-.ticker { position: relative; z-index: 3; margin-top: 46px;
-  border-top: 1px solid var(--line); padding-top: 16px; }
-.tick-head { display: flex; align-items: center; gap: 12px; margin-bottom: 7px; }
-.tick-head h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+/* Чемпионат: шесть карточек дивизионов, а не бегущая строка. В строке
+   дивизион и роль приходилось вычитывать мелким шрифтом в каждой плашке;
+   здесь дивизион -- заголовок, места -- номера, победители -- свой блок. */
+.ticker { position: relative; z-index: 3; margin-top: 46px; border-top: 1px solid var(--line); padding-top: 18px; }
+.tick-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.tick-head h2 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
 .tick-head .sub { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
 .tick-head .sp { flex: 1; }
+.tick-nav { display: flex; gap: 6px; align-self: center; }
 .hold {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-width: 44px; min-height: 44px; padding: 0 11px;
-  border: 1px solid var(--line); border-radius: 9px; background: var(--film-1);
-  color: var(--dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-  transition: background .16s ease, color .16s ease, border-color .16s ease;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 9px; background: var(--film-1);
+  color: var(--dim); font: inherit; font-size: 16px; cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease, transform .12s ease;
 }
-.hold:hover { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
-
-.tick-note { margin: 0 0 12px; font-size: 12.5px; color: var(--faint); }
-.tick-win { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
-.tick-run { display: flex; gap: 10px; width: max-content; animation: roll 62s linear infinite; }
-.tick-win:hover .tick-run, .tick-win:focus-within .tick-run, .ticker[data-hold] .tick-run { animation-play-state: paused; }
-@keyframes roll { to { transform: translateX(-50%); } }
-
-.chip { display: flex; align-items: center; gap: 10px; flex: none;
-  padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 11px;
-  background: rgba(14,16,17,.72); backdrop-filter: blur(10px);
-  transition: border-color .18s ease, background .18s ease, transform .18s ease; }
-.chip:hover { border-color: var(--line-2); background: rgba(20,23,24,.9); transform: translateY(-2px); }
-.chip .cr { width: 32px; height: 32px; flex: none; border-radius: 8px; overflow: hidden;
-  border: 1px solid var(--line); background: var(--film-2); }
-.chip .cr img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.chip .cr.mono { display: grid; place-items: center; font-family: var(--mono); font-size: 10px;
-  font-weight: 700; color: var(--faint); }
-.chip > span:nth-of-type(2) { flex: none; width: max-content; }
-.chip .nm { display: block; width: max-content; font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.chip .un { display: flex; flex: none; align-items: center; gap: 5px; margin-top: 2px;
-  font-family: var(--mono); font-size: 11px; color: var(--faint); white-space: nowrap; }
-.chip .un img { width: 14px; height: auto; border-radius: 2px; display: block; }
-.chip .aw { flex: none; width: max-content; margin-left: 2px; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
-  font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.chip /* Награда всего чемпионата, а не дивизиона.
-   Эти три команды выиграли не Росс и не Лавлейс, а весь мир: Inspire
-   всего первенства и победивший альянс. Подписывать их дивизионом
-   значило занижать то, что они взяли. Проверено по FTCCMP1 за сезон
-   2025-26 в API самой FIRST. */
-.aw.x {
-  color: #f0c552; background: rgba(224, 184, 74, .13);
-  border: 1px solid rgba(224, 184, 74, .3);
-}
-.aw.i { color: #f0d08a; background: rgba(240,208,138,.1); }
-.chip .aw.w { color: var(--accent); background: rgba(235,98,99,.11); }
-
-@media (prefers-reduced-motion: reduce) {
-  .tick-run { animation: none; }
-  .tick-win { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
-}
-@media (max-width: 700px) { .ticker { margin-top: 40px; } .tick-head .sub { display: none; } }
+.hold:hover:not(:disabled) { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
+.hold:active:not(:disabled) { transform: translateY(1px); }
+.hold:disabled { opacity: .34; cursor: default; }
+.tick-note { margin: 4px 0 14px; font-size: 12.5px; color: var(--faint); }
+.tick-note .g { color: #f0c552; font-weight: 700; }
+.dvs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(268px, calc((100% - 36px) / 4));
+  gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; }
+.dvs::-webkit-scrollbar { display: none; }
+.dv { scroll-snap-align: start; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: rgba(14,16,17,.78); backdrop-filter: blur(10px);
+  transition: border-color .18s ease, transform .18s ease; }
+.dv:hover { border-color: var(--line-2); transform: translateY(-2px); }
+.dv.gold { border-color: rgba(224,184,74,.42); background: linear-gradient(180deg, rgba(224,184,74,.08), rgba(14,16,17,.78) 46%); }
+.dv-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dv-h h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+.dv-h h3 small { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--faint); letter-spacing: .02em; }
+.dv-lab { margin: 2px 0 0; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.dv ol, .dv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dv li { display: grid; grid-template-columns: 20px 26px 1fr auto; align-items: center; gap: 8px; min-height: 30px; }
+.dv .win li { grid-template-columns: 26px 1fr auto; }
+.dv .pl { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--faint); text-align: center; }
+.dv .pl.p1 { color: #f0d08a; }
+.dv .cr { width: 26px; height: 26px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); background: var(--film-2); }
+.dv .cr img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dv .who { min-width: 0; }
+.dv .nm { display: block; font-size: 13px; font-weight: 700; letter-spacing: -.01em; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+.dv a.nm:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dv .un { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+.dv .un img { width: 13px; height: auto; border-radius: 2px; }
+.aw { padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.aw.x { color: #f0c552; background: rgba(224,184,74,.13); border: 1px solid rgba(224,184,74,.3); }
+@media (max-width: 700px) { .ticker { margin-top: 40px; } .tick-head .sub { display: none; } .tick-nav { display: none; }
+  .dvs { grid-auto-columns: 84%; } }
 
 /* ==================================================================== *
  * The table: rows on the canvas, not in a box.
@@ -906,15 +899,14 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <h2>FIRST Championship</h2>
           <span class="sub">DECODE &middot; 2025-26 &middot; Houston, April 2026</span>
           <span class="sp"></span>
-          <button class="hold" id="hold" type="button" aria-pressed="false">Pause</button>
+          <div class="tick-nav">
+            <button class="hold" id="dv-prev" type="button" aria-label="Previous divisions">&larr;</button>
+            <button class="hold" id="dv-next" type="button" aria-label="Next divisions">&rarr;</button>
+            <button class="hold" id="dv-play" type="button" aria-pressed="false" aria-label="Pause the carousel">&#10074;&#10074;</button>
+          </div>
         </div>
-        <!-- The strip named an event and left the reader to guess why these
-             eighteen teams and not any others. It says so now, in the same
-             place and the same words as the side list does. -->
-        <p class="tick-note">Every division&rsquo;s Inspire Award, first to third, and the alliance that won it. World titles are marked in gold.</p>
-        <div class="tick-win">
-          <ul class="tick-run" id="tickrun"></ul>
-        </div>
+        <p class="tick-note">Six divisions. In each, the Inspire Award first to third and the alliance that won it. <span class="g">Gold</span> marks a world title.</p>
+        <div class="dvs" id="dvs"></div>
       </div>
     </div>
   </section>
@@ -1069,33 +1061,50 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   const who = (n) => `/en/${D.season}/teams/${n}`;
   const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
 
-  const chip = (t) => `
-    <li class="chip">
-      <span class="cr"><img src="${logo(t.n, t.g)}" alt="" width="32" height="32" loading="lazy"></span>
-      <span>
-        <span class="nm">${t.m}</span>
-        <span class="un">
-          ${t.c ? `<img src="/flags/${t.c}-40.png" alt="" width="14" height="10" loading="lazy">` : ''}
-          ${t.n} &middot; ${t.d} Division${t.w ? ` &middot; ${t.k}` : ''}
-        </span>
-      </span>
-      <span class="aw ${t.w ? 'x' : t.k.startsWith('Inspire') ? 'i' : 'w'}">${t.w ?? t.k}</span>
-    </li>`;
-
-  /* The strip is written twice, so the loop meets itself with no gap. The
-     copy is hidden from a screen reader, which would otherwise read every
-     team's name a second time. */
-  document.getElementById('tickrun').innerHTML =
-    D.hou.map(chip).join('') +
-    `<li aria-hidden="true" style="display:contents">${D.hou.map(chip).join('')}</li>`;
-
-  const tick = document.getElementById('tick'), hold = document.getElementById('hold');
-  hold.addEventListener('click', () => {
-    const held = tick.hasAttribute('data-hold');
-    tick.toggleAttribute('data-hold', !held);
-    hold.setAttribute('aria-pressed', String(!held));
-    hold.textContent = held ? 'Pause' : 'Play';
+  /* Чемпионат прошлого сезона: профиль команды -- того же сезона. */
+  const who25 = (n) => `/en/2025/teams/${n}`;
+  const flagI = (t) => t.c ? `<img src="/flags/${t.c}-40.png" alt="" width="13" height="9" loading="lazy">` : '';
+  const crest = (t) => `<span class="cr"><img src="${logo(t.n, t.g)}" alt="" width="26" height="26" loading="lazy"></span>`;
+  const gold = (t) => t.w ? `<span class="aw x">${t.w}</span>` : '';
+  const divs = [...new Set(D.hou.map((t) => t.d))].map((d) => {
+    const all = D.hou.filter((t) => t.d === d);
+    return { d, insp: all.filter((t) => t.k.startsWith('Inspire')), win: all.filter((t) => t.k.startsWith('Division')) };
   });
+  document.getElementById('dvs').innerHTML = divs.map(({ d, insp, win }) => `
+    <article class="dv${win.some((t) => t.w) || insp.some((t) => t.w) ? ' gold' : ''}">
+      <div class="dv-h"><h3>${d}<small>Division</small></h3>${win.some((t) => t.w) ? '<span class="aw x">World champions</span>' : ''}</div>
+      <p class="dv-lab">Inspire Award</p>
+      <ol>${insp.map((t, i) => `
+        <li><span class="pl${i === 0 ? ' p1' : ''}">${i + 1}</span>${crest(t)}
+          <span class="who"><a class="nm" href="${who25(t.n)}">${t.m}</a><span class="un">${flagI(t)}${t.n}</span></span>${gold(t)}</li>`).join('')}
+      </ol>
+      <p class="dv-lab">Won the division</p>
+      <ul class="win">${win.map((t) => `
+        <li>${crest(t)}
+          <span class="who"><a class="nm" href="${who25(t.n)}">${t.m}</a><span class="un">${flagI(t)}${t.n} &middot; ${t.k === 'Division captain' ? 'captain' : 'pick'}</span></span>${win.every((x) => x.w) ? '' : gold(t)}</li>`).join('')}
+      </ul>
+    </article>`).join('');
+  const dvs = document.getElementById('dvs'), dvPrev = document.getElementById('dv-prev'), dvNext = document.getElementById('dv-next');
+  const dvEdge = () => { dvPrev.disabled = dvs.scrollLeft < 4; };
+  // Карусель: по карточке каждые 3.5 с, с последней -- на первую. Стоит,
+  // пока на ней курсор или фокус, после паузы кнопкой и при reduced motion.
+  const atEnd = () => dvs.scrollLeft + dvs.clientWidth > dvs.scrollWidth - 4;
+  const dvStep = (dir) => (dir > 0 && atEnd())
+    ? dvs.scrollTo({ left: 0, behavior: calm ? 'auto' : 'smooth' })
+    : dvs.scrollBy({ left: dir * (dvs.querySelector('.dv').offsetWidth + 12), behavior: calm ? 'auto' : 'smooth' });
+  const dvPlay = document.getElementById('dv-play');
+  let dvHeld = calm, dvOver = false;
+  const dvShow = () => { dvPlay.setAttribute('aria-pressed', String(dvHeld)); dvPlay.setAttribute('aria-label', dvHeld ? 'Play the carousel' : 'Pause the carousel'); dvPlay.innerHTML = dvHeld ? '&#9654;' : '&#10074;&#10074;'; };
+  dvShow();
+  setInterval(() => { if (!dvHeld && !dvOver && !document.hidden) dvStep(1); }, 3500);
+  ['pointerenter', 'focusin'].forEach((e) => dvs.addEventListener(e, () => { dvOver = true; }));
+  ['pointerleave', 'focusout'].forEach((e) => dvs.addEventListener(e, () => { dvOver = false; }));
+  dvPlay.addEventListener('click', () => { dvHeld = !dvHeld; dvShow(); });
+  dvPrev.addEventListener('click', () => dvStep(-1));
+  dvNext.addEventListener('click', () => dvStep(1));
+  dvs.addEventListener('scroll', dvEdge, { passive: true });
+  addEventListener('resize', dvEdge);
+  dvEdge();
 
   /* --- the table ----------------------------------------------------- */
   const body = document.getElementById('rows');
