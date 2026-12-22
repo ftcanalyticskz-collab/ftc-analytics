@@ -310,15 +310,41 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
 /* ==================================================================== *
  * The table: rows on the canvas, not in a box.
  * ==================================================================== */
-.scroll { overflow-x: auto; }
+/* No scrollbar.
+ *
+ * The browser's own bar is a light slab across a near-black page and it
+ * sat under the table like a seam. It is gone. What replaces it is the
+ * thing the bar was really for: when the table runs past its pane, the
+ * edge it runs past fades, and the fade goes when there is nothing more
+ * to see. A pane that scrolls with no sign at all is worse than an ugly
+ * bar, so the sign stays -- it is just no longer a slab.
+ *
+ * At 1440 the table fits and nothing fades. This is for narrow screens,
+ * where nine columns cannot fit however they are set.
+ */
+.scroll { overflow-x: auto; position: relative; }
+.scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.scroll { scrollbar-width: none; -ms-overflow-style: none; }
+
+.scroll-wrap { position: relative; }
+.scroll-wrap::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 56px;
+  pointer-events: none; opacity: 0; transition: opacity .22s ease;
+  background: linear-gradient(90deg, transparent, var(--canvas));
+}
+.scroll-wrap[data-more]::after { opacity: 1; }
+
+.tick-win { scrollbar-width: none; }
+.tick-win::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 table { width: 100%; border-collapse: collapse; }
 thead th {
-  text-align: left; padding: 0 12px 9px;
+  text-align: left; padding: 0 10px 10px;
   font-size: 11.5px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase;
   color: var(--faint); border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 thead th.r { text-align: right; }
-tbody td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody td { padding: 14px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tbody tr { transition: background .16s ease; }
 tbody tr:hover { background: var(--film-1); }
 
@@ -338,7 +364,9 @@ thead th[aria-sort] .ar { opacity: 1; }
 
 /* The number and its bar in one cell, as a ranking site draws it: the bar is
    read against the column's own best, so columns never imply each other. */
-.num { text-align: right; width: 86px; white-space: nowrap; }
+/* Every measure column is the same width, so the numbers down the table
+   form one rhythm rather than four ragged ones. */
+.num { text-align: right; width: 92px; white-space: nowrap; }
 .num b { font-family: var(--mono); font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .num .rule { margin-top: 5px; height: 2px; border-radius: 2px; background: var(--film-2); overflow: hidden; }
 .num .rule i { display: block; height: 100%; width: 0; border-radius: 2px; }
@@ -371,7 +399,7 @@ thead th[aria-sort] .ar { opacity: 1; }
 /* The flag sits with the name, where a reader looks for it, rather than in
    a column of its own: a column cost 70px the table did not have once the
    rail took its place beside it. */
-.team { min-width: 190px; }
+.team { min-width: 178px; width: 1%; }
 .team .nm { font-size: 15px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .team .no { margin-top: 3px; }
 
@@ -388,12 +416,12 @@ thead th[aria-sort] .ar { opacity: 1; }
 .mini { display: flex; gap: 2px; height: 6px; width: 128px; }
 .mini i { display: block; height: 100%; width: 0; border-radius: 1px; }
 
-.rec { white-space: nowrap; text-align: right; }
+.rec { white-space: nowrap; text-align: right; width: 84px; }
 .rec b { font-family: var(--mono); font-size: 14px; font-weight: 700; }
 .rec .bar { margin: 6px 0 0 auto; display: flex; gap: 2px; height: 2px; width: 72px; }
 .rec .bar i { display: block; height: 100%; border-radius: 2px; width: 0; }
 
-.ev { min-width: 168px; }
+.ev { min-width: 150px; }
 .ev .n { font-size: 14px; color: var(--muted); }
 .ev .d { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-top: 2px; }
 
@@ -407,7 +435,7 @@ thead th[aria-sort] .ar { opacity: 1; }
  * site with on a Sunday evening. The rail is that second question, and it
  * is why the page stops reading as a report.
  * ==================================================================== */
-.with-rail { display: grid; grid-template-columns: minmax(0,1fr) 296px; gap: 32px; align-items: start; }
+.with-rail { display: grid; grid-template-columns: minmax(0,1fr) 280px; gap: 28px; align-items: start; }
 
 .rail-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 .rail-head h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
@@ -531,8 +559,12 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       <div class="open-grid" data-enter>
         <div>
           <p class="eyebrow"><i></i>BioBuzz &middot; 2026-27 season</p>
-          <h1>Six thousand teams,<br>one order.</h1>
-          <p class="lede">Every FTC team with a scored match this season, ranked by penalty-free OPR. Read from FIRST&rsquo;s own event records on 21 December 2026.</p>
+          <!-- The headline named no category: a reader landing cold could not
+               tell what was being ranked or by whom. It says that now, and the
+               line under it finally explains npOPR, which the whole page is
+               ordered on and which nothing on it defined. -->
+          <h1>Every FTC team,<br>ranked.</h1>
+          <p class="lede">Ordered on penalty-free OPR: the points a robot adds to its alliance across a whole event, with penalties taken back out. Read from FIRST&rsquo;s own event records on 21 December 2026.</p>
 
           <dl class="counters">
             <div class="counter">
@@ -617,7 +649,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       <span class="note">Top 30 of 6,351</span>
     </div>
     <div class="with-rail">
-    <div class="scroll">
+    <div class="scroll-wrap" id="swrap">
+    <div class="scroll" id="sbox">
       <div class="tools">
         <label class="find">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -629,7 +662,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       </div>
       <table>
         <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
-          The thirty highest penalty-free OPR figures of the 2026-27 BioBuzz season, with each team&rsquo;s phase split, best match, record and the event the figure comes from. Every measure column can be sorted.
+          The thirty highest penalty-free OPR figures of the 2026-27 BioBuzz season, with each team&rsquo;s phase split, record, best match and the event the figure comes from. Every measure column can be sorted.
         </caption>
         <thead>
           <tr id="head">
@@ -639,13 +672,13 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
             <th class="r s" data-k="au" tabindex="0" role="button">Auto<span class="ar">&#9660;</span></th>
             <th class="r s" data-k="te" tabindex="0" role="button">Driver<span class="ar">&#9660;</span></th>
             <th class="r s" data-k="en" tabindex="0" role="button">End<span class="ar">&#9660;</span></th>
-            <th class="r s" data-k="mx" tabindex="0" role="button">Best<span class="ar">&#9660;</span></th>
             <th class="r s" data-k="wr" tabindex="0" role="button">Record<span class="ar">&#9660;</span></th>
             <th>Best event</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
       </table>
+    </div>
     </div>
 
     <aside data-enter>
@@ -820,7 +853,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       ? `${D.top.length} teams` : `${list.length} of ${D.top.length}`;
 
     if (!list.length) {
-      body.innerHTML = `<tr><td colspan="9" class="none">No team here matches &ldquo;${text}&rdquo;.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="8" class="none">No team here matches &ldquo;${text}&rdquo;.</td></tr>`;
       return;
     }
 
@@ -845,7 +878,6 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         ${cell(r, 'au', 'var(--s-auto)', true)}
         ${cell(r, 'te', 'var(--s-tele)', true)}
         ${cell(r, 'en', 'var(--s-end)', true)}
-        ${cell(r, 'mx', 'var(--line-2)', true)}
         <td class="rec">
           <b style="color:${r.l === 0 ? 'var(--good)' : 'var(--ink)'}">${r.w}&ndash;${r.l}${r.t ? '&ndash;' + r.t : ''}</b>
           <span class="bar">
@@ -856,6 +888,13 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <td class="ev"><div class="n">${r.ev}</div><div class="d">${r.ed}</div></td>
       </tr>`).join('');
   }
+
+  /* The edge fades only while there is more table to the right of it. */
+  const swrap = document.getElementById('swrap'), sbox = document.getElementById('sbox');
+  const edge = () => swrap.toggleAttribute('data-more',
+    sbox.scrollWidth - sbox.clientWidth - sbox.scrollLeft > 2);
+  sbox.addEventListener('scroll', edge, { passive: true });
+  addEventListener('resize', edge);
 
   function sortBy(k) {
     /* A first click on a new column sorts it high to low, which is what a
@@ -874,8 +913,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sortBy(th.dataset.k); }
     });
   }
-  find.addEventListener('input', () => { q = find.value; draw(); });
+  find.addEventListener('input', () => { q = find.value; draw(); edge(); });
   draw();
+  edge();
 
   /* --- the rail: the weekend just gone ------------------------------ */
   document.getElementById('rail').innerHTML = D.latest.map((e) => `
