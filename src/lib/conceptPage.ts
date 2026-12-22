@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getConceptCountries, getConceptData, type ConceptData } from './conceptData';
+import { getConceptCountries, getConceptData, getConceptTeam, type ConceptData } from './conceptData';
 import { SEASONS, seasonInfo } from './seasons';
 
 /**
@@ -261,6 +261,135 @@ ${shared}
       el.textContent = Math.round(to * e).toLocaleString('en-US'); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
+</script>
+</body>
+</html>`;
+}
+
+/** Профиль команды в дизайне главной. null -- такой команды в сезоне нет. */
+export async function renderTeam(season: number, team: number): Promise<string | null> {
+  load();
+  const info = seasonInfo(season);
+  const P = await getConceptTeam(season, team);
+  if (!P) return null;
+  const r = P.row;
+  const fill: Record<string, string> = {
+    TITLE: esc(`${P.m} · Team ${P.n} — FTC Analytics ${info.years}`),
+    DESC: esc(`${P.m}, FIRST Tech Challenge team ${P.n}: world rank, penalty-free OPR, every event and match of the ${info.years} season, and its history.`),
+    PICK: pick(season, `teams/${team}`), SEASON: String(season), NAVRATING: 'aria-current="page"',
+  };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  const head = t.slice(0, t.indexOf('<main id="main">'));
+  const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
+  const flagImg = (c: string | null) => (c ? `<img src="/flags/${c}-40.png" alt="" width="20" height="14">` : '');
+  const where = [P.city, P.state, P.country].filter(Boolean).map((x) => esc(x)).join(', ');
+  const chip = (place: number | null, of: number, label: string) => place
+    ? `<div class="tp-rk"><b>#${n0(place)}</b><span>${label}</span><small>of ${n0(of)}</small></div>` : '';
+  const games = r ? r.w + r.l + r.t : 0;
+  const pct = (v: number) => (r && r.np > 0 ? ((v / r.np) * 100).toFixed(1) : '0');
+  const shot = P.photo
+    ? `<img src="${P.photo}" alt="Team ${P.n}'s robot" width="1440" height="1440">`
+    : `<img src="${logo(P.n, P.g)}" alt="${esc(P.m)} team logo" width="240" height="240" style="object-fit:contain;padding:14%;background:rgba(255,255,255,.03)">`;
+  const ig = P.instagram ? `<a class="ig" href="${esc(P.instagram)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(P.m)} on Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect><circle cx="12" cy="12" r="4.2"></circle><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle></svg></a>` : '';
+  const card = r ? `<article class="lead-card">
+          <div class="lead-shot">${shot}${r.r <= 10 ? `<span class="lead-rank">#${r.r} in world</span>` : ''}${ig}</div>
+          <div class="lead-body" style="margin-top:-22px">
+            <div class="lead-figure"><span class="v" data-count="${r.np}" data-dec="1">${r.np.toFixed(1)}</span><span class="k">npOPR &middot; best event</span></div>
+            <div class="stack" role="img" aria-label="Penalty-free OPR by phase: autonomous ${r.au}, driver-controlled ${r.te}, endgame ${r.en}">
+              <i class="grow" style="background:var(--s-auto)" data-w="${pct(r.au)}"></i><i class="grow" style="background:var(--s-tele)" data-w="${pct(r.te)}"></i><i class="grow" style="background:var(--s-end)" data-w="${pct(r.en)}"></i>
+            </div>
+            <div class="legend">
+              <span><i class="sw" style="background:var(--s-auto)"></i>Auto <b>${r.au}</b></span>
+              <span><i class="sw" style="background:var(--s-tele)"></i>TeleOp <b>${r.te}</b></span>
+              <span><i class="sw" style="background:var(--s-end)"></i>Endgame <b>${r.en}</b></span>
+            </div>
+            <p class="lead-foot">${esc(r.ev)}${r.ed ? ` &middot; ${esc(longDate(r.ed))}` : ''}</p>
+          </div>
+        </article>` : `<article class="lead-card lead-empty"><p class="le-tag">This season</p><p class="le-h">No scored match yet</p>
+          <p class="le-p">${esc(P.m)} has events listed below, but no penalty-free OPR yet.</p></article>`;
+  const stat = (k: string, v: string, sub = '') => `<div class="tp-st"><dt>${k}</dt><dd>${v}</dd>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const stats = `<dl class="tp-stats">
+      ${stat('Events', String(P.events.length))}
+      ${stat('Record', r ? `<span style="color:${r.l === 0 && games ? 'var(--good)' : 'var(--ink)'}">${r.w}&ndash;${r.l}${r.t ? '&ndash;' + r.t : ''}</span>` : '&ndash;', 'qualification')}
+      ${stat('Win rate', games ? `${Math.round((r!.w / games) * 100)}%` : '&ndash;', games ? `of ${games} qualification` : '')}
+      ${stat('Best match', r?.mx != null ? String(r.mx) : '&ndash;', 'penalty-free')}
+      ${stat('Average', r?.avg != null ? String(r.avg) : '&ndash;', 'at best event')}
+    </dl>`;
+  const team1 = (x: { n: number; m: string; g: string | null }) =>
+    `<a class="tp-mt" href="/en/${season}/teams/${x.n}" title="${esc(x.m)}"><img src="${logo(x.n, x.g)}" alt="" width="20" height="20" loading="lazy"><span>${esc(x.m)}</span></a>`;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const short = (iso: string | null) => (iso ? `${+iso.slice(8, 10)} ${MON[+iso.slice(5, 7) - 1]}` : '');
+  const events = P.events.map((e, i) => `
+      <details class="tp-ev" style="--i:${i}"${i === P.events.length - 1 ? ' open' : ''}>
+        <summary>
+          <span class="tp-d">${short(e.start)}</span>
+          <span class="tp-n" title="${esc(e.name)}">${esc(e.name)}</span>
+          <span class="tp-c"><small>Rank</small><b>${e.rank ?? '&ndash;'}</b></span>
+          <span class="tp-c"><small>Record</small><b class="${e.l === 0 && e.w ? 'g' : ''}">${e.w}&ndash;${e.l}${e.t ? '&ndash;' + e.t : ''}</b></span>
+          <span class="tp-c"><small>npOPR</small><b>${e.np ?? '&ndash;'}</b></span>
+          <span class="tp-c"><small>Best</small><b>${e.mx ?? '&ndash;'}</b></span>
+          <svg class="tp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        </summary>
+        ${e.matches.length ? `<ol class="tp-ms">${e.matches.map((m) => `
+          <li class="${m.res === 'W' ? 'w' : m.res === 'L' ? 'l' : ''}">
+            <span class="tp-no">${m.no}</span>
+            <span class="tp-res">${m.res ?? '&ndash;'}</span>
+            <span class="tp-sc"><b>${m.tot ?? m.p}</b><i>:</i>${m.opp ?? '&ndash;'}</span>
+            <span class="tp-with">${m.with.map(team1).join('') || '<span class="tp-solo">&ndash;</span>'}</span>
+            <span class="tp-vs"><i>vs</i>${m.vs.map(team1).join('')}</span>
+          </li>`).join('')}</ol>` : '<p class="tp-none">Match list for this event is not loaded yet.</p>'}
+      </details>`).join('');
+  // Награды: одинаковые -- одной плашкой с числом.
+  const awardChips = (list: string[]) => {
+    const m = new Map<string, number>();
+    for (const a of list) m.set(a, (m.get(a) ?? 0) + 1);
+    return [...m].map(([a, k]) => `<span class="tp-aw${/^Inspire/.test(a) ? ' i' : /Winning Alliance/.test(a) ? ' w' : ''}">${esc(a)}${k > 1 ? ` <b>&times;${k}</b>` : ''}</span>`).join('');
+  };
+  const career = P.career.filter((c) => c.events > 0 || c.w + c.l + c.t > 0);
+  const seasons = career.length ? `
+    <section class="wrap tp-sec">
+      <div class="sec-head"><h2>Seasons</h2><span class="rule"></span><span class="note">${career.length} seasons on record</span></div>
+      <div class="tp-ss">${career.slice().reverse().map((c, i) => {
+        const g = c.w + c.l + c.t, wr = g ? (c.w / g) * 100 : 0;
+        return `<div class="tp-s" style="--i:${i}">
+          <span class="tp-sy">${esc(seasonInfo(c.season).years)}<small>${esc(seasonInfo(c.season).game)}</small></span>
+          <span class="tp-sr"><b>${c.w}&ndash;${c.l}${c.t ? '&ndash;' + c.t : ''}</b><span class="tp-bar"><i style="--w:${wr.toFixed(1)}%"></i></span><small>${Math.round(wr)}% won &middot; ${c.events} events${c.peak ? ` &middot; best rank ${c.peak}` : ''}</small></span>
+          <span class="tp-sa">${c.awards.length ? awardChips(c.awards) : '<span class="tp-none">No awards</span>'}</span>
+        </div>`; }).join('')}
+      </div>
+    </section>` : '';
+  const body = `
+    <section class="tp-o">
+      <div class="wrap tp-grid">
+        <div>
+          <a class="tp-back" href="/en/${season}/rating">&larr; World rankings</a>
+          <p class="eyebrow"><i></i>Team ${P.n} &middot; ${esc(info.game)} ${esc(info.years)}</p>
+          <div class="tp-id">
+            <span class="tp-crest"><img src="${logo(P.n, P.g)}" alt="${esc(P.m)} team logo" width="72" height="72"></span>
+            <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>
+          </div>
+          <p class="tp-where">${flagImg(P.c)}${where}</p>
+          <div class="tp-rks">${chip(P.rank.world, P.rank.worldOf, 'World')}${chip(P.rank.country, P.rank.countryOf, esc(P.country ?? 'Country'))}${chip(P.rank.state, P.rank.stateOf, esc(P.state ?? 'State'))}</div>
+        </div>
+        ${card}
+      </div>
+    </section>
+    <section class="wrap tp-sec">${stats}</section>
+    <section class="wrap tp-sec">
+      <div class="sec-head"><h2>Events this season</h2><span class="rule"></span><span class="note">${P.events.length} events &middot; ${P.events.reduce((a, e) => a + e.matches.length, 0)} matches</span></div>
+      <div class="tp-evs">${events || '<p class="tp-none">No events this season yet.</p>'}</div>
+    </section>
+    ${seasons}`;
+  return `${head}<main id="main">${body}</main>
+${shared}
+<script>
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
+    const to = +el.dataset.count, dp = +(el.dataset.dec || 0), t0 = performance.now();
+    const step = (now) => { const k = Math.min(1, (now - t0) / 1000), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = (to * e).toFixed(dp); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  setTimeout(() => document.querySelectorAll('.grow').forEach((g, i) => setTimeout(() => { g.style.width = g.dataset.w + '%'; }, i * 120)), 250);
 </script>
 </body>
 </html>`;

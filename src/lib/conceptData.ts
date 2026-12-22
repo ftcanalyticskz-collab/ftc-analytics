@@ -359,3 +359,82 @@ export function getConceptCountries(season: number): Promise<ConceptCountry[]> {
     }));
   }, (r) => (r.length ? 300 : 15));
 }
+
+/* ---------------------------------------------------------------------- *
+ * Профиль команды.
+ * ---------------------------------------------------------------------- */
+type Mini = { n: number; m: string; g: string | null };
+export interface ConceptTeamMatch {
+  no: string; side: string; p: number; tot: number | null; opp: number | null;
+  res: 'W' | 'L' | 'T' | null; with: Mini[]; vs: Mini[];
+}
+export interface ConceptTeamEvent {
+  code: string; name: string; start: string | null; rank: number | null; w: number; l: number; t: number;
+  np: number | null; au: number | null; te: number | null; en: number | null; mx: number | null; avg: number | null;
+  matches: ConceptTeamMatch[];
+}
+export interface ConceptTeamPage {
+  n: number; m: string; city: string | null; state: string | null; country: string | null; c: string | null; g: string | null;
+  photo: string | null; instagram: string | null;
+  row: ConceptTeamFull | null;
+  rank: { world: number; worldOf: number; country: number; countryOf: number; state: number | null; stateOf: number };
+  events: ConceptTeamEvent[];
+  career: { season: number; events: number; w: number; l: number; t: number; peak: number | null; awards: string[] }[];
+}
+
+export function getConceptTeam(season: number, team: number): Promise<ConceptTeamPage | null> {
+  return cached(`concept-team:${season}:${team}`, 300, async () => {
+    const db = conceptDb();
+    if (!db) return null;
+    const [all, evs, ms, past] = await Promise.all([
+      getConceptTeamsAll(season),
+      slot(() => db.$queryRawUnsafe<Row[]>(
+        `SELECT "eventCode", "eventName", "eventStart", name, city, state, country, rank, wins, losses, ties,
+                "npOpr", "autoOpr", "teleOpr", "endgameOpr", "npMax", "npAvg"
+           FROM season_team_stats WHERE season = $1 AND "teamNumber" = $2 ORDER BY "eventStart", "eventCode"`, season, team)),
+      slot(() => db.$queryRawUnsafe<Row[]>(
+        `SELECT "eventCode", "matchKey", level, "matchNumber", series, alliance, "npPoints", "totalPoints", "opponentTotal", teams, opponents
+           FROM season_match_stats WHERE season = $1 AND teams::jsonb @> $2::jsonb
+          ORDER BY "eventCode", level DESC, series, "matchNumber"`, season, JSON.stringify([{ number: team }]))),
+      db.teamCareerSeason.findMany({ where: { teamNumber: team }, orderBy: { season: 'asc' } }).catch(() => []),
+    ]);
+    const me = evs[0];
+    const row = all.find((r) => r.n === team) ?? null;
+    if (!me && !row) return null;
+    const mini = (j: unknown): Mini[] => ((j as T) ?? []).map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) }));
+    const byEvent = new Map<string, ConceptTeamMatch[]>();
+    for (const m of ms) {
+      const lvl = String(m.level);
+      const tot = m.totalPoints == null ? null : num(m.totalPoints), opp = m.opponentTotal == null ? null : num(m.opponentTotal);
+      const list = byEvent.get(String(m.eventCode)) ?? [];
+      list.push({
+        no: /^qual/i.test(lvl) ? `Q${num(m.matchNumber)}` : `P${num(m.series ?? 0) || num(m.matchNumber)}`,
+        side: String(m.alliance), p: num(m.npPoints ?? 0), tot, opp,
+        res: tot == null || opp == null ? null : tot > opp ? 'W' : tot < opp ? 'L' : 'T',
+        with: mini(m.teams).filter((t) => t.n !== team), vs: mini(m.opponents),
+      });
+      byEvent.set(String(m.eventCode), list);
+    }
+    const f1 = (v: unknown) => (v == null ? null : Math.round(num(v) * 10) / 10);
+    const c = row?.c ?? flag((me?.country as string) ?? null);
+    const inCountry = all.filter((r) => r.c === c), inState = all.filter((r) => r.c === c && r.s === row?.s);
+    return {
+      n: team, m: String(me?.name ?? row?.m), city: (me?.city as string) ?? row?.ct ?? null, state: (me?.state as string) ?? row?.s ?? null,
+      country: COUNTRY_NAME[String(me?.country)] ?? ((me?.country as string) ?? null), c, g: logoExt(team),
+      photo: robotPhoto(team), instagram: teamInstagram(team), row,
+      rank: {
+        world: row?.r ?? 0, worldOf: all.length,
+        country: row ? inCountry.findIndex((r) => r.n === team) + 1 : 0, countryOf: inCountry.length,
+        state: row && row.s ? inState.findIndex((r) => r.n === team) + 1 : null, stateOf: inState.length,
+      },
+      events: evs.map((e) => ({
+        code: String(e.eventCode), name: String(e.eventName), start: (e.eventStart as string) ?? null,
+        rank: e.rank == null ? null : num(e.rank), w: num(e.wins), l: num(e.losses), t: num(e.ties),
+        np: f1(e.npOpr), au: f1(e.autoOpr), te: f1(e.teleOpr), en: f1(e.endgameOpr), mx: e.npMax == null ? null : num(e.npMax), avg: f1(e.npAvg),
+        matches: byEvent.get(String(e.eventCode)) ?? [],
+      })),
+      career: past.map((p) => ({ season: p.season, events: p.events, w: p.wins, l: p.losses, t: p.ties, peak: p.peakPlacement,
+        awards: ((p.awards as { type: string }[]) ?? []).map((a) => a.type) })),
+    };
+  }, (r) => (r ? 300 : 15));
+}
