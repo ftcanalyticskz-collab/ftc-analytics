@@ -7,29 +7,40 @@
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
 <meta name="description" content="A design concept for FTC Analytics: the BioBuzz world ranking, read as a sport.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* ------------------------------------------------------------------ *
- * Tokens.
+/* ==================================================================== *
+ * Tokens
  *
- * Near-black ground, one restrained accent, and three data hues that
- * were validated rather than chosen: the skill's own checker passes
- * them for lightness band, chroma floor, colour-blind separation,
- * normal-vision separation and contrast against this exact surface.
- * Status green and red are reserved and never used as a series.
- * ------------------------------------------------------------------ */
+ * Depth is made of surface lightness, not shadow: the canvas is almost
+ * black, and every panel is a translucent white film over it, so a panel
+ * inside a panel is simply one step lighter without anyone picking a
+ * second colour. Borders are white at a very low alpha for the same
+ * reason -- they keep working wherever the panel is dropped.
+ *
+ * The three data hues went through the design skill's palette checker
+ * against this exact canvas and pass every gate. Status green and red
+ * are reserved and are never used as a series.
+ * ==================================================================== */
 :root {
-  --bg:      #0b0d0e;
-  --surface: #101314;
-  --panel:   #15191a;
-  --raised:  #1b2021;
-  --line:    #232829;
-  --line-2:  #2e3435;
+  --canvas: #08090a;
 
-  --ink:   #eef1f1;
-  --muted: #9aa3a4;
-  --dim:   #6b7375;
+  --film-1: rgba(255, 255, 255, .022);
+  --film-2: rgba(255, 255, 255, .045);
+  --film-3: rgba(255, 255, 255, .075);
 
-  /* The one accent. It marks what is first and what is chosen -- nothing else. */
+  --line:   rgba(255, 255, 255, .068);
+  --line-2: rgba(255, 255, 255, .115);
+  --lift:   inset 0 1px 0 rgba(255, 255, 255, .055);
+
+  --ink:   #f4f6f6;
+  --muted: #a2abad;
+  --dim:   #838c8e;
+  --faint: #6b7476;
+
+  /* The one accent: what is first, and what is chosen. Nothing else. */
   --accent: #eb6263;
 
   /* Series, in stacking order: autonomous, driver-controlled, endgame. */
@@ -37,375 +48,283 @@
   --s-tele: #00a888;
   --s-end:  #e76624;
 
-  /* Reserved status. */
   --good: #0aac23;
   --crit: #dc3c3d;
 
-  --r:   8px;
-  --r-s: 5px;
-
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
-
 html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.45;
-  font-feature-settings: "tnum" 1, "cv05" 1;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
-.nums { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
-
-.wrap {
-  width: min(1240px, 100% - 40px);
-  margin-inline: auto;
+/* A faint grain: a dark radial gradient bands on an 8-bit screen, and that
+   banding is the first thing that reads as cheap. */
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .022;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+body > * { position: relative; z-index: 1; }
 
-/* ------------------------------------------------------------------ *
- * Top bar.
- * ------------------------------------------------------------------ */
+.nums { font-variant-numeric: tabular-nums; }
+.wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
+
+/* ==================================================================== *
+ * Top bar
+ * ==================================================================== */
 .bar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(14px);
+  position: sticky; top: 0; z-index: 40;
+  background: color-mix(in srgb, var(--canvas) 80%, transparent);
+  backdrop-filter: saturate(160%) blur(16px);
   border-bottom: 1px solid var(--line);
 }
-.bar-in {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  height: 52px;
-}
+.bar-in { display: flex; align-items: center; gap: 20px; min-height: 60px; }
+
 .brand {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 15px;
-  letter-spacing: -0.015em;
-  font-weight: 800;
-  text-decoration: none;
-  color: var(--ink);
-  white-space: nowrap;
+  display: flex; align-items: baseline; gap: 6px;
+  font-size: 15px; font-weight: 800; letter-spacing: -.02em;
+  color: var(--ink); text-decoration: none; white-space: nowrap;
+  min-height: 44px; align-items: center;
 }
-.brand span { color: var(--dim); font-weight: 600; }
+.brand span { color: var(--dim); font-weight: 500; }
 
 .search {
-  flex: 1;
-  min-width: 0;
-  max-width: 420px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-s);
-  background: var(--surface);
-  color: var(--dim);
-  font-size: 13px;
-  transition: border-color .16s ease, background .16s ease;
+  flex: 1; min-width: 0; max-width: 400px;
+  min-height: 44px; display: flex; align-items: center; gap: 9px;
+  padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--film-1); box-shadow: var(--lift);
+  color: var(--dim); font: inherit; font-size: 14px; text-align: left;
+  cursor: text; transition: border-color .18s ease, background .18s ease;
 }
-.search:hover { border-color: var(--line-2); }
+.search:hover { border-color: var(--line-2); background: var(--film-2); }
 .search kbd {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--dim);
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  padding: 1px 4px;
+  margin-left: auto; font-family: var(--mono); font-size: 11px; font-weight: 500;
+  color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px;
 }
 
 .tabs { display: flex; gap: 2px; margin-left: auto; }
 .tab {
-  position: relative;
-  padding: 6px 11px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: var(--r-s);
-  cursor: pointer;
-  transition: color .16s ease, background .16s ease;
+  position: relative; padding: 7px 12px; min-height: 44px;
+  border: 0; background: none; color: var(--dim);
+  font: inherit; font-size: 14px; font-weight: 600;
+  border-radius: 8px; cursor: pointer;
+  transition: color .18s ease, background .18s ease;
 }
-.tab:hover { color: var(--ink); background: var(--surface); }
+.tab:hover { color: var(--ink); background: var(--film-2); }
 .tab[aria-selected="true"] { color: var(--ink); }
 .tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 11px; right: 11px; bottom: -11px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 5px;
+  height: 2px; border-radius: 2px; background: var(--accent);
 }
 
-/* ------------------------------------------------------------------ *
- * Season line and the three counters.
- * ------------------------------------------------------------------ */
-.head { padding: 30px 0 22px; }
+/* ==================================================================== *
+ * The opening
+ * ==================================================================== */
+.open { position: relative; padding: 72px 0 60px; border-bottom: 1px solid var(--line); overflow: hidden; }
+/* One soft bloom, where the eye is meant to land. The only light on the page. */
+.open::after {
+  content: ""; position: absolute; z-index: 0;
+  right: -6%; top: -34%; width: 720px; height: 720px;
+  background: radial-gradient(circle, rgba(235,98,99,.10) 0%, rgba(235,98,99,.034) 38%, transparent 68%);
+  pointer-events: none;
+}
+.open > .wrap { position: relative; z-index: 1; }
+
 .eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--dim);
+  display: inline-flex; align-items: center; gap: 9px; margin: 0;
+  font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--dim);
 }
-.eyebrow b { color: var(--muted); font-weight: 700; }
-h1 {
-  margin: 10px 0 4px;
-  font-size: clamp(26px, 3.4vw, 36px);
-  letter-spacing: -0.03em;
-  font-weight: 800;
-  line-height: 1.05;
-}
-.sub { margin: 0; color: var(--muted); font-size: 14px; max-width: 62ch; }
+.eyebrow i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex: none; }
 
-.counters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 1px;
-  margin-top: 22px;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  overflow: hidden;
-}
-.counter { background: var(--surface); padding: 13px 15px; }
-.counter dt {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--dim);
-  letter-spacing: 0.02em;
-}
-.counter dd {
-  margin: 3px 0 0;
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-.counter small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--dim); font-weight: 500; }
+h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+.lede { margin: 18px 0 0; color: var(--muted); font-size: 16px; max-width: 52ch; line-height: 1.6; }
 
-.seats { margin-top: 7px; height: 3px; border-radius: 3px; background: var(--line-2); overflow: hidden; }
+.open-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,400px); gap: 56px; align-items: end; }
+
+.lead-card { border: 1px solid var(--line); border-radius: 16px; background: var(--film-1); box-shadow: var(--lift); padding: 22px; }
+.lead-rank { margin: 0; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; color: var(--accent); }
+.lead-name { margin-top: 13px; font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.lead-no { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--dim); margin-top: 4px; }
+
+.lead-figure { display: flex; align-items: baseline; gap: 11px; margin-top: 22px; }
+.lead-figure .v { font-size: 60px; font-weight: 800; letter-spacing: -.05em; line-height: .9; font-variant-numeric: tabular-nums; }
+.lead-figure .k { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+
+.stack { display: flex; height: 8px; gap: 2px; margin-top: 18px; }
+.stack i { display: block; height: 100%; width: 0; border-radius: 2px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 5px 15px; margin-top: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--dim); }
+.legend b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+.lead-foot { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line);
+  font-size: 13px; color: var(--dim); line-height: 1.65; }
+
+.counters { display: flex; flex-wrap: wrap; gap: 36px; margin: 44px 0 0; }
+.counter dt { font-size: 13px; font-weight: 600; color: var(--dim); }
+.counter dd { margin: 5px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -.035em; line-height: 1; }
+.counter dd em { font-style: normal; color: var(--faint); font-weight: 600; font-size: 20px; }
+.counter small { display: block; margin-top: 5px; font-size: 13px; color: var(--faint); }
+.seats { margin-top: 9px; width: 148px; height: 3px; border-radius: 3px; background: var(--film-3); overflow: hidden; }
 .seats i { display: block; height: 100%; border-radius: 3px; background: var(--accent); width: 0; }
 
-/* ------------------------------------------------------------------ *
- * Panels.
- * ------------------------------------------------------------------ */
-.panel {
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface);
-  overflow: hidden;
-}
-.panel-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 11px 15px;
-  border-bottom: 1px solid var(--line);
-}
-.panel-head h2 {
-  margin: 0;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.panel-head .note { margin-left: auto; font-size: 12px; color: var(--dim); }
+/* ==================================================================== *
+ * Section heads
+ * ==================================================================== */
+.sec { padding: 52px 0 0; }
+.sec-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+/* A section heading is bigger than the text under it. It was set as a tiny
+   uppercase label, which looked tidy and read as a caption: the checker
+   called it, and it was right -- nothing on the page was smaller than the
+   thing naming the page's parts. */
+.sec-head h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.025em;
+  color: var(--ink); white-space: nowrap; }
+.sec-head .rule { flex: 1; height: 1px; background: var(--line); }
+.sec-head .note { font-size: 13px; color: var(--faint); white-space: nowrap; }
 
-.grid-2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-/* ------------------------------------------------------------------ *
- * The leader block -- one team read as a result, not a row.
- * ------------------------------------------------------------------ */
-.leader { padding: 16px; display: grid; gap: 14px; }
-.leader-top { display: flex; align-items: flex-start; gap: 13px; }
-.crest {
-  width: 42px; height: 42px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-s);
-  background: var(--raised);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--accent);
-  letter-spacing: 0.04em;
-}
-.leader-id { min-width: 0; }
-.leader-id .num {
-  font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-.leader-id .nm { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
-.leader-id .where { font-size: 12.5px; color: var(--dim); margin-top: 1px; }
-
-.leader-figure { margin-left: auto; text-align: right; flex: none; }
-.leader-figure .v {
-  font-size: 40px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-.leader-figure .k { font-size: 11px; color: var(--dim); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-
-/* Stacked phase bar. A 2px ground gap between fills, per the mark spec. */
-.stack { display: flex; height: 26px; border-radius: var(--r-s); overflow: hidden; gap: 2px; background: var(--surface); }
-.stack i { display: block; height: 100%; width: 0; }
-.stack i:first-child { border-radius: var(--r-s) 0 0 var(--r-s); }
-.stack i:last-child  { border-radius: 0 var(--r-s) var(--r-s) 0; }
-
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
-.legend b { color: var(--ink); font-weight: 700; }
-.swatch { width: 9px; height: 9px; border-radius: 2px; flex: none; }
-
-.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-s); overflow: hidden; }
-.fact { background: var(--panel); padding: 9px 11px; }
-.fact dt { font-size: 11px; color: var(--dim); font-weight: 600; }
-.fact dd { margin: 2px 0 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
-
-/* ------------------------------------------------------------------ *
- * The table.
- * ------------------------------------------------------------------ */
+/* ==================================================================== *
+ * The table: rows on the canvas, not in a box.
+ * ==================================================================== */
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 thead th {
-  position: sticky;
-  top: 52px;
-  z-index: 5;
-  background: var(--panel);
-  text-align: left;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--dim);
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
+  text-align: left; padding: 0 12px 9px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase;
+  color: var(--faint); border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 thead th.r { text-align: right; }
-tbody td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-tbody tr { transition: background .14s ease; }
-tbody tr:hover { background: var(--panel); }
-tbody tr:last-child td { border-bottom: 0; }
+tbody td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr { transition: background .16s ease; }
+tbody tr:hover { background: var(--film-1); }
 
-.place {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--muted);
-  width: 1%;
-  white-space: nowrap;
-  padding-left: 15px;
-}
-.place.top { color: var(--ink); }
-.place i {
-  display: inline-block;
-  width: 3px; height: 13px;
-  border-radius: 1px;
-  margin-right: 9px;
-  vertical-align: -2px;
-  background: transparent;
-}
-.place.top i { background: var(--accent); }
+.place { width: 1%; white-space: nowrap; padding-left: 4px;
+  font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--faint); }
+.place.top { color: var(--accent); }
 
+/* The flag sits with the name, where a reader looks for it, rather than in
+   a column of its own: a column cost 70px the table did not have once the
+   rail took its place beside it. */
 .team { min-width: 190px; }
-.team a { color: var(--ink); text-decoration: none; }
-.team .num { font-family: var(--mono); font-size: 13px; font-weight: 700; }
-.team .nm { font-size: 13px; color: var(--muted); }
-.team:hover .nm { color: var(--ink); }
+.team .nm { font-size: 15px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
+.team .no { margin-top: 3px; }
 
-.loc { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.loc img { width: 18px; height: auto; border-radius: 2px; display: block; }
-.loc span { font-family: var(--mono); font-size: 11.5px; color: var(--dim); font-weight: 600; }
+.loc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--dim); }
+.loc img { width: 17px; height: auto; border-radius: 2px; display: block; }
 
-/* The figure, with its share of the page's range drawn under it. */
-.val { text-align: right; width: 108px; }
-.val b { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
-.val .rule { margin-top: 4px; height: 3px; border-radius: 3px; background: var(--line-2); overflow: hidden; }
-.val .rule i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--muted); }
+.val { text-align: right; width: 112px; }
+.val b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.val .rule { margin-top: 6px; height: 2px; border-radius: 2px; background: var(--film-3); overflow: hidden; }
+.val .rule i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--line-2); }
 .val.lead .rule i { background: var(--accent); }
 
-.mini { display: flex; gap: 2px; height: 16px; width: 112px; border-radius: 3px; overflow: hidden; }
-.mini i { display: block; height: 100%; width: 0; }
+.mini { display: flex; gap: 2px; height: 6px; width: 128px; }
+.mini i { display: block; height: 100%; width: 0; border-radius: 1px; }
 
 .rec { white-space: nowrap; text-align: right; }
-.rec b { font-family: var(--mono); font-size: 13px; font-weight: 700; }
-.rec .bar { margin-top: 4px; display: flex; gap: 2px; height: 3px; width: 72px; margin-left: auto; }
+.rec b { font-family: var(--mono); font-size: 14px; font-weight: 700; }
+.rec .bar { margin: 6px 0 0 auto; display: flex; gap: 2px; height: 2px; width: 72px; }
 .rec .bar i { display: block; height: 100%; border-radius: 2px; width: 0; }
 
-.ev { min-width: 190px; }
-.ev .n { font-size: 12.5px; color: var(--muted); }
-.ev .d { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.ev { min-width: 168px; }
+.ev .n { font-size: 14px; color: var(--muted); }
+.ev .d { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-top: 2px; }
 
-.share { font-family: var(--mono); font-size: 12px; color: var(--dim); text-align: right; white-space: nowrap; }
+.share { font-family: var(--mono); font-size: 13px; color: var(--faint); text-align: right; white-space: nowrap; }
 
-/* ------------------------------------------------------------------ *
- * Side charts.
- * ------------------------------------------------------------------ */
-.rows { padding: 13px 15px; display: grid; gap: 11px; }
-.row-b { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: baseline; }
-.row-b .k { font-size: 12.5px; color: var(--muted); }
-.row-b .v { font-family: var(--mono); font-size: 12.5px; font-weight: 700; color: var(--ink); }
-.row-b .t { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--line-2); overflow: hidden; }
+/* ==================================================================== *
+ * The rail: what has just happened, beside what the season adds up to.
+ *
+ * A ranking table answers "who is best". It cannot answer "what happened
+ * this weekend", and that is the question somebody actually opens a stats
+ * site with on a Sunday evening. The rail is that second question, and it
+ * is why the page stops reading as a report.
+ * ==================================================================== */
+.with-rail { display: grid; grid-template-columns: minmax(0,1fr) 296px; gap: 32px; align-items: start; }
+
+.rail-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+.rail-head h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.rail-head .live {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+  font-size: 11.5px; font-weight: 600; color: var(--dim);
+}
+.rail-head .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); flex: none; }
+
+.rail-list { list-style: none; margin: 0; padding: 0; }
+.rail-item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.rail-when { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+.rail-ev { display: flex; align-items: flex-start; gap: 8px; margin-top: 5px; }
+.rail-ev img { width: 18px; height: auto; border-radius: 2px; flex: none; margin-top: 2px; }
+.rail-ev .n { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.rail-top {
+  display: flex; align-items: baseline; gap: 8px; margin-top: 7px;
+  padding: 7px 9px; border-radius: 8px; background: var(--film-2);
+}
+.rail-top .no { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--dim); }
+.rail-top .nm { font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-top .v { margin-left: auto; font-family: var(--mono); font-size: 13px; font-weight: 700; }
+
+.pulse { margin-top: 22px; }
+.pulse-bars { display: flex; align-items: flex-end; gap: 4px; height: 56px; margin-top: 12px; }
+.pulse-bars span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+.pulse-bars i { display: block; width: 100%; height: 0; border-radius: 2px 2px 0 0; background: var(--s-auto);
+  transition: height .9s cubic-bezier(.2,.78,.26,1); }
+.pulse-days { display: flex; gap: 4px; margin-top: 7px; }
+.pulse-days span { flex: 1; text-align: center; font-family: var(--mono); font-size: 10px; color: var(--faint); }
+
+@media (max-width: 1040px) { .with-rail { grid-template-columns: minmax(0,1fr); gap: 36px; } }
+@media (prefers-reduced-motion: reduce) { .pulse-bars i { transition: none !important; } }
+
+/* ==================================================================== *
+ * Panels
+ * ==================================================================== */
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.panel { border: 1px solid var(--line); border-radius: 14px; background: var(--film-1); box-shadow: var(--lift); padding: 20px; }
+.panel h3 { margin: 0 0 3px; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.panel .cap { margin: 0 0 18px; font-size: 13px; color: var(--dim); }
+
+.rows { display: grid; gap: 13px; }
+.row-b { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; }
+.row-b .k { font-size: 14px; color: var(--muted); }
+.row-b .v { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.row-b .t { grid-column: 1 / -1; height: 4px; border-radius: 3px; background: var(--film-3); overflow: hidden; }
 .row-b .t i { display: block; height: 100%; border-radius: 3px; background: var(--s-auto); width: 0; }
 
-.spark { padding: 15px; }
-.spark figcaption { font-size: 12.5px; color: var(--dim); margin-top: 9px; }
 svg { display: block; width: 100%; height: auto; overflow: visible; }
+figure { margin: 0; }
+figcaption { margin-top: 14px; font-size: 13px; color: var(--dim); line-height: 1.55; }
 
-.foot { padding: 26px 0 50px; color: var(--dim); font-size: 12.5px; }
-.foot p { margin: 0 0 5px; max-width: 86ch; }
+.foot { padding: 56px 0 72px; color: var(--faint); font-size: 13px; line-height: 1.65; }
+.foot p { margin: 0 0 7px; max-width: 84ch; }
+.foot b { color: var(--muted); font-weight: 600; }
 
-/* ------------------------------------------------------------------ *
- * Motion. Everything below is entrance and hover only: nothing on the
- * page moves because the page scrolled, and nothing loops.
- * ------------------------------------------------------------------ */
-[data-enter] > * {
-  opacity: 0;
-  transform: translateY(9px);
-  animation: rise .5s cubic-bezier(.22,.7,.3,1) forwards;
-}
+/* ==================================================================== *
+ * Motion: entrance and hover only. Nothing moves on scroll, nothing loops.
+ * ==================================================================== */
+[data-enter] > * { opacity: 0; transform: translateY(12px); animation: rise .62s cubic-bezier(.19,.72,.26,1) forwards; }
 @keyframes rise { to { opacity: 1; transform: none; } }
-
-tbody tr[data-row] { opacity: 0; animation: rise .42s cubic-bezier(.22,.7,.3,1) forwards; }
-
-.grow { transition: width .85s cubic-bezier(.22,.8,.28,1); }
-
-.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.15s cubic-bezier(.3,.7,.3,1) .15s forwards; }
+tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1) forwards; }
+.grow { transition: width .95s cubic-bezier(.2,.78,.26,1); }
+.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.25s cubic-bezier(.3,.7,.3,1) .2s forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
-
-.dot { opacity: 0; animation: pop .3s ease forwards; }
+.dot { opacity: 0; animation: pop .34s ease forwards; }
 @keyframes pop { to { opacity: 1; } }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; scroll-margin-top: 80px; }
 
 @media (prefers-reduced-motion: reduce) {
   [data-enter] > *, tbody tr[data-row], .dot { animation: none !important; opacity: 1 !important; transform: none !important; }
@@ -413,15 +332,23 @@ tbody tr[data-row] { opacity: 0; animation: rise .42s cubic-bezier(.22,.7,.3,1) 
   .grow { transition: none !important; }
 }
 
-@media (max-width: 900px) {
-  .grid-2 { grid-template-columns: minmax(0, 1fr); }
-  .leader-figure .v { font-size: 32px; }
-  thead th { top: 0; }
+@media (max-width: 960px) {
+  .open-grid { grid-template-columns: minmax(0,1fr); gap: 36px; align-items: start; }
+  .open { padding: 52px 0 44px; }
+  .counters { gap: 26px 32px; }
 }
 @media (max-width: 640px) {
-  .wrap { width: min(1240px, 100% - 24px); }
+  .wrap { width: min(1180px, 100% - 28px); }
   .tabs { display: none; }
-  .search { max-width: none; }
+  /* The placeholder wrapped to two lines and pushed the bar to 70px tall.
+     On a phone the shortcut hint is dead weight: there is no Ctrl key. */
+  .search { max-width: none; white-space: nowrap; overflow: hidden; }
+  .search kbd { display: none; }
+  .lead-figure .v { font-size: 46px; }
+  .sec { padding: 40px 0 0; }
+}
+@media (max-width: 360px) {
+  .wrap { width: min(1180px, 100% - 20px); }
 }
 </style>
 </head>
@@ -429,11 +356,11 @@ tbody tr[data-row] { opacity: 0; animation: rise .42s cubic-bezier(.22,.7,.3,1) 
 
 <header class="bar">
   <div class="wrap bar-in">
-    <a class="brand" href="#">FTC <span>Analytics</span></a>
-    <div class="search" role="search" aria-label="Search teams and events">
+    <a class="brand" href="#main">FTC <span>Analytics</span></a>
+    <button class="search" type="button" aria-label="Search teams and events">
       Search teams, events…
-      <kbd>Ctrl K</kbd>
-    </div>
+      <kbd aria-hidden="true">Ctrl K</kbd>
+    </button>
     <nav class="tabs" aria-label="Sections">
       <button class="tab" type="button" aria-selected="true">Rating</button>
       <button class="tab" type="button" aria-selected="false">Events</button>
@@ -443,167 +370,172 @@ tbody tr[data-row] { opacity: 0; animation: rise .42s cubic-bezier(.22,.7,.3,1) 
   </div>
 </header>
 
-<main>
-  <section class="wrap head" data-enter>
-    <p class="eyebrow"><b>BioBuzz</b> · 2026-27 season</p>
-    <h1>World rating</h1>
-    <p class="sub">Every FTC team with a scored match this season, ranked by penalty-free OPR. Figures read from FIRST’s own event records on 21 December 2026.</p>
+<main id="main">
 
-    <dl class="counters">
-      <div class="counter">
-        <dt>Teams ranked</dt>
-        <dd class="nums" data-count="6351">0</dd>
-        <small>with at least one scored match</small>
-      </div>
-      <div class="counter">
-        <dt>Events counted</dt>
-        <dd class="nums" data-count="760">0</dd>
-        <small>qualifiers, league play, championships</small>
-      </div>
-      <div class="counter">
-        <dt>Houston seats taken</dt>
-        <dd class="nums"><span data-count="30">0</span> <span style="color:var(--dim);font-weight:600">/ 379</span></dd>
-        <div class="seats"><i class="grow" data-w="7.9"></i></div>
-      </div>
-    </dl>
-  </section>
+  <section class="open">
+    <div class="wrap">
+      <div class="open-grid" data-enter>
+        <div>
+          <p class="eyebrow"><i></i>BioBuzz &middot; 2026-27 season</p>
+          <h1>Six thousand teams,<br>one order.</h1>
+          <p class="lede">Every FTC team with a scored match this season, ranked by penalty-free OPR. Read from FIRST&rsquo;s own event records on 21 December 2026.</p>
 
-  <section class="wrap grid-2" style="margin-bottom:16px">
-
-    <div class="panel" data-enter>
-      <div class="panel-head">
-        <h2>First in the world</h2>
-        <span class="note">Best single event of the season</span>
-      </div>
-      <div class="leader">
-        <div class="leader-top">
-          <span class="crest" aria-hidden="true">18270</span>
-          <div class="leader-id">
-            <div class="num">18270</div>
-            <div class="nm">RoboPlayers</div>
-            <div class="where">Irving, Texas, USA · NTX Fall Qualifier #4, 5 Dec 2026</div>
-          </div>
-          <div class="leader-figure">
-            <div class="v nums" data-count="189.4" data-dec="1">0</div>
-            <div class="k">npOPR</div>
-          </div>
+          <dl class="counters">
+            <div class="counter">
+              <dt>Teams ranked</dt>
+              <dd class="nums" data-count="6351">0</dd>
+              <small>with at least one scored match</small>
+            </div>
+            <div class="counter">
+              <dt>Events counted</dt>
+              <dd class="nums" data-count="760">0</dd>
+              <small>qualifiers, league play, championships</small>
+            </div>
+            <div class="counter">
+              <dt>Houston seats taken</dt>
+              <dd class="nums"><span data-count="30">0</span> <em>/ 379</em></dd>
+              <div class="seats"><i class="grow" data-w="7.9"></i></div>
+            </div>
+          </dl>
         </div>
 
-        <div>
+        <div class="lead-card">
+          <p class="lead-rank">First in the world</p>
+          <div class="lead-name">RoboPlayers</div>
+          <div class="lead-no">Team 18270 &middot; Irving, Texas</div>
+
+          <div class="lead-figure">
+            <span class="v" data-count="189.4" data-dec="1">0</span>
+            <span class="k">npOPR</span>
+          </div>
+
           <div class="stack" role="img" aria-label="Penalty-free OPR by phase: autonomous 50.4, driver-controlled 132.8, endgame 6.3">
             <i class="grow" style="background:var(--s-auto)" data-w="26.6"></i>
             <i class="grow" style="background:var(--s-tele)" data-w="70.1"></i>
             <i class="grow" style="background:var(--s-end)"  data-w="3.3"></i>
           </div>
-          <div class="legend" style="margin-top:9px">
-            <span><i class="swatch" style="background:var(--s-auto)"></i>Autonomous <b class="nums">50.4</b></span>
-            <span><i class="swatch" style="background:var(--s-tele)"></i>Driver-controlled <b class="nums">132.8</b></span>
-            <span><i class="swatch" style="background:var(--s-end)"></i>Endgame <b class="nums">6.3</b></span>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--s-auto)"></i>Auto <b>50.4</b></span>
+            <span><i class="sw" style="background:var(--s-tele)"></i>Driver <b>132.8</b></span>
+            <span><i class="sw" style="background:var(--s-end)"></i>Endgame <b>6.3</b></span>
           </div>
+
+          <p class="lead-foot">Best match 242 &middot; average 211 &middot; record <b style="color:var(--good)">5&ndash;0</b><br>NTX Fall Qualifier #4, 5 December 2026</p>
         </div>
-
-        <dl class="facts">
-          <div class="fact"><dt>Best match</dt><dd class="nums">242</dd></div>
-          <div class="fact"><dt>Average</dt><dd class="nums">211</dd></div>
-          <div class="fact"><dt>Record</dt><dd class="nums" style="color:var(--good)">5–0</dd></div>
-        </dl>
-      </div>
-    </div>
-
-    <div class="panel" data-enter>
-      <div class="panel-head">
-        <h2>Where the teams are</h2>
-        <span class="note">Top 8 of 6,351</span>
-      </div>
-      <div class="rows">
-        <div class="row-b"><span class="k">United States</span><span class="v nums">5,138</span><span class="t"><i class="grow" data-w="100"></i></span></div>
-        <div class="row-b"><span class="k">Canada</span><span class="v nums">330</span><span class="t"><i class="grow" data-w="6.4"></i></span></div>
-        <div class="row-b"><span class="k">Brazil</span><span class="v nums">161</span><span class="t"><i class="grow" data-w="3.1"></i></span></div>
-        <div class="row-b"><span class="k">Australia</span><span class="v nums">142</span><span class="t"><i class="grow" data-w="2.8"></i></span></div>
-        <div class="row-b"><span class="k">Romania</span><span class="v nums">141</span><span class="t"><i class="grow" data-w="2.7"></i></span></div>
-        <div class="row-b"><span class="k">Kazakhstan</span><span class="v nums">113</span><span class="t"><i class="grow" data-w="2.2"></i></span></div>
-        <div class="row-b"><span class="k">Mexico</span><span class="v nums">112</span><span class="t"><i class="grow" data-w="2.2"></i></span></div>
-        <div class="row-b"><span class="k">China</span><span class="v nums">108</span><span class="t"><i class="grow" data-w="2.1"></i></span></div>
-      </div>
-    </div>
-
-  </section>
-
-  <section class="wrap" style="margin-bottom:16px">
-    <div class="panel">
-      <div class="panel-head">
-        <h2>World rankings</h2>
-        <span class="note">1–12 of 6,351 · penalty-free OPR</span>
-      </div>
-      <div class="scroll">
-        <table>
-          <caption class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
-            The twelve highest penalty-free OPR figures of the 2026-27 BioBuzz season, with each team’s phase split, record and the event the figure comes from.
-          </caption>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Team</th>
-              <th>From</th>
-              <th class="r">npOPR</th>
-              <th>Auto · Driver · End</th>
-              <th class="r">Record</th>
-              <th>Best event</th>
-              <th class="r">Top</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
       </div>
     </div>
   </section>
 
-  <section class="wrap grid-2" style="margin-bottom:16px">
-    <div class="panel" data-enter>
-      <div class="panel-head">
-        <h2>RoboPlayers, six seasons</h2>
-        <span class="note">Share of matches won</span>
-      </div>
-      <figure class="spark" style="margin:0">
-        <svg viewBox="0 0 620 170" role="img" aria-label="Share of matches won by team 18270 by season: 2021 80%, 2022 82%, 2023 77%, 2024 83%, 2025 84%, 2026 100%.">
-          <g stroke="var(--line-2)" stroke-width="1">
-            <line x1="38" y1="20"  x2="610" y2="20"></line>
-            <line x1="38" y1="65"  x2="610" y2="65"></line>
-            <line x1="38" y1="110" x2="610" y2="110"></line>
-          </g>
-          <g fill="var(--dim)" font-size="11" font-family="ui-monospace, monospace">
-            <text x="0" y="24">100%</text>
-            <text x="0" y="69">85%</text>
-            <text x="0" y="114">70%</text>
-          </g>
-          <polyline id="line" class="draw" fill="none" stroke="var(--s-auto)" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" points=""></polyline>
-          <g id="dots"></g>
-          <g id="xlab" fill="var(--dim)" font-size="11" font-family="ui-monospace, monospace"></g>
-        </svg>
-        <figcaption>Won 100% of matches this season, on five played. The seasons before it ran between 77% and 84% on far longer runs — the figure is young, not a leap.</figcaption>
-      </figure>
+  <section class="wrap sec">
+    <div class="sec-head">
+      <h2>World rankings</h2>
+      <span class="rule"></span>
+      <span class="note">1&ndash;12 of 6,351</span>
+    </div>
+    <div class="with-rail">
+    <div class="scroll">
+      <table>
+        <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
+          The twelve highest penalty-free OPR figures of the 2026-27 BioBuzz season, with each team&rsquo;s phase split, record and the event the figure comes from.
+        </caption>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Team</th>
+            <th class="r">npOPR</th>
+            <th>Auto &middot; Driver &middot; End</th>
+            <th class="r">Record</th>
+            <th>Best event</th>
+            <th class="r">Top</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
     </div>
 
-    <div class="panel" data-enter>
-      <div class="panel-head">
-        <h2>Awards taken</h2>
-        <span class="note">By season</span>
+    <aside data-enter>
+      <div class="rail-head">
+        <h3>Just finished</h3>
+        <span class="live"><i></i>to 21 Dec</span>
       </div>
-      <figure class="spark" style="margin:0">
-        <svg viewBox="0 0 420 170" role="img" aria-label="Awards won by team 18270 by season: 2021 nine, 2022 eight, 2023 six, 2024 seven, 2025 ten, 2026 two so far.">
-          <g id="bars"></g>
-          <g id="blab" fill="var(--dim)" font-size="11" font-family="ui-monospace, monospace"></g>
-        </svg>
-        <figcaption>Two so far this season, against ten last — most awards are given at championships, and the championships have not been played.</figcaption>
-      </figure>
+      <ul class="rail-list" id="rail"></ul>
+
+      <div class="pulse">
+        <div class="rail-head"><h3>Events a day</h3></div>
+        <div class="pulse-bars" id="pulse" role="img"
+             aria-label="Events finishing each day: 9 December one, 10 December six, 11 December two, 12 December 116, 13 December 20, 15 December one, 16 December three, 19 December 43, 20 December ten, 21 December two."></div>
+        <div class="pulse-days" id="pulse-days"></div>
+      </div>
+    </aside>
+    </div>
+  </section>
+
+  <section class="wrap sec">
+    <div class="sec-head">
+      <h2>Reading the season</h2>
+      <span class="rule"></span>
+    </div>
+    <div class="grid-2">
+
+      <div class="panel" data-enter>
+        <h3>Where the teams are</h3>
+        <p class="cap">Top eight countries of 6,351 ranked teams.</p>
+        <div class="rows">
+          <div class="row-b"><span class="k">United States</span><span class="v">5,138</span><span class="t"><i class="grow" data-w="100"></i></span></div>
+          <div class="row-b"><span class="k">Canada</span><span class="v">330</span><span class="t"><i class="grow" data-w="6.4"></i></span></div>
+          <div class="row-b"><span class="k">Brazil</span><span class="v">161</span><span class="t"><i class="grow" data-w="3.1"></i></span></div>
+          <div class="row-b"><span class="k">Australia</span><span class="v">142</span><span class="t"><i class="grow" data-w="2.8"></i></span></div>
+          <div class="row-b"><span class="k">Romania</span><span class="v">141</span><span class="t"><i class="grow" data-w="2.7"></i></span></div>
+          <div class="row-b"><span class="k">Kazakhstan</span><span class="v">113</span><span class="t"><i class="grow" data-w="2.2"></i></span></div>
+          <div class="row-b"><span class="k">Mexico</span><span class="v">112</span><span class="t"><i class="grow" data-w="2.2"></i></span></div>
+          <div class="row-b"><span class="k">China</span><span class="v">108</span><span class="t"><i class="grow" data-w="2.1"></i></span></div>
+        </div>
+      </div>
+
+      <div class="panel" data-enter>
+        <h3>RoboPlayers, six seasons</h3>
+        <p class="cap">Share of matches won.</p>
+        <figure>
+          <svg viewBox="0 0 620 160" role="img" aria-label="Share of matches won by team 18270 by season: 2021 80%, 2022 82%, 2023 77%, 2024 83%, 2025 84%, 2026 100%.">
+            <g stroke="rgba(255,255,255,.07)" stroke-width="1">
+              <line x1="42" y1="18" x2="612" y2="18"></line>
+              <line x1="42" y1="63" x2="612" y2="63"></line>
+              <line x1="42" y1="108" x2="612" y2="108"></line>
+            </g>
+            <g fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace">
+              <text x="0" y="22">100%</text>
+              <text x="0" y="67">85%</text>
+              <text x="0" y="112">70%</text>
+            </g>
+            <polyline id="line" class="draw" fill="none" stroke="#338ced" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round" points=""></polyline>
+            <g id="dots"></g>
+            <g id="xlab" fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace"></g>
+          </svg>
+          <figcaption>Won every match this season, on five played. The seasons before it ran between 77% and 84% on far longer runs &mdash; the figure is young, not a leap.</figcaption>
+        </figure>
+      </div>
+
+      <div class="panel" data-enter>
+        <h3>Awards taken</h3>
+        <p class="cap">By season, for team 18270.</p>
+        <figure>
+          <svg viewBox="0 0 420 160" role="img" aria-label="Awards won by team 18270 by season: 2021 nine, 2022 eight, 2023 six, 2024 seven, 2025 ten, 2026 two so far.">
+            <g id="bars"></g>
+            <g id="blab" fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace"></g>
+          </svg>
+          <figcaption>Two so far this season, against ten last &mdash; most awards are given at championships, and the championships have not been played.</figcaption>
+        </figure>
+      </div>
+
     </div>
   </section>
 
   <section class="wrap foot">
-    <p><b style="color:var(--muted)">Every figure on this page is real.</b> Teams, OPR, phase splits, records, events and country counts were read from the project’s own database on 21 December 2026, which is filled from FIRST’s official event records. Nothing is sampled, rounded for effect or invented.</p>
-    <p>This is a design concept, not the running site. The three data colours were put through the design skill’s palette checker against this exact surface and pass every gate, including colour-blind separation.</p>
+    <p><b>Every figure on this page is real.</b> Teams, OPR, phase splits, records, events and country counts were read from the project&rsquo;s own database on 21 December 2026, which is filled from FIRST&rsquo;s official event records. Nothing is sampled, rounded for effect or invented.</p>
+    <p>This is a design concept, not the running site. The three data colours were put through the design skill&rsquo;s palette checker against this exact canvas and pass every gate, colour-blind separation included.</p>
   </section>
+
 </main>
 
 <script type="application/json" id="data">
@@ -622,6 +554,16 @@ tbody tr[data-row] { opacity: 0; animation: rise .42s cubic-bezier(.22,.7,.3,1) 
   {"p":11,"n":10435,"m":"Circuit Breakers","c":"USA","s":"IA","o":151.5,"a":38.5,"t":108.3,"e":4.7,"w":10,"l":0,"d":0,"ev":"Sunflower Malvern","dt":"19 Dec 2026"},
   {"p":12,"n":21229,"m":"Quality Control","c":"USA","s":"WA","o":151.1,"a":41.8,"t":103.8,"e":5.5,"w":10,"l":0,"d":0,"ev":"Salk League Meet 1","dt":"31 Oct 2026"}
  ],
+ "latest": [
+  {"d":"21 Dec","e":"South League Meet 1","c":"il","n":15637,"m":"Fata Morgana","o":49.8},
+  {"d":"21 Dec","e":"FUSALMO STEAM Maker Challenge, San Miguel","c":"sv","n":39707,"m":"ImaginerZ","o":14.8},
+  {"d":"20 Dec","e":"China Changsha #2 Qualifier","c":"cn","n":37691,"m":"\u661f\u8403 ASTRA","o":136.3},
+  {"d":"20 Dec","e":"New Zealand Championship","c":"nz","n":11511,"m":"Referees","o":108.5},
+  {"d":"20 Dec","e":"Ho Ho Hold My Robot","c":"ro","n":19084,"m":"Zenith","o":150.6},
+  {"d":"20 Dec","e":"The Hive before Christmas","c":"ro","n":14270,"m":"Quantum Robotics","o":128.3},
+  {"d":"20 Dec","e":"2. Piri Reis Turnuvas\u0131","c":"tr","n":25153,"m":"Cartesian Robotics","o":106.5}
+ ],
+ "pulse": [["9 Dec",1],["10",6],["11",2],["12",116],["13",20],["15",1],["16",3],["19",43],["20",10],["21",2]],
  "winRate": [[2021,80],[2022,82.3],[2023,77.2],[2024,83.3],[2025,84.3],[2026,100]],
  "awards":  [[2021,9],[2022,8],[2023,6],[2024,7],[2025,10],[2026,2]]
 }
@@ -632,27 +574,26 @@ tbody tr[data-row] { opacity: 0; animation: rise .42s cubic-bezier(.22,.7,.3,1) 
   const D = JSON.parse(document.getElementById('data').textContent);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* Flags come from the running site's own set; a country with no file
-     keeps its name only, rather than showing a broken box. */
-  const ISO = { USA: 'us', Thailand: 'th', China: 'cn', Canada: 'ca', Brazil: 'br',
-                Australia: 'au', Romania: 'ro', Kazakhstan: 'kz', Mexico: 'mx' };
+  /* Flags come from the running site's own set; a country with no file keeps
+     its name only, rather than showing a broken box. */
+  const ISO = { USA: 'us', Thailand: 'th', China: 'cn' };
 
-  /* --- the table ------------------------------------------------- */
   const hi = D.top[0].o, lo = D.top[D.top.length - 1].o;
-  const body = document.getElementById('rows');
 
-  body.innerHTML = D.top.map((r, i) => {
+  document.getElementById('rows').innerHTML = D.top.map((r, i) => {
     const total = r.a + r.t + r.e;
-    const share = 0.08 + 0.92 * ((r.o - lo) / (hi - lo));   // a floor, so the last row is still a mark
+    const share = 0.1 + 0.9 * ((r.o - lo) / (hi - lo));
     const played = r.w + r.l + r.d || 1;
     const iso = ISO[r.c];
-    const flag = iso ? `<img src="/flags/${iso}-40.png" alt="${r.c}" width="18" height="12" loading="lazy">` : '';
+    const flag = iso ? `<img src="/flags/${iso}-40.png" alt="${r.c}" width="19" height="13" loading="lazy">` : '';
     return `
-      <tr data-row style="animation-delay:${calm ? 0 : 90 + i * 32}ms">
-        <td class="place nums${i === 0 ? ' top' : ''}"><i></i>${r.p}</td>
-        <td class="team"><a href="#"><div class="num nums">${r.n}</div><div class="nm">${r.m}</div></a></td>
-        <td><span class="loc">${flag}<span>${r.s}</span></span></td>
-        <td class="val nums${i === 0 ? ' lead' : ''}">
+      <tr data-row style="animation-delay:${calm ? 0 : 110 + i * 34}ms">
+        <td class="place${i === 0 ? ' top' : ''}">${r.p}</td>
+        <td class="team">
+          <div class="nm">${r.m}</div>
+          <div class="no"><span class="loc">${flag}${r.n} &middot; ${r.s}</span></div>
+        </td>
+        <td class="val${i === 0 ? ' lead' : ''}">
           <b>${r.o.toFixed(1)}</b>
           <div class="rule"><i class="grow" data-w="${(share * 100).toFixed(1)}"></i></div>
         </td>
@@ -664,86 +605,104 @@ tbody tr[data-row] { opacity: 0; animation: rise .42s cubic-bezier(.22,.7,.3,1) 
           </span>
         </td>
         <td class="rec">
-          <b style="color:${r.l === 0 ? 'var(--good)' : 'var(--ink)'}">${r.w}–${r.l}</b>
+          <b style="color:${r.l === 0 ? 'var(--good)' : 'var(--ink)'}">${r.w}&ndash;${r.l}</b>
           <span class="bar">
             <i style="background:var(--good)" class="grow" data-w="${(r.w / played * 100).toFixed(1)}"></i>
             ${r.l ? `<i style="background:var(--crit)" class="grow" data-w="${(r.l / played * 100).toFixed(1)}"></i>` : ''}
           </span>
         </td>
         <td class="ev"><div class="n">${r.ev}</div><div class="d">${r.dt}</div></td>
-        <td class="share nums">${(r.p / 6351 * 100).toPrecision(1)}%</td>
+        <td class="share">${(r.p / 6351 * 100).toPrecision(1)}%</td>
       </tr>`;
   }).join('');
 
-  /* --- the win-rate line ----------------------------------------- */
-  const W = D.winRate, X0 = 60, X1 = 600, Y = v => 110 - ((v - 70) / 30) * 90;
+  /* --- the rail: the weekend just gone ------------------------------ */
+  document.getElementById('rail').innerHTML = D.latest.map((e) => `
+    <li class="rail-item">
+      <div class="rail-when">${e.d}</div>
+      <div class="rail-ev">
+        <img src="/flags/${e.c}-40.png" alt="" width="18" height="12" loading="lazy">
+        <span class="n">${e.e}</span>
+      </div>
+      <div class="rail-top">
+        <span class="no">${e.n}</span>
+        <span class="nm">${e.m}</span>
+        <span class="v">${e.o.toFixed(1)}</span>
+      </div>
+    </li>`).join('');
+
+  /* Events a day. The season does not run evenly: one Saturday carries a
+     hundred events and the Tuesday after it carries one, and a reader who
+     cannot see that reads every quiet day as the site being broken. */
+  const P = D.pulse, pTop = Math.max(...P.map(d => d[1]));
+  document.getElementById('pulse').innerHTML =
+    P.map(d => `<span title="${d[0]}: ${d[1]}"><i data-h="${(d[1] / pTop * 100).toFixed(1)}"></i></span>`).join('');
+  document.getElementById('pulse-days').innerHTML =
+    P.map((d, i) => `<span>${i % 3 === 0 ? d[0].split(' ')[0] : ''}</span>`).join('');
+
+  /* --- the win-rate line -------------------------------------------- */
+  const W = D.winRate, X0 = 62, X1 = 600, Y = v => 108 - ((v - 70) / 30) * 90;
   const px = i => X0 + (X1 - X0) * (i / (W.length - 1));
-  const pts = W.map((d, i) => `${px(i).toFixed(1)},${Y(d[1]).toFixed(1)}`).join(' ');
   const line = document.getElementById('line');
-  line.setAttribute('points', pts);
+  line.setAttribute('points', W.map((d, i) => `${px(i).toFixed(1)},${Y(d[1]).toFixed(1)}`).join(' '));
   line.style.setProperty('--len', line.getTotalLength());
 
-  document.getElementById('dots').innerHTML = W.map((d, i) => {
-    const last = i === W.length - 1;
-    /* The latest point is marked by size and by its own label -- never by a
-       different hue, which on a figure this high would read as a verdict. */
-    return `<circle class="dot" cx="${px(i).toFixed(1)}" cy="${Y(d[1]).toFixed(1)}" r="${last ? 5 : 3.5}"
-             fill="var(--s-auto)" stroke="var(--surface)" stroke-width="2"
-             style="animation-delay:${calm ? 0 : 420 + i * 90}ms"></circle>`;
-  }).join('') +
-  `<text class="dot" x="${px(W.length - 1).toFixed(1)}" y="${(Y(100) - 13).toFixed(1)}" text-anchor="end"
-         fill="var(--ink)" font-size="12" font-weight="700" font-family="ui-monospace, monospace"
-         style="animation-delay:${calm ? 0 : 900}ms">100%</text>`;
+  /* The latest point is marked by size and by its own label -- never by a
+     different hue, which on a figure this high would read as a verdict. */
+  document.getElementById('dots').innerHTML = W.map((d, i) =>
+    `<circle class="dot" cx="${px(i).toFixed(1)}" cy="${Y(d[1]).toFixed(1)}" r="${i === W.length - 1 ? 5 : 3.5}"
+       fill="#338ced" stroke="#08090a" stroke-width="2"
+       style="animation-delay:${calm ? 0 : 440 + i * 95}ms"></circle>`).join('') +
+    `<text class="dot" x="${px(W.length - 1).toFixed(1)}" y="${(Y(100) - 14).toFixed(1)}" text-anchor="end"
+       fill="#f4f6f6" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace"
+       style="animation-delay:${calm ? 0 : 940}ms">100%</text>`;
 
   document.getElementById('xlab').innerHTML = W.map((d, i) =>
-    `<text x="${px(i).toFixed(1)}" y="138" text-anchor="middle">${d[0]}</text>`).join('');
+    `<text x="${px(i).toFixed(1)}" y="134" text-anchor="middle">${d[0]}</text>`).join('');
 
-  /* --- the awards bars ------------------------------------------- */
+  /* --- the awards bars ---------------------------------------------- */
   const A = D.awards, top = Math.max(...A.map(d => d[1]));
-  const bw = 40, gap = 24, bx = i => 26 + i * (bw + gap);
+  const bw = 38, gap = 26, bx = i => 28 + i * (bw + gap);
+
+  /* Every bar counts the same thing, so every bar is the same colour. The
+     season still being played is drawn hollow and labelled, rather than
+     recoloured -- a red bar beside green ones reads as a bad result, and two
+     awards in December is not one. */
   document.getElementById('bars').innerHTML = A.map((d, i) => {
-    const h = (d[1] / top) * 96;
-    const last = i === A.length - 1;
-    /* Every bar counts the same thing, so every bar is the same colour. The
-       season still being played is drawn hollow and labelled, rather than
-       recoloured -- a red bar beside green ones reads as a bad result, and
-       two awards in December is not one. */
-    return `<rect x="${bx(i)}" y="${(118 - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="4"
-             fill="${last ? 'none' : 'var(--s-tele)'}"
-             stroke="${last ? 'var(--s-tele)' : 'none'}" stroke-width="1.5" stroke-dasharray="${last ? '4 3' : ''}"
-             opacity="${calm ? 1 : 0}">
-             ${calm ? '' : `<animate attributeName="opacity" to="1" dur="0.35s" begin="${0.1 + i * 0.07}s" fill="freeze"></animate>`}
+    const h = (d[1] / top) * 92, last = i === A.length - 1;
+    return `<rect x="${bx(i)}" y="${(112 - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="3"
+             fill="${last ? 'none' : '#00a888'}" stroke="${last ? '#00a888' : 'none'}" stroke-width="1.5"
+             stroke-dasharray="${last ? '4 3' : ''}" opacity="${calm ? 1 : 0}">
+             ${calm ? '' : `<animate attributeName="opacity" to="1" dur="0.38s" begin="${0.12 + i * 0.08}s" fill="freeze"></animate>`}
             </rect>
-            <text x="${bx(i) + bw / 2}" y="${(118 - h - 7).toFixed(1)}" text-anchor="middle"
-                  fill="var(--ink)" font-size="12" font-weight="700" font-family="ui-monospace, monospace">${d[1]}</text>`;
-  }).join('');
-  document.getElementById('blab').innerHTML = A.map((d, i) => {
-    const last = i === A.length - 1;
-    return `<text x="${bx(i) + bw / 2}" y="137" text-anchor="middle">${d[0]}</text>` +
-      (last ? `<text x="${bx(i) + bw / 2}" y="150" text-anchor="middle" font-size="10">so far</text>` : '');
+            <text x="${bx(i) + bw / 2}" y="${(112 - h - 8).toFixed(1)}" text-anchor="middle"
+                  fill="#f4f6f6" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">${d[1]}</text>`;
   }).join('');
 
-  /* --- bars grow, numbers count, once, on load ------------------- */
-  const grow = () => document.querySelectorAll('.grow').forEach(el => {
-    el.style.width = el.dataset.w + '%';
+  document.getElementById('blab').innerHTML = A.map((d, i) =>
+    `<text x="${bx(i) + bw / 2}" y="130" text-anchor="middle">${d[0]}</text>` +
+    (i === A.length - 1 ? `<text x="${bx(i) + bw / 2}" y="144" text-anchor="middle" font-size="10">so far</text>` : '')
+  ).join('');
+
+  /* --- bars grow, numbers count: once, on load ---------------------- */
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.grow').forEach(el => { el.style.width = el.dataset.w + '%'; });
+    document.querySelectorAll('.pulse-bars i').forEach(el => { el.style.height = el.dataset.h + '%'; });
+
+    document.querySelectorAll('[data-count]').forEach(el => {
+      const to = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0);
+      const fmt = v => v.toLocaleString('en', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      if (calm) { el.textContent = fmt(to); return; }
+      const t0 = performance.now(), ms = 1000;
+      const step = now => {
+        const k = Math.min(1, (now - t0) / ms);
+        el.textContent = fmt(to * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
   });
 
-  const count = () => document.querySelectorAll('[data-count]').forEach(el => {
-    const to = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0);
-    if (calm) { el.textContent = to.toLocaleString('en', { minimumFractionDigits: dec }); return; }
-    const t0 = performance.now(), ms = 900;
-    const step = now => {
-      const k = Math.min(1, (now - t0) / ms);
-      const v = to * (1 - Math.pow(1 - k, 3));
-      el.textContent = v.toLocaleString('en', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-
-  requestAnimationFrame(() => { grow(); count(); });
-
-  /* The tabs are the concept's own: they move the marker, nothing else. */
   document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
   }));
