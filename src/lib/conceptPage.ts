@@ -34,6 +34,30 @@ function load() {
   }
 }
 
+/*
+ * Заголовки ответа для страниц нового дизайна. CSP: скрипты только свои и
+ * three.js с jsDelivr, шрифты Google, картинки только свои; страницу нельзя
+ * встроить в чужую, нельзя подменить <base> и отправить форму на чужой адрес.
+ * 'unsafe-inline' нужен, пока скрипты страниц встроены в HTML.
+ */
+export const PAGE_HEADERS: Record<string, string> = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' blob: https://cdn.jsdelivr.net",
+    "worker-src 'self' blob:",
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join('; '),
+};
+
 export async function renderConcept(season: number): Promise<string> {
   load();
   // База бывает занята на секунды (общий пул на 5 соединений): одна повторная попытка вместо ошибки 500.
@@ -179,6 +203,7 @@ export async function renderCountries(season: number): Promise<string> {
   const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
   const head = t.slice(0, t.indexOf('<main id="main">'));
   const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
+  const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
   const top = C[0]?.n ?? 1;
   // Карта: Natural Earth 1:110m (world-atlas), заранее переведённая в SVG (src/concept/world.json).
   const MAPNAME: Record<string, string> = { 'United States': 'United States of America', 'Türkiye': 'Turkey', 'Czech Republic': 'Czechia' };
@@ -202,7 +227,8 @@ export async function renderCountries(season: number): Promise<string> {
           <span class="cy-n">${esc(c.name)}</span>
           <span class="cy-bar"><i style="--w:${Math.max(3, (Math.log(c.n + 1) / Math.log(top + 1)) * 100).toFixed(1)}%"></i></span>
           <span class="cy-v"><b>${n0(c.n)}</b></span>
-          <span class="cy-t">${c.top100 ? `<b>${c.top100}</b>` : '<span class="z">0</span>'}</span>
+          <span class="cy-t" title="${c.top100} of ${esc(c.name)}&rsquo;s teams are in the world top 100">${c.top100
+      ? `<b>${c.top100}</b><span class="cy-tb"><i style="--w:${c.top100}%"></i></span>` : '<span class="z">&ndash;</span>'}</span>
           <span class="cy-b">${b ? `<img src="${logo(b.n, b.g)}" alt="" width="22" height="22" loading="lazy"><span>${esc(b.m)}</span><em>#${n0(b.r)}</em>` : ''}</span>
           <svg class="cy-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
         </summary>
@@ -228,12 +254,12 @@ export async function renderCountries(season: number): Promise<string> {
     </section>
     <section class="wrap cys">
       <div class="cy-tools"><label class="cy-find">${'&#8981;'}<input id="cy-q" type="search" placeholder="Filter countries" autocomplete="off" aria-label="Filter countries"></label>
-</div>
-      <div class="cy-head" aria-hidden="true"><span>#</span><span></span><span>Country</span><span>Teams, log scale</span><span class="r">Teams</span><span class="r">In top 100</span><span>Best team</span><span></span></div>
+        <p class="cy-h"><b>World top 100</b> &mdash; how many of a country&rsquo;s teams rank among the best 100 in the world.</p></div>
+      <div class="cy-head" aria-hidden="true"><span>#</span><span></span><span>Country</span><span>Teams, log scale</span><span class="r">Teams</span><span class="r" title="How many of the country's teams are in the world top 100">World top 100</span><span>Best team</span><span></span></div>
       <div class="cy-all" id="cy-all">${rows}</div>
       <p class="cy-none" id="cy-none" hidden>No country by that name.</p>
     </section>` : `<section class="cyo"><div class="wrap"><h1>Not loaded yet.</h1><p class="lede">This season&rsquo;s teams are not in the site yet.</p></div></section>`;
-  return `${head}<main id="main">${body}</main>
+  return `${head}<main id="main">${body}${footer}</main>
 ${shared}
 <script>
   const q = document.getElementById('cy-q'), all = [...document.querySelectorAll('.cy')], none = document.getElementById('cy-none');
@@ -281,6 +307,7 @@ export async function renderTeam(season: number, team: number): Promise<string |
   const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
   const head = t.slice(0, t.indexOf('<main id="main">'));
   const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
+  const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
   const flagImg = (c: string | null) => (c ? `<img src="/flags/${c}-40.png" alt="" width="20" height="14">` : '');
   const where = [P.city, P.state, P.country].filter(Boolean).map((x) => esc(x)).join(', ');
   const chip = (place: number | null, of: number, label: string) => place
@@ -380,7 +407,7 @@ export async function renderTeam(season: number, team: number): Promise<string |
       <div class="tp-evs">${events || '<p class="tp-none">No events this season yet.</p>'}</div>
     </section>
     ${seasons}`;
-  return `${head}<main id="main">${body}</main>
+  return `${head}<main id="main">${body}${footer}</main>
 ${shared}
 <script>
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
@@ -393,4 +420,63 @@ ${shared}
 </script>
 </body>
 </html>`;
+}
+
+/* ---------------------------------------------------------------------- *
+ * Текстовые страницы: About, Legal & Privacy, Terms of Use, Cookies.
+ * Написаны людьми, которые делают сайт, а не юристом -- так и сказано.
+ * ---------------------------------------------------------------------- */
+const UPDATED = '22 December 2026';
+const MAIL = '<a href="mailto:ftcanalytics.kz@gmail.com">ftcanalytics.kz@gmail.com</a>';
+const API = '<a href="https://ftc-events.firstinspires.org/services/API" target="_blank" rel="noopener noreferrer">FIRST Tech Challenge Events API</a>';
+const DOCS: Record<string, { title: string; eyebrow: string; sections: [string, string][] }> = {
+  about: { title: 'About FTC Analytics', eyebrow: 'About', sections: [
+    ['What this is', `<p>A statistics site for the <i>FIRST</i>&reg; Tech Challenge: every team ranked on penalty-free OPR, the season&rsquo;s highest scores and records, every country, and a profile for every team with its events and matches.</p>`],
+    ['Who makes it', `<p>FTC Analytics is built by FTC team <a href="/en/2026/teams/32728">32728 Celestial</a> from Shuchinsk, Kazakhstan. It is independent and non-commercial: no ads, no accounts, nothing for sale.</p>`],
+    ['Where the numbers come from', `<p>Team, event, match and award records come from the ${API}, <i>FIRST</i>&rsquo;s official public API. Everything calculated from them &mdash; OPR, npOPR (OPR with penalties taken out), rankings, records &mdash; is computed here and is not provided or checked by <i>FIRST</i>.</p><p>Robot photographs are shown only when a team has given us its own.</p>`],
+    ['Get in touch', `<p>A wrong number, a team that wants its photo added or removed, an idea: ${MAIL}, or <a href="https://www.instagram.com/ftcanalytics/" target="_blank" rel="noopener noreferrer">@ftcanalytics</a> on Instagram.</p>`],
+  ] },
+  legal: { title: 'Legal & Privacy', eyebrow: 'Legal', sections: [
+    ['Not affiliated with FIRST', `<p>FTC Analytics is an independent, non-commercial project. It is not produced, endorsed, sponsored by or affiliated with <i>FIRST</i>&reg;. &ldquo;<i>FIRST</i>&rdquo;, &ldquo;<i>FIRST</i> Tech Challenge&rdquo;, &ldquo;FTC&rdquo; and related marks belong to <i>FIRST</i>. Team names and logos belong to their teams.</p>`],
+    ['Data accuracy', `<p>Competition records come from the ${API}. Statistics derived from them are calculated independently and are <b>not official results</b>. Data is cached and refreshed as events run, so it can lag, be incomplete or be wrong. Check official <i>FIRST</i> sources before relying on a number here for a competition decision.</p>`],
+    ['No warranty', `<p>The site is provided &ldquo;as is&rdquo;, without warranty of any kind, including accuracy, availability or fitness for a purpose. To the extent the law allows, its authors are not liable for any loss arising from use of, or reliance on, the site or its data.</p>`],
+    ['What we collect', `<ul><li><b>No accounts, no analytics, no advertising.</b> There is no Google Analytics, no tracking pixel and no third-party advertising script.</li><li><b>Server logs.</b> The hosting platform records standard request data (IP address, browser, time) for security and abuse prevention. It is not used to build profiles and is not sold or shared.</li><li><b>Preferences.</b> A few small cookies remember settings you choose &mdash; see the <a href="/en/cookies">Cookies</a> page.</li><li><b>What you send us.</b> If you email us or submit a logo, we keep that message or file only to answer it or to review the logo.</li></ul>`],
+    ['Third parties', `<p>Pages load fonts from Google Fonts and, on wide screens, a 3D library from jsDelivr; those services see a normal request from your browser. Links to <i>FIRST</i> sites and team social accounts lead to sites with their own privacy practices.</p>`],
+    ['Your requests', `<p>To correct or remove something about your team, or to ask what we hold about a message you sent, write to ${MAIL}. Corrections to competition data itself belong with <i>FIRST</i>, since this site reports what their API returns.</p>`],
+    ['This page', `<p>Last revised ${UPDATED}. It describes how the site works today and is written by the people who build it, not by a lawyer.</p>`],
+  ] },
+  terms: { title: 'Terms of Use', eyebrow: 'Terms', sections: [
+    ['Using the site', `<p>You may browse, share links to and quote figures from FTC Analytics for personal, team and educational use. By using the site you agree to these terms.</p>`],
+    ['No commercial use of the data', `<p>Competition data on this site comes from the ${API}, which may not be used for commercial purposes. Do not resell, republish in bulk or build a commercial product from data taken from this site.</p>`],
+    ['Fair use of the service', `<ul><li>No automated bulk downloading or scraping that puts load on the site; for data at scale, use the ${API} directly.</li><li>No attempts to break, overload, probe for weaknesses in, or get around the security of the site.</li><li>No uploads or messages that are unlawful, abusive or infringe someone else&rsquo;s rights.</li></ul>`],
+    ['Names, logos and photos', `<p><i>FIRST</i> marks belong to <i>FIRST</i>; team names, logos and robot photographs belong to their teams. A team that wants its logo or photo changed or removed can write to ${MAIL} and we will do it.</p>`],
+    ['Changes and availability', `<p>The site can change, pause or stop at any time. These terms can change too; the date below shows the last revision.</p>`],
+    ['Contact', `<p>${MAIL}. Last revised ${UPDATED}.</p>`],
+  ] },
+  cookies: { title: 'Cookies', eyebrow: 'Cookies', sections: [
+    ['In short', `<p>No tracking cookies, no advertising cookies, no analytics. The site works without cookies; the few it sets only remember choices you make.</p>`],
+    ['Cookies we may set', `<ul><li><code>ftc_season</code> &mdash; the season you picked, until you close the browser.</li><li><code>ftc_theme</code> &mdash; light or dark theme, if you choose one.</li><li><code>ftc_lang</code> &mdash; the language, if you choose one.</li><li><code>ftc_watchlist</code> &mdash; the team numbers you follow, a plain list of numbers.</li></ul><p>They are first-party, hold only these values, and are never shared.</p>`],
+    ['In your browser only', `<p>Some pages keep small things such as recent searches in your browser&rsquo;s local storage. They never leave your device.</p>`],
+    ['Turning them off', `<p>You can block or delete cookies in your browser settings. The site still works; it just will not remember your choices.</p>`],
+  ] },
+};
+
+export function renderDoc(kind: string): string | null {
+  const D = DOCS[kind];
+  if (!D) return null;
+  load();
+  const season = SEASONS[0]?.season ?? 2026;
+  const fill: Record<string, string> = { TITLE: esc(`${D.title} — FTC Analytics`), DESC: esc(`${D.title}: FTC Analytics, an independent FIRST Tech Challenge statistics site.`),
+    PICK: pick(season), SEASON: String(season) };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  const head = t.slice(0, t.indexOf('<main id="main">'));
+  const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
+  const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
+  const body = `<section class="wrap doc">
+      <p class="eyebrow"><i></i>${D.eyebrow}</p>
+      <h1><span class="ln"><span>${esc(D.title)}</span></span></h1>
+      ${kind === 'about' ? '' : `<p class="upd">Last revised ${UPDATED}</p>`}
+      <div class="doc-body">${D.sections.map(([h, html], i) => `<section class="doc-s" style="--i:${i}"><h2>${h}</h2>${html}</section>`).join('')}</div>
+    </section>`;
+  return `${head}<main id="main">${body}${footer}</main>\n${shared}\n</body>\n</html>`;
 }

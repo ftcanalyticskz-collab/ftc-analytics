@@ -986,7 +986,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   border: 1px solid var(--line); border-radius: 10px; background: var(--film-1); color: var(--faint); }
 .cy-find:focus-within { border-color: var(--accent); color: var(--accent); }
 .cy-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; }
-.cy-h { margin-left: auto; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.cy-h { margin: 0 0 0 auto; font-size: 12.5px; color: var(--faint); }
+.cy-h b { color: #f0c552; font-weight: 700; }
 .cy-all { display: flex; flex-direction: column; gap: 6px; }
 .cy { border: 1px solid var(--line); border-radius: 6px; background: var(--film-1);
   animation: rowin .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 30ms); transition: border-color .2s ease, background .2s ease; }
@@ -999,6 +1000,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .cy-head { margin: 0 1px 6px; height: 28px; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .cy-head .r { text-align: right; }
 .cy-t .z { color: var(--faint); }
+/* Сколько из мировой сотни -- число и полоска из 100 под ним. */
+.cy-t { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.cy-tb { width: 60px; height: 3px; border-radius: 2px; background: var(--film-3); overflow: hidden; }
+.cy-tb i { display: block; height: 100%; width: var(--w); background: #f0c552; }
 .cy summary::-webkit-details-marker { display: none; }
 .cy-r { font-family: var(--mono); font-size: 12px; color: var(--faint); text-align: right; }
 .cy:nth-child(-n+3) .cy-r { color: var(--accent); font-weight: 700; }
@@ -1228,6 +1233,28 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   .tp-o::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tp-crest, .tp-rk, .tp-ev, .tp-s, .tp-ms li, .tp-bar i { animation: none; } }
+
+/* ---- Подвал и текстовые страницы ---- */
+.sfoot { margin-top: 72px; padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; line-height: 1.65; }
+.sfoot p { margin: 0 0 8px; max-width: 92ch; }
+.sfoot a { color: var(--muted); text-decoration: underline; text-decoration-color: rgba(235,98,99,.5); text-underline-offset: 3px; }
+.sfoot a:hover { color: var(--accent); }
+.sfoot-l { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
+.sfoot-l a { display: inline-flex; align-items: center; min-height: 36px; text-decoration: none; font-weight: 600; }
+.doc { padding: 56px 0 0; }
+.doc h1 { margin: 20px 0 0; font-size: clamp(36px, 5vw, 56px); }
+.doc .upd { margin: 12px 0 0; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.doc-body { max-width: 760px; margin-top: 36px; }
+.doc-s { padding: 22px 0; border-top: 1px solid var(--line); animation: rowin .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 50ms); }
+.doc-s h2 { margin: 0 0 10px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.doc-s p, .doc-s li { font-size: 15px; line-height: 1.7; color: var(--muted); }
+.doc-s p { margin: 0 0 10px; }
+.doc-s ul { margin: 0; padding-left: 18px; }
+.doc-s li { margin-bottom: 8px; }
+.doc-s b { color: var(--ink); }
+.doc-s code { font-family: var(--mono); font-size: 13px; color: var(--ink); background: var(--film-2); padding: 1px 5px; border-radius: 4px; }
+.doc-s a { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .doc-s { animation: none; } }
 </style>
 </head>
 <body>
@@ -1422,7 +1449,16 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     </div>
   </section>
 
-  <section class="wrap foot">{{FOOT}}</section>
+<!--FOOTER--><footer class="sfoot">
+    <div class="wrap">
+      <p>Team, event and match data from the <a href="https://ftc-events.firstinspires.org/services/API" target="_blank" rel="noopener noreferrer">FIRST Tech Challenge Events API</a>. OPR, npOPR, rankings and records are calculated by FTC Analytics from that data &mdash; they are not provided or checked by <i>FIRST</i>.</p>
+      <p>FTC Analytics is an independent, non-commercial project built by FTC team 32728 Celestial. It is not produced, endorsed or sponsored by <i>FIRST</i>&reg;. <i>FIRST</i>&reg;, <i>FIRST</i>&reg; Tech Challenge and FTC&reg; are trademarks of <i>FIRST</i>.</p>
+      <nav class="sfoot-l" aria-label="About this site">
+        <a href="/en/about">About</a><a href="/en/legal">Legal &amp; Privacy</a><a href="/en/terms">Terms of Use</a><a href="/en/cookies">Cookies</a>
+        <a href="https://mail.google.com/mail/?view=cm&amp;to=ftcanalytics.kz@gmail.com" target="_blank" rel="noopener">Contact</a>
+      </nav>
+    </div>
+  </footer><!--/FOOTER-->
 
 </main>
 

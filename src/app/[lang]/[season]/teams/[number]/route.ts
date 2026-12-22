@@ -1,4 +1,4 @@
-import { renderTeam } from '@/lib/conceptPage';
+import { PAGE_HEADERS, renderTeam } from '@/lib/conceptPage';
 import { CURRENT_SEASON, isKnownSeason } from '@/lib/seasons';
 
 /** Профиль команды в дизайне главной: отдаётся своим HTML, без оболочки старого сайта. */
@@ -13,6 +13,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ lang: s
   if (!html && year !== CURRENT_SEASON) return Response.redirect(new URL(`/en/${CURRENT_SEASON}/teams/${team}`, _req.url), 307);
   if (!html) return new Response('No such team this season', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   return new Response(html, {
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' },
+    headers: PAGE_HEADERS,
   });
 }
