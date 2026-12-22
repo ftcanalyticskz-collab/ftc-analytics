@@ -1718,18 +1718,64 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .q-next li[hidden] { display: none; }
 .q-all { margin: 14px auto 0; display: flex; }
 
-/* Концепт: окошко контакта под иконкой */
-.ctp { position: fixed; z-index: 1000; width: 270px; padding: 14px; border: 1px solid var(--line-2); border-radius: 12px;
-  background: #15181a; box-shadow: 0 18px 50px rgba(0,0,0,.55); animation: ddin .16s ease-out both; }
-.ctp-k { margin: 0; font: 700 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
-.ctp-v { margin: 4px 0 12px; font-size: 15px; font-weight: 700; color: var(--ink); word-break: break-all; user-select: all; }
-.ctp-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ctp-b > * { display: grid; place-items: center; height: 36px; border-radius: 8px; font: 600 13px inherit; font-family: inherit; cursor: pointer; text-decoration: none; }
-.ctp-copy { border: 1px solid var(--line-2); background: var(--film-2); color: var(--ink); }
-.ctp-copy:hover { border-color: rgba(255,255,255,.25); } .ctp-copy.ok { color: #4cc38a; border-color: rgba(76,195,138,.45); }
-.ctp-go { background: var(--accent); color: #fff; } .ctp-go:hover { filter: brightness(1.1); }
-.ctp-b > *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Концепт: окно контакта по центру */
+.ctd { padding: 0; border: 0; background: transparent; max-width: calc(100vw - 32px); overflow: visible; }
+.ctd::backdrop { background: rgba(5,6,7,.62); backdrop-filter: blur(6px); }
+.ctd[open] .ctd-card { animation: ctdin .26s cubic-bezier(.2,.9,.25,1.15) both; }
+@keyframes ctdin { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+.ctd-card { position: relative; width: 400px; max-width: 100%; padding: 30px 28px 26px; text-align: center; color: var(--ink);
+  border: 1px solid var(--line-2); border-radius: 20px; background: radial-gradient(120% 70% at 50% 0%, var(--glow, rgba(235,98,99,.16)), transparent 60%), #131618;
+  box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.ctd-card.c-ig { --glow: rgba(214,41,118,.22); --b1: #f58529; --b2: #dd2a7b; --b3: #8134af; }
+.ctd-card.c-ml { --glow: rgba(235,98,99,.2); --b1: #ea4335; --b2: #eb6263; --b3: #c5221f; }
+.ctd-x { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--film-1);
+  color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+.ctd-x:hover { color: var(--ink); border-color: var(--line-2); }
+.ctd-ico { width: 64px; height: 64px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 18px;
+  background: linear-gradient(135deg, var(--b1), var(--b2) 55%, var(--b3)); box-shadow: 0 10px 30px var(--glow); }
+.ctd-ico svg { width: 32px; height: 32px; }
+.ctd-k { margin: 0; font: 700 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+.ctd-card h3 { margin: 6px 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.ctd-p { margin: 0 0 20px; font-size: 13.5px; color: var(--muted); }
+.ctd-field { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--field, #111315); text-align: left; }
+.ctd-field span { flex: 1; min-width: 0; font: 600 14px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
+.ctd-copy { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-2);
+  background: var(--film-2); color: var(--ink); font: 600 13px inherit; font-family: inherit; cursor: pointer; transition: transform .12s ease, border-color .16s ease; }
+.ctd-copy svg { width: 15px; height: 15px; } .ctd-copy:hover { border-color: rgba(255,255,255,.28); } .ctd-copy:active { transform: scale(.96); }
+.ctd-copy.ok { color: #4cc38a; border-color: rgba(76,195,138,.5); background: rgba(76,195,138,.1); }
+.ctd-go { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; margin-top: 12px; border-radius: 12px; color: #fff; text-decoration: none;
+  font-weight: 700; font-size: 14.5px; background: linear-gradient(135deg, var(--b1), var(--b2) 55%, var(--b3)); transition: transform .12s ease, filter .16s ease; }
+.ctd-go svg { width: 16px; height: 16px; } .ctd-go:hover { filter: brightness(1.08); transform: translateY(-1px); } .ctd-go:active { transform: scale(.98); }
+.ctd-card button:focus-visible, .ctd-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ctd[open] .ctd-card { animation: none; } }
 .dd-globe { width: 22px; height: 16px; flex: none; color: var(--accent); }
+
+/* Квалификация как рейтинг */
+.q-wrap > div { min-width: 0; }
+.q-top { margin-bottom: 18px; padding: 16px 18px; gap: 10px; }
+.q-big { flex-wrap: wrap; } .q-big b { font-size: 40px; }
+.q-big .q-meta { margin-left: auto; }
+.q-table td.q-at { max-width: 260px; } .q-evn { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.q-evn b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-at small { display: block; margin-top: 3px; font: 500 11px var(--mono); color: var(--faint); }
+.q-how { max-width: 200px; } .q-aw { display: inline-block; max-width: 100%; padding: 3px 8px; border-radius: 99px; font-size: 11.5px; color: #f0c552;
+  background: rgba(240,197,82,.1); border: 1px solid rgba(240,197,82,.28); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.q-pts { font-size: 12px; color: var(--muted); }
+.q-ri .q-seats { margin-top: 4px; font: 700 11px/1.4 var(--mono); color: #f0c552; }
+.q-ri[hidden] { display: none; }
+.q-wrap aside .q-all { margin-top: 12px; width: 100%; justify-content: center; }
+@media (max-width: 700px) { .q-big .q-meta { margin-left: 0; width: 100%; } }
+.q-big .q-meta b { font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--ink); line-height: inherit; }
+.q-big .q-meta { font-size: 12.5px; color: var(--muted); }
+.q-table td.q-at { max-width: 210px; } .q-how { max-width: 150px; }
+.q-table th, .q-table td { padding-left: 10px; padding-right: 10px; }
+.q-table td.num { width: 92px; }
+.q-wrap .rail-item.q-ri { padding: 10px 0; min-height: 0; height: auto; }
+.q-wrap .rail-list { display: grid; gap: 8px; }
+.q-wrap .rail-item.q-ri { display: block; height: auto; min-height: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--film-1); transition: border-color .16s ease; }
+.q-wrap .rail-item.q-ri:hover { border-color: var(--line-2); }
+.q-ri .rail-ev { margin-top: 3px; align-items: center; } .q-ri .rail-ev .qf { margin: 0; }
+.q-ri .q-seats { display: inline-block; height: auto; margin-top: 6px; padding: 2px 8px; border-radius: 99px; background: rgba(240,197,82,.1); border: 1px solid rgba(240,197,82,.28); }
 </style>
 </head>
 <body>
@@ -1954,45 +2000,46 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 </main>
 
 <!--SHARED--><script>
-  /* КОНЦЕПТ: Instagram и почта открывают окошко -- адрес, «Copy» и «Open», а не уводят сразу. */
+  /* КОНЦЕПТ: Instagram и почта открывают окно по центру -- адрес, «Copy» и «Open», а не уводят сразу. */
   if (new URLSearchParams(location.search).has('concept')) {
+    const IG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.2" fill="#fff" stroke="none"/></svg>';
+    const ML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M3 7l9 6 9-6"/></svg>';
+    const CP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/></svg>';
+    const OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';
     const CT = {
-      ig: { k: 'Instagram', v: '@ftcanalytics', copy: 'instagram.com/ftcanalytics', go: 'Open Instagram' },
-      ml: { k: 'Email', v: 'ftcanalytics.kz@gmail.com', copy: 'ftcanalytics.kz@gmail.com', go: 'Write in Gmail' },
+      ig: { cls: 'c-ig', ico: IG, k: 'Instagram', h: 'Follow FTC Analytics', p: 'Season recaps, records and team stories.', v: '@ftcanalytics', copy: 'instagram.com/ftcanalytics', go: 'Open Instagram' },
+      ml: { cls: 'c-ml', ico: ML, k: 'Email', h: 'Write to FTC Analytics', p: 'Questions, corrections or a team logo to add.', v: 'ftcanalytics.kz@gmail.com', copy: 'ftcanalytics.kz@gmail.com', go: 'Write in Gmail' },
     };
-    let pop = null, from = null;
-    const shut = () => { pop?.remove(); pop = null; from?.setAttribute('aria-expanded', 'false'); from = null; };
+    const dlg = document.createElement('dialog'); dlg.className = 'ctd'; document.body.appendChild(dlg);
+    const copy = async (text) => {
+      try { await navigator.clipboard.writeText(text); return true; } catch { /* Clipboard API запрещён -- старый путь */ }
+      const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; dlg.appendChild(t); t.select();
+      const ok = document.execCommand('copy'); t.remove(); return ok;
+    };
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('.ctd-x')) dlg.close(); });
     document.addEventListener('click', (e) => {
       const a = e.target.closest('header a.ico');
-      if (!a) { if (pop && !e.target.closest('.ctp')) shut(); return; }
-      const c = CT[/instagram/.test(a.href) ? 'ig' : /mail/.test(a.href) ? 'ml' : ''];
+      const c = a && CT[/instagram/.test(a.href) ? 'ig' : /mail/.test(a.href) ? 'ml' : ''];
       if (!c) return;
       e.preventDefault();
-      if (from === a) { shut(); return; }
-      shut();
-      pop = document.createElement('div'); pop.className = 'ctp'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', c.k);
-      pop.innerHTML = `<p class="ctp-k">${c.k}</p><p class="ctp-v">${c.v}</p>
-        <div class="ctp-b"><button type="button" class="ctp-copy">Copy</button><a class="ctp-go" href="${a.href}" target="_blank" rel="noopener noreferrer">${c.go}</a></div>`;
-      document.body.appendChild(pop);
-      const r = a.getBoundingClientRect();
-      pop.style.top = `${r.bottom + 10}px`;
-      pop.style.left = `${Math.max(12, Math.min(innerWidth - pop.offsetWidth - 12, r.right - pop.offsetWidth))}px`;
-      from = a; a.setAttribute('aria-expanded', 'true');
-      pop.querySelector('.ctp-go').addEventListener('click', shut);
-      pop.querySelector('.ctp-copy').addEventListener('click', async (ev) => {
+      dlg.innerHTML = `<div class="ctd-card ${c.cls}">
+        <button class="ctd-x" type="button" aria-label="Close">&times;</button>
+        <div class="ctd-ico">${c.ico}</div>
+        <p class="ctd-k">${c.k}</p><h3>${c.h}</h3><p class="ctd-p">${c.p}</p>
+        <div class="ctd-field"><span>${c.v}</span><button class="ctd-copy" type="button" aria-label="Copy ${c.k.toLowerCase()}">${CP}<b>Copy</b></button></div>
+        <a class="ctd-go" href="${a.href}" target="_blank" rel="noopener noreferrer">${c.go}${GO}</a>
+      </div>`;
+      dlg.setAttribute('aria-label', c.k);
+      dlg.querySelector('.ctd-go').addEventListener('click', () => dlg.close());
+      dlg.querySelector('.ctd-copy').addEventListener('click', async (ev) => {
         const b = ev.currentTarget;
-        try { await navigator.clipboard.writeText(c.copy); b.textContent = 'Copied'; b.classList.add('ok'); }
-        catch {
-          // Запасной путь, где Clipboard API запрещён: старое копирование выделения.
-          const t = document.createElement('textarea'); t.value = c.copy; t.style.cssText = 'position:fixed;opacity:0'; pop.appendChild(t); t.select();
-          const ok = document.execCommand('copy'); t.remove();
-          if (ok) { b.textContent = 'Copied'; b.classList.add('ok'); } else { b.textContent = 'Press Ctrl+C'; getSelection().selectAllChildren(pop.querySelector('.ctp-v')); }
-        }
+        if (await copy(c.copy)) { b.innerHTML = `${OK}<b>Copied</b>`; b.classList.add('ok'); setTimeout(() => { b.innerHTML = `${CP}<b>Copy</b>`; b.classList.remove('ok'); }, 1800); }
+        else { b.innerHTML = '<b>Press Ctrl+C</b>'; getSelection().selectAllChildren(dlg.querySelector('.ctd-field span')); }
       });
-      pop.querySelector('.ctp-copy').focus();
+      dlg.showModal();
+      dlg.querySelector('.ctd-copy').focus();
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) { const f = from; shut(); f?.focus(); } });
-    addEventListener('scroll', shut, { passive: true }); addEventListener('resize', shut);
   }
 
 /* Общее для всех страниц нового дизайна: меню сезонов и поиск в шапке. */
@@ -2611,38 +2658,81 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     return QC.get(k);
   };
   const qDate = (d) => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-  const qFlag = (co) => { const c = FLAG.get(co); return c ? `<img class="qf" src="/flags/${c}-40.png" alt="" width="20" height="15" onerror="this.remove()">` : ''; };
+  /* Флаг по названию страны: сперва из команд, иначе из английских названий ISO (Intl) и пары имён FIRST. */
+  const ISO = new Map(Object.entries({ USA: 'us', 'Chinese Taipei': 'tw', 'Türkiye': 'tr', 'South Korea': 'kr', Korea: 'kr', 'Hong Kong': 'hk', Russia: 'ru', Vietnam: 'vn' }));
+  try { const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+    for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const k = String.fromCharCode(a, b), n = dn.of(k); if (n && n !== k && !ISO.has(n)) ISO.set(n, k.toLowerCase()); } } catch { /* старый браузер: только FLAG */ }
+  const qFlag = (co) => { const c = FLAG.get(co) || ISO.get(co); return c ? `<img class="qf" src="/flags/${c}-40.png" alt="" width="20" height="15" onerror="this.remove()">` : ''; };
   const qAward = (a) => (a ? at(a.split(',')[0]) : '');
-  function qBody(rows, slots, secured, note) {
+  /* Как рейтинг: таблица команд с местом (15 на страницу), справа -- турниры, которые ещё впереди. */
+  const TEAM = new Map(D.top.map((r) => [r.n, r]));
+  const QV = {};
+  function qBody(tab) {
+    const { rows, slots, secured, note } = QV[tab];
+    const won = rows.filter((r) => r.n).sort((a, b) => (b.d || '').localeCompare(a.d || '') || a.ec.localeCompare(b.ec) || a.s - b.s);
     const ev = new Map();
-    for (const r of rows) { if (!ev.has(r.ec)) ev.set(r.ec, { ...r, list: [] }); ev.get(r.ec).list.push(r); }
+    for (const r of rows) { if (!ev.has(r.ec)) ev.set(r.ec, { ...r, n: 0 }); ev.get(r.ec).n++; }
     const all = [...ev.values()];
-    const done = all.filter((e) => e.a !== 'upcoming').sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+    const played = all.filter((e) => e.a !== 'upcoming').length;
     const next = all.filter((e) => e.a === 'upcoming').sort((a, b) => (a.d || '').localeCompare(b.d || ''));
-    const pct = slots ? Math.min(100, secured / slots * 100) : 0;
-    const team = (r) => r.n
-      ? `<li><span class="qs">${r.s}</span><img src="${logo(r.n, LG.get(r.n))}" alt="" width="26" height="26" loading="lazy">
-           <a href="${who(r.n)}"><b>${at(r.m)}</b><em>${r.n}</em></a>
-           <span class="qa">${qAward(r.aw) || (r.p != null ? 'On points' : '')}</span><span class="qp">${r.p != null ? `${r.p}<small>pts</small>` : ''}</span></li>`
-      : `<li class="open"><span class="qs">${r.s}</span><i></i><span>Seat not filled yet</span></li>`;
+    const pages = Math.max(1, Math.ceil(won.length / PER)), pg = Math.min(QV[tab].page || 1, pages);
+    QV[tab].page = pg;
+    const pk = { p: Math.max(1, ...won.map((r) => r.p || 0)), o: Math.max(1, ...won.map((r) => r.o || 0)) };
+    const num = (v, k, hue, dp) => `<td class="num${k === 'p' ? ' lead' : ' pale'}"><b>${v == null ? '&ndash;' : dp ? v.toFixed(1) : v}</b>
+      <div class="rule"><i style="width:${v == null ? 0 : (v / pk[k] * 100).toFixed(1)}%;background:${hue}"></i></div></td>`;
+    const row = (r, i) => {
+      const t = TEAM.get(r.n);
+      return `<tr data-row style="animation-delay:${calm ? 0 : 60 + i * 20}ms">
+        <td class="place">${(pg - 1) * PER + i + 1}</td>
+        <td class="team"><span class="team-cell">
+          <span class="crest"><img src="${logo(r.n, t?.lg)}" alt="" width="30" height="30" loading="lazy"></span>
+          <span><a class="nm" style="display:block" href="${who(r.n)}" title="${at(r.m)}">${at(r.m)}</a>
+            <span class="loc">${t?.c ? `<img src="/flags/${String(t.c).toLowerCase()}-40.png" alt="" width="17" height="12" loading="lazy">` : ''}${r.n}${t?.s ? ' &middot; ' + at(t.s) : ''}</span></span>
+        </span></td>
+        <td class="q-at"><span class="q-evn">${qFlag(r.c)}<b title="${at(r.ev)}">${at(r.ev)}</b></span><small>${qDate(r.d)} &middot; seat ${r.s}</small></td>
+        <td class="q-how">${r.aw ? `<span class="q-aw">${qAward(r.aw)}</span>` : '<span class="q-pts">On points</span>'}</td>
+        ${num(r.p, 'p', 'var(--accent)')}
+        ${num(r.o, 'o', 'var(--s-tele)', 1)}
+      </tr>`;
+    };
     return `
-      <div class="q-top">
-        <div class="q-big"><b data-to="${secured}">${secured.toLocaleString('en-US')}</b><span>of ${slots.toLocaleString('en-US')} seats taken</span></div>
-        <div class="q-bar" role="img" aria-label="${secured} of ${slots} seats taken"><i style="width:${pct.toFixed(1)}%"></i></div>
-        <div class="q-meta"><span><b>${done.length}</b> events played</span><span><b>${next.length}</b> still to play</span><span><b>${(slots - secured).toLocaleString('en-US')}</b> seats open</span></div>
-        ${note ? `<p class="q-note">${note}</p>` : ''}
-      </div>
-      ${done.length ? `<h3 class="cr-g"><span>Seats won</span><small>Newest event first</small></h3>
-      <div class="q-evs">${done.map((e) => `
-        <article class="q-ev">
-          <header>${qFlag(e.c)}<span class="q-en"><b>${at(e.ev)}</b><small>${qDate(e.d)} &middot; ${at(e.ty || '')}${e.as ? ' &middot; quota estimated' : ''}</small></span>
-            <span class="q-n">${e.list.filter((r) => r.n).length}/${e.list.length}</span></header>
-          <ol>${e.list.map(team).join('')}</ol>
-        </article>`).join('')}</div>` : ''}
-      ${next.length ? `<h3 class="cr-g"><span>Still to play</span><small>Seats these events will hand out</small></h3>
-      <ul class="q-next">${next.map((e, i) => `<li${i >= 12 ? ' hidden' : ''}>${qFlag(e.c)}<b>${at(e.ev)}</b><span>${qDate(e.d)}</span><em>${e.list.length} ${e.list.length === 1 ? 'seat' : 'seats'}</em></li>`).join('')}</ul>
-      ${next.length > 12 ? `<button class="cc-btn q-all" type="button">Show all ${next.length} events</button>` : ''}` : ''}`;
+      <div class="with-rail q-wrap">
+        <div>
+          <div class="q-top">
+            <div class="q-big"><b>${secured.toLocaleString('en-US')}</b><span>of ${slots.toLocaleString('en-US')} seats taken</span>
+              <span class="q-meta"><span><b>${played}</b> events played</span><span><b>${next.length}</b> still to play</span><span><b>${(slots - secured).toLocaleString('en-US')}</b> seats open</span></span></div>
+            <div class="q-bar" role="img" aria-label="${secured} of ${slots} seats taken"><i style="width:${(slots ? Math.min(100, secured / slots * 100) : 0).toFixed(1)}%"></i></div>
+            ${note ? `<p class="q-note">${note}</p>` : ''}
+          </div>
+          ${won.length ? `<div class="scroll-wrap"><div class="scroll"><table class="q-table">
+            <thead><tr><th>#</th><th>Team</th><th>Qualified at</th><th>How</th><th class="r">Adv. points</th><th class="r">Event OPR</th></tr></thead>
+            <tbody>${won.slice((pg - 1) * PER, pg * PER).map(row).join('')}</tbody></table></div>
+            ${pages > 1 ? `<nav class="pager q-pager" data-q="${tab}" aria-label="Qualified pages">
+              <button type="button" data-go="first" aria-label="First page" ${pg === 1 ? 'disabled' : ''}>&laquo;</button>
+              <button type="button" data-go="prev" aria-label="Previous page" ${pg === 1 ? 'disabled' : ''}>&larr;</button>
+              <span class="pager-at">Page <b>${pg}</b> / ${pages}</span>
+              <button type="button" data-go="next" aria-label="Next page" ${pg === pages ? 'disabled' : ''}>&rarr;</button>
+              <button type="button" data-go="last" aria-label="Last page" ${pg === pages ? 'disabled' : ''}>&raquo;</button>
+            </nav>` : ''}</div>` : '<div class="q-pick"><b>No seats won yet</b><span>The first events that hand out seats are still to be played.</span></div>'}
+        </div>
+        <aside>
+          <div class="rail-head"><h3>Still to play</h3><span class="live">${next.length}</span></div>
+          <p class="rail-note">Events that will hand out the remaining seats, soonest first.</p>
+          <ul class="rail-list">${next.map((e, k) => `<li class="rail-item q-ri"${k >= 10 ? ' hidden' : ''}>
+            <div class="rail-when">${qDate(e.d)}</div>
+            <div class="rail-ev">${qFlag(e.c)}<span class="n" title="${at(e.ev)}">${at(e.ev)}</span></div>
+            <div class="q-seats">${e.n} ${e.n === 1 ? 'seat' : 'seats'}${e.as ? ' &middot; estimated' : ''}</div></li>`).join('') || '<li class="rail-item">Nothing left to play.</li>'}</ul>
+          ${next.length > 10 ? `<button class="cc-btn q-all" type="button">Show all ${next.length}</button>` : ''}
+        </aside>
+      </div>`;
   }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.q-pager button'); if (!b || b.disabled) return;
+    const tab = b.closest('.q-pager').dataset.q, v = QV[tab], last = Math.max(1, Math.ceil(v.rows.filter((r) => r.n).length / PER));
+    v.page = { first: 1, prev: v.page - 1, next: v.page + 1, last }[b.dataset.go];
+    const el = document.getElementById('q-' + tab); el.innerHTML = qBody(tab);
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY - 140, behavior: calm ? 'auto' : 'smooth' });
+  });
   document.addEventListener('click', (e) => { const b = e.target.closest('.q-all'); if (!b) return;
     b.previousElementSibling.querySelectorAll('li[hidden]').forEach((li) => { li.hidden = false; }); b.remove(); });
   let qSeq = 0;
@@ -2673,7 +2763,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         slots = rows.length; secured = rows.filter((r) => r.n).length;
         note = `Only events held in ${at(F.co)}.`;
       }
-      el.innerHTML = rows.length ? qBody(rows, slots, secured, note) : `<div class="q-pick"><b>No seats here yet</b><span>No event ${F.co ? 'in ' + at(F.co) + ' ' : ''}hands out ${tab === 'worlds' ? 'Houston' : 'national'} seats this season so far.</span></div>`;
+      QV[tab] = { rows, slots, secured, note, page: 1 };
+      el.innerHTML = rows.length ? qBody(tab) : `<div class="q-pick"><b>No seats here yet</b><span>No event ${F.co ? 'in ' + at(F.co) + ' ' : ''}hands out ${tab === 'worlds' ? 'Houston' : 'national'} seats this season so far.</span></div>`;
     } catch { if (my === qSeq) el.innerHTML = '<p class="q-load">Could not read the seats. Try again in a minute.</p>'; }
   }
   /* Стрелки ходят по вкладкам, как ожидает читатель с клавиатуры. */
