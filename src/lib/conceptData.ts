@@ -4,7 +4,7 @@ import { cached } from './cache';
 import { conceptDb } from './db';
 import { countryCode } from './flags';
 import { CURRENT_SEASON, SEASONS } from './seasons';
-import { getMatchScores, getRankings, getSeasonEvents, getTeamAwards, getTeamEvents } from './providers/ftcEvents';
+import { getMatchScores, getRankings, getTeamAwards, getTeamEvents } from './providers/ftcEvents';
 import { scanProgress } from './seasonStore';
 import { getTickets } from './tickets';
 import { robotPhoto, teamInstagram } from './teamMedia';
@@ -50,8 +50,6 @@ export interface ConceptData {
   mt: ConceptMatch[];
   rec: { wins: ConceptRecord[]; auto: ConceptRecord[]; avg: ConceptRecord[] };
   latest: { d: string; e: string; c: string | null; n: number; m: string; o: number }[];
-  /** Ближайшие турниры сезона (API FIRST): сегодня и на неделю вперёд, иначе -- следующие. */
-  week: { code: string; name: string; start: string; where: string; c: string | null; type: string | null }[];
   pulse: [string, number][];
   countries: { name: string; teams: number }[];
   leader: {
@@ -116,21 +114,6 @@ export function getConceptData(season: number): Promise<ConceptData> {
  * журнал базы. Считаются отдельно и держатся час: главная не ждёт их дольше
  * 3 с и не пересобирается ради них, а досчитанное подхватит следующая сборка.
  */
-function upcomingEvents(season: number): Promise<ConceptData['week']> {
-  return cached(`concept-week:${season}`, 3600, async () => {
-    const all = await getSeasonEvents(season).catch(() => []);
-    const today = new Date().toISOString().slice(0, 10);
-    const weekOut = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-    const next = all.filter((e) => (e.dateStart ?? '').slice(0, 10) >= today && !e.divisionCode)
-      .sort((a, b) => String(a.dateStart).localeCompare(String(b.dateStart)));
-    const soon = next.filter((e) => e.dateStart.slice(0, 10) <= weekOut);
-    return (soon.length >= 8 ? soon : next).slice(0, 8).map((e) => ({
-      code: e.code, name: e.name, start: e.dateStart.slice(0, 10),
-      where: [e.city, e.stateprov, e.country].filter(Boolean).join(', '), c: flag(e.country), type: e.typeName ?? null,
-    }));
-  }, (v) => (v.length ? 3600 : 300));
-}
-
 function houstonSeats(season: number) {
   return cached(`concept-hou:${season}`, 3600,
     () => getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })));
@@ -140,7 +123,7 @@ async function build(season: number): Promise<ConceptData> {
   const db = conceptDb();
   const blank: ConceptData = {
     season, empty: true, teams: 0, events: 0, alliances: 0, asOf: null, houston: null, progress: null,
-    top: [], mt: [], rec: { wins: [], auto: [], avg: [] }, latest: [], week: [], pulse: [], countries: [], leader: null,
+    top: [], mt: [], rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
   };
   if (!db) return blank;
   const q = <T = Row>(sql: string, ...args: unknown[]) => slot(() => db.$queryRawUnsafe<T[]>(sql, ...args));
@@ -172,7 +155,7 @@ async function build(season: number): Promise<ConceptData> {
       ORDER BY s."teamNumber", s.${col} DESC`, season)
     .then((rows) => rows.sort((a, b) => num(b.v) - num(a.v)).slice(0, 5));
 
-  const [[totals], top, history, matches, wins, auto, avg, latest, pulse, countries, houston, progress, week] = await Promise.all([
+  const [[totals], top, history, matches, wins, auto, avg, latest, pulse, countries, houston, progress] = await Promise.all([
     q(`SELECT COUNT(DISTINCT "teamNumber") FILTER (WHERE "npOpr" IS NOT NULL) teams,
               COUNT(DISTINCT "eventCode") events, MAX("eventEnd") last
          FROM season_team_stats WHERE season = $1`, season),
@@ -202,7 +185,6 @@ async function build(season: number): Promise<ConceptData> {
       ? within(houstonSeats(season), 3000)
       : Promise.resolve(null),
     within(scanProgress(season), 3000),
-    within(upcomingEvents(season), 3000).then((v) => v ?? []),
   ]);
   if (!totals || num(totals.teams) === 0) return blank;
 
@@ -231,7 +213,6 @@ async function build(season: number): Promise<ConceptData> {
     top: teamRows,
     mt: matches.rows,
     rec: { wins: rec(wins, (v) => String(v)), auto: rec(auto, (v) => v.toFixed(1)), avg: rec(avg, (v) => v.toFixed(1)) },
-    week,
     latest: latest.map((e) => {
       const [, mo, d] = String(e.eventEnd).split('-');
       return { d: `${+d} ${MON[+mo - 1]}`, e: String(e.eventName), c: flag(e.country as string | null),
