@@ -26,6 +26,12 @@
  * ==================================================================== */
 :root {
   --canvas: #08090a;
+  /* Палитра по правилу 60-30-10: 60% -- тёмные нейтральные плоскости, 30% --
+     текст и линии, 10% -- один акцент (коралл). Данные (auto/teleop/endgame)
+     и статусы -- отдельные роли, не акцент. Золото -- только награды. */
+  --accent-soft: rgba(235, 98, 99, .14);
+  --ring: 0 0 0 3px rgba(235, 98, 99, .22);
+  --field: #111315;
 
   --film-1: rgba(255, 255, 255, .022);
   --film-2: rgba(255, 255, 255, .045);
@@ -1529,6 +1535,71 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .fsearch input:focus { border-color: var(--accent); } .fsearch input::placeholder { color: var(--faint); }
 .fbar .count { align-self: flex-end; height: 40px; display: inline-flex; align-items: center; font: 600 12.5px var(--mono); color: var(--faint); white-space: nowrap; }
 .fnote:empty { display: none; }
+
+/* ---- Поля ввода: один стиль на весь сайт ----
+   Рамка подсвечивается у контейнера, а у самого поля контура нет:
+   раньше общее правило фокуса рисовало второй контур внутри первого. */
+.search input:focus-visible, .fsearch input:focus-visible, .cy-find input:focus-visible, .fsel select:focus-visible,
+#find:focus-visible, #find-q:focus-visible, #cy-q:focus-visible { outline: none !important; }
+.search, .fsearch input, .cy-find, .fsel select { background-color: var(--field); }
+.search:focus-within, .cy-find:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+.fsearch input:focus, .fsel select:focus { border-color: var(--accent); box-shadow: var(--ring); }
+.search, .cy-find, .fsearch input, .fsel select { transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
+.search:hover:not(:focus-within), .cy-find:hover:not(:focus-within), .fsearch input:hover:not(:focus), .fsel select:hover:not(:focus):not(:disabled) { border-color: rgba(255,255,255,.2); }
+
+/* ---- Эта неделя ---- */
+.wk { margin-top: 40px; }
+.wk-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
+.wk-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.wk-head .sub { font: 500 12px var(--mono); color: var(--faint); }
+.wk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.wk-c { display: flex; flex-direction: column; padding: 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: linear-gradient(180deg, rgba(20,22,24,.94), rgba(12,13,14,.94)); min-height: 330px;
+  transition: border-color .2s ease, transform .25s cubic-bezier(.2,.8,.2,1); }
+.wk-c:hover { border-color: var(--line-2); transform: translateY(-2px); }
+.wk-ct { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.wk-ct h3 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+.wk-ct .n { margin-left: auto; font: 600 11.5px var(--mono); color: var(--faint); }
+.wk-ct .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 rgba(10,172,35,.6); animation: live 2s ease-out infinite; }
+.wk-ct .tr { color: #f0c552; }
+.wk-up { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wk-up li { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px;
+  background: var(--film-1); animation: rowin .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 60ms); }
+.wk-d { display: flex; flex-direction: column; align-items: center; line-height: 1.05; font: 600 10px var(--mono); color: var(--faint); text-transform: uppercase; }
+.wk-d b { font: 800 17px var(--sans); color: var(--ink); }
+.wk-e { min-width: 0; } .wk-e b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-e small { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; }
+.wk-e small img { width: 14px; height: 10px; border-radius: 2px; }
+.wk-live { padding: 2px 7px; border-radius: 4px; background: rgba(10,172,35,.16); color: var(--good); font: 700 10px var(--mono); text-transform: uppercase; }
+.wk-up li.wk-none { display: block; grid-template-columns: none; background: none; color: var(--faint); font-size: 13px; padding: 8px 0; }
+.wk-c .rail-list { margin-top: 6px; } .wk-c .rail-item { padding: 10px 0; grid-template-rows: 16px 22px 40px; }
+.wk-c .rail-item:last-child { border-bottom: 0; } .wk-c .rail-top { height: 40px; }
+.wk-sc { flex: 1; display: grid; grid-template-columns: 1fr; gap: 8px; align-content: center; }
+.wk-sc .al { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 8px; }
+.wk-sc .al.red { background: linear-gradient(180deg, rgba(216,58,71,.28), rgba(185,42,55,.14)); } .wk-sc .al.blue { background: rgba(45,108,223,.1); }
+.wk-sc .ec { width: auto; }
+.wk-big { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.wk-big b { font-size: 44px; font-weight: 900; letter-spacing: -.05em; line-height: 1; } .wk-big .r { color: #ff6b75; } .wk-big .b { color: #6fa4ff; font-size: 28px; }
+.wk-big i { font-style: normal; color: var(--faint); font-size: 22px; }
+.wk-ev { margin: 10px 0 0; font-size: 12px; color: var(--faint); text-align: center; }
+.wk-btn { align-self: center; margin-top: 10px; height: 38px; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 8px; background: none;
+  color: var(--ink); font: 700 13px var(--sans); cursor: pointer; transition: border-color .2s ease, background .2s ease; }
+.wk-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.wk-sc { flex: none; margin-top: 4px; }
+.wk-next { list-style: none; margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.wk-next li { display: grid; grid-template-columns: 18px 38px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12.5px; }
+.wk-next .k { font: 600 11px var(--mono); color: var(--faint); } .wk-next b { font-variant-numeric: tabular-nums; }
+.wk-next .t { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wk-next .g { font: 600 11px var(--mono); color: var(--faint); }
+/* Рейтинг теперь на всю ширину: правая колонка ушла в «Эту неделю». */
+.with-rail { grid-template-columns: minmax(0, 1fr) !important; }
+@media (max-width: 960px) { .wk-grid { grid-template-columns: 1fr; } .wk-c { min-height: 0; } .wk-head { flex-wrap: wrap; gap: 4px 14px; } .wk-head h2 { white-space: nowrap; } }
+@media (prefers-reduced-motion: reduce) { .wk-up li { animation: none; } .wk-ct .dot { animation: none; } }
+
+.wk-cap { margin: -4px 0 8px; font-size: 12px; color: var(--muted); }
+.wk-c .pulse-wrap { height: auto; padding-top: 16px; }
+.wk-c .pulse-bars { height: 96px; }
+.wk-c .pulse-bars b { position: static; transform: none; text-align: center; margin-bottom: 3px; font: 700 10.5px var(--mono); color: var(--ink); }
+.wk-c .pulse-bars i { min-height: 3px; max-height: calc(100% - 16px); }
 </style>
 </head>
 <body>
@@ -1602,6 +1673,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         {{LEAD}}
       </div>
 
+
       <div class="ticker" id="tick">
         <div class="tick-head">
           <h2>FIRST Championship</h2>
@@ -1616,6 +1688,25 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       </div>
     </div>
   </section>
+
+      <!-- Эта неделя: ближайшие турниры, только что закончившиеся, мировой рекорд матча. -->
+      <section class="wrap wk" id="events" aria-label="This week">
+        <div class="wk-head"><h2>This week in FTC</h2><span class="sub">Live from FIRST&rsquo;s event schedule</span></div>
+        <div class="wk-grid">
+          <article class="wk-c">
+            <div class="wk-ct"><span class="dot"></span><h3>Coming up</h3><span class="n" id="wk-n"></span></div>
+            <ul class="wk-up" id="wk-up"></ul>
+          </article>
+          <article class="wk-c">
+            <div class="wk-ct"><h3>Just finished</h3><span class="n">{{LATESTN}}</span></div>
+            <p class="wk-cap">Events finished per day, last 10 days</p>
+            <div class="pulse-wrap"><div class="pulse-bars" id="pulse" role="img" aria-label="{{PULSEARIA}}"></div></div>
+            <div class="pulse-days" id="pulse-days"></div>
+            <ul class="rail-list" id="rail"></ul>
+          </article>
+          <article class="wk-c wk-rec" id="wk-rec"></article>
+        </div>
+      </section>
 
   <section class="wrap sec" id="board">
     <!-- Фильтры, как у FTSee: сезон, страна, штат/регион. Действуют на все три вкладки. -->
@@ -1683,28 +1774,6 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     </nav>
     </div>
 
-    <aside data-enter>
-      <div class="pulse first" id="events">
-        <div class="rail-head"><h3>Events a day</h3></div>
-        <p class="rail-note">How many finished on each of the last ten days with any.</p>
-        <div class="pulse-wrap"><div class="pulse-bars" id="pulse" role="img"
-             aria-label="{{PULSEARIA}}"></div>
-        </div>
-        <div class="pulse-days" id="pulse-days"></div>
-      </div>
-
-      <!-- "Just finished" named a list but described nothing in it: a
-           reader could not tell what the boxed team was doing there or
-           what the number beside it measured. The heading says what the
-           list is, the line under it says what each row holds, and each
-           row now says it again in miniature. -->
-      <div class="rail-head">
-        <h3>Events just finished</h3>
-        <span class="live">{{LATESTN}}</span>
-      </div>
-      <p class="rail-note">The last events to be scored, each with the best robot that played it and its npOPR.</p>
-      <ul class="rail-list" id="rail"></ul>
-</aside>
     </div>
     </div>
 
@@ -1873,8 +1942,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <p class="mx-src">Official match data from the FIRST Tech Challenge Events API.</p>`;
       } catch { dlg.querySelector('.mx-b').innerHTML = '<p class="mx-load">This match&rsquo;s breakdown is not available from FIRST yet.</p>'; }
     }
-    document.addEventListener('click', (e) => { const c = e.target.closest('.mx-open'); if (c && !e.target.closest('a')) open(c.closest('tr')); });
-    document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('tr')); } });
+    document.addEventListener('click', (e) => { const c = e.target.closest('.mx-open'); if (c && !e.target.closest('a')) open(c.closest('[data-key]')); });
+    document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('[data-key]')); } });
   }
 }
 </script><!--/SHARED-->
@@ -2348,7 +2417,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     if (t) document.querySelector(`#board-tabs [data-tab="${t}"]`)?.click(); }, 0);
 
   /* --- the rail: the weekend just gone ------------------------------ */
-  document.getElementById('rail').innerHTML = D.latest.map((e) => `
+  document.getElementById('rail').innerHTML = D.latest.slice(0, 3).map((e) => `
     <li class="rail-item">
       <div class="rail-when">${e.d}</div>
       <div class="rail-ev">
@@ -2363,14 +2432,44 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       </div>
     </li>`).join('');
 
+  /* --- Эта неделя: ближайшие турниры и мировой рекорд матча ------------ */
+  {
+    const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const today = new Date().toISOString().slice(0, 10);
+    const W = D.week || [];
+    document.getElementById('wk-n').textContent = W.length ? `${W.length} next` : '';
+    document.getElementById('wk-up').innerHTML = W.length ? W.map((e, i) => `
+      <li style="--i:${i}"><span class="wk-d"><b>${+e.start.slice(8, 10)}</b>${MON[+e.start.slice(5, 7) - 1]}</span>
+        <span class="wk-e"><b title="${at(e.name)}">${e.name}</b><small>${e.c ? `<img src="/flags/${e.c}-40.png" alt="" width="14" height="10">` : ''}${at(e.where)}</small></span>
+        ${e.start === today ? '<span class="wk-live">Today</span>' : ''}</li>`).join('')
+      : '<li class="wk-none">No events on FIRST&rsquo;s schedule for the coming days.</li>';
+    const r = D.mt && D.mt[0];
+    if (r) {
+      const red = r.side === 'blue' ? r.o?.tm || [] : r.tm, blue = r.side === 'blue' ? r.tm : r.o?.tm || [];
+      const rs = r.side === 'blue' ? r.o?.p : r.p, bs = r.side === 'blue' ? r.p : r.o?.p;
+      const card = (t) => `<a class="ec" href="${who(t.n)}"><img src="${logo(t.n, t.g)}" alt="" width="28" height="28" loading="lazy"><span><b>${t.n}</b><small>${t.m}</small></span></a>`;
+      document.getElementById('wk-rec').innerHTML = `
+        <div class="wk-ct"><span class="tr">&#9733;</span><h3>World record</h3><span class="n">penalty-free</span></div>
+        <div class="wk-sc" data-ec="${at(r.ec)}" data-key="${at(r.key)}" data-title="${at(r.no)} &middot; ${at(r.ev)}">
+          <div class="al red">${red.map(card).join('')}</div>
+          <div class="wk-big"><b class="r">${rs}</b><i>:</i><b class="b">${bs ?? '&ndash;'}</b></div>
+          <div class="al blue">${blue.map(card).join('')}</div>
+        </div>
+        <p class="wk-ev">${at(r.ev)} &middot; ${at(r.no)} &middot; ${when(r.d)}</p>
+        <button class="wk-btn mx-open" type="button">Score breakdown</button>
+        <ol class="wk-next">${D.mt.slice(1, 9).map((m, i) => `<li><span class="k">${i + 2}</span><b>${m.p}</b>
+          <span class="t">${m.tm.map((t) => at(t.m)).join(' + ')}</span><span class="g">&minus;${r.p - m.p}</span></li>`).join('')}</ol>`;
+    }
+  }
+
   /* Events a day. The season does not run evenly: one Saturday carries a
      hundred events and the Tuesday after it carries one, and a reader who
      cannot see that reads every quiet day as the site being broken. */
   const P = D.pulse, pTop = Math.max(...P.map(d => d[1]));
   document.getElementById('pulse').innerHTML =
-    P.map(d => `<span title="${d[0]}: ${d[1]} events">${d[1] === pTop ? `<b>${d[1]}</b>` : ''}<i data-h="${(d[1] / pTop * 100).toFixed(1)}"></i></span>`).join('');
+    P.map(d => `<span title="${d[0]}: ${d[1]} events"><b>${d[1]}</b><i data-h="${(d[1] / pTop * 100).toFixed(1)}"></i></span>`).join('');
   document.getElementById('pulse-days').innerHTML =
-    P.map((d, i) => `<span>${i % 3 === 0 ? d[0].split(' ')[0] : ''}</span>`).join('');
+    P.map((d) => `<span>${d[0].split(' ')[0]}</span>`).join('');
 
   /* --- the win-rate line -------------------------------------------- */
   if (document.getElementById('line')) {
