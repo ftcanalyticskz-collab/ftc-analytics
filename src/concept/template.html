@@ -245,6 +245,8 @@ body > * { position: relative; z-index: 1; }
   transition: opacity 1.1s ease;
 }
 #field.on { opacity: .5; }
+html.concept #field.on { opacity: .62; }
+html.concept .tp-o #field.on { opacity: .55; }
 .open::before {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
@@ -1809,6 +1811,63 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 @media (prefers-reduced-motion: reduce) { .cc-flash, .cc-list { animation: none; } }
 
 
+
+/* ===== КОНЦЕПТ: HUD первого экрана, линейка прогресса, маски слов ===== */
+html.concept .open, html.concept .tp-o { position: relative; }
+html.concept .tp-o > *:not(#field):not(.tp-bg):not(.hud) { position: relative; z-index: 2; }
+.hud { position: absolute; inset: 14px; z-index: 3; pointer-events: none; font: 500 10.5px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .12em; color: rgba(237,236,230,.42); }
+.hud .hc { position: absolute; width: 14px; height: 14px; border: solid rgba(237,236,230,.5); }
+.hud .hc.tl { left: 0; top: 0; border-width: 1px 0 0 1px; } .hud .hc.tr { right: 0; top: 0; border-width: 1px 1px 0 0; }
+.hud .hc.bl { left: 0; bottom: 0; border-width: 0 0 1px 1px; } .hud .hc.br { right: 0; bottom: 0; border-width: 0 1px 1px 0; }
+.hud .hl { position: absolute; white-space: nowrap; } .hud .hl b { font-weight: 500; color: rgba(237,236,230,.7); font-variant-numeric: tabular-nums; }
+.hud .hl.tl { left: 22px; top: 2px; } .hud .hl.tr { right: 22px; top: 2px; } .hud .hl.bl { left: 22px; bottom: 2px; } .hud .hl.br { right: 22px; bottom: 2px; }
+.hud .hl.tl::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 8px; background: #ff2b2b; vertical-align: 1px; }
+.cc-rule { position: fixed; left: 0; right: 0; bottom: 0; height: 2px; z-index: 60; background: #ff2b2b; transform: scaleX(0); transform-origin: 0 0; pointer-events: none; }
+.wm { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .08em; margin-bottom: -.08em; }
+.wi { display: inline-block; will-change: transform; }
+html.concept main .num b, html.concept td.num, html.concept .nums, html.concept .lead-figure .v, html.concept .crh-v b, html.concept .q-big b, html.concept .rk, html.concept .pl { font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .hud .hl.tr, .hud .hl.br { display: none; } .hud { inset: 8px; } }
+@media (prefers-reduced-motion: reduce) { .cc-rule { display: none; } }
+
+/* ===== КОНЦЕПТ: панели рекордов R01-R06 ===== */
+.cx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+.cx-fr { position: relative; background: #111113; border: 1px solid rgba(255,255,255,.08); }
+.cx-fr::before, .cx-fr::after { content: ""; position: absolute; width: 7px; height: 7px; border: solid rgba(237,236,230,.55); pointer-events: none; }
+.cx-fr::before { left: -1px; top: -1px; border-width: 1px 0 0 1px; } .cx-fr::after { right: -1px; bottom: -1px; border-width: 0 1px 1px 0; }
+.cx-h { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.cx-ix { font: 500 11px var(--mono); color: #ff2b2b; } .cx-h h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.cx-m { margin-left: auto; font: 500 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+.cx-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.cx-badge { display: inline-block; padding: 2px 6px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #ff2b2b; border: 1px solid #ff2b2b; border-radius: 2px; }
+.cx-who { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-width: 0; }
+.cx-who img { width: 22px; height: 22px; object-fit: contain; flex: none; } .cx-who a { font-weight: 600; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-who a:hover { color: #ff2b2b; } .cx-who small { font: 500 11px var(--mono); color: var(--faint); }
+.cx-v { text-align: right; } .cx-v b { font: 600 26px/1 var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cx-v small { font: 500 11px var(--mono); color: var(--faint); margin-left: 4px; }
+.cx-v span { display: block; max-width: 160px; margin-top: 4px; font: 500 11px var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-l { margin: 0; padding: 4px 0; list-style: none; }
+.cx-l li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 80px 52px; align-items: center; gap: 8px; height: 30px; padding: 0 12px; }
+.cx-l li > span { font: 500 11px var(--mono); color: var(--faint); }
+.cx-l a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } .cx-l a:hover { color: #ff2b2b; }
+.cx-l i { display: block; height: 3px; background: rgba(255,255,255,.08); } .cx-l i b { display: block; height: 100%; background: var(--muted); transform-origin: 0 0; }
+.cx-l em { font: 500 12px var(--mono); font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.cx-ld { padding: 24px 0; font: 500 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
+@media (max-width: 1040px) { .cx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .cx-grid { grid-template-columns: minmax(0, 1fr); } }
+.dv-step { font-size: 18px; line-height: 1; }
+html.concept .mrow { animation: none; }
+html.concept .crh, html.concept .crh-m { background: #111113; border-color: rgba(255,255,255,.08); border-radius: 2px; }
+html.concept .crh::before { content: ""; position: absolute; left: -1px; top: -1px; width: 7px; height: 7px; border: solid rgba(237,236,230,.55); border-width: 1px 0 0 1px; }
+html.concept .crh-k::before { content: none; } html.concept .crh-k { color: var(--faint); }
+html.concept .crh .cc-btn { border-radius: 2px; }
+html.concept .tp-o .tp-bg { display: none; }
+html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
+@media (max-width: 700px) {
+  html.concept .btabs { overflow-x: auto; scrollbar-width: none; }
+  html.concept .btabs::-webkit-scrollbar { display: none; }
+  html.concept .btabs button { flex: none; white-space: nowrap; }
+  html.concept .rail-item > div { min-width: 0; }
+}
 </style>
 </head>
 <body>
@@ -2214,6 +2273,74 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('[data-key]')); } });
   }
 }
+
+  /* ===== КОНЦЕПТ: моушн-графика (GSAP + ScrollTrigger) =====
+     Характер шоурила из graphic motion: HUD-рамка с уголками и таймкодом,
+     резкие короткие переходы (150-450 мс), слова заголовка выезжают из-под
+     маски, рамки протягиваются по clip-path, линейка прогресса снизу.
+     Только transform / opacity / clip-path; при reduce-motion -- ничего. */
+  if (document.documentElement.classList.contains('concept') || /[?&]concept/.test(location.search)) {
+    document.documentElement.classList.add('concept');
+    const add = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+    window.ccGsap = add('https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js')
+      .then(() => add('https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js'))
+      .then(() => { window.gsap.registerPlugin(window.ScrollTrigger); return window.gsap; });
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hero = document.querySelector('.open') || document.querySelector('.tp-o');
+    // HUD-рамка первого экрана: уголки, подписи-координаты, таймкод.
+    if (hero) {
+      const team = !hero.classList.contains('open');
+      const tc = () => { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map((v) => String(v).padStart(2, '0')).join(':'); };
+      const hud = document.createElement('div'); hud.className = 'hud'; hud.setAttribute('aria-hidden', 'true');
+      hud.innerHTML = `<i class="hc tl"></i><i class="hc tr"></i><i class="hc bl"></i><i class="hc br"></i>
+        <span class="hl tl">FTC ANALYTICS / ${team ? 'TEAM PROFILE' : 'WORLD RANKING'}</span>
+        <span class="hl tr">SEASON ${document.documentElement.dataset.season || ''} &middot; TC <b class="tc">${tc()}</b></span>
+        <span class="hl bl">01 / ${team ? 'PROFILE' : 'RANKING'}</span>
+        <span class="hl br">X ${Math.round(innerWidth)} &middot; Y <b class="sy">0000</b></span>`;
+      hero.appendChild(hud);
+      const tcEl = hud.querySelector('.tc'), sy = hud.querySelector('.sy');
+      setInterval(() => { tcEl.textContent = tc(); }, 1000);
+      addEventListener('scroll', () => { sy.textContent = String(Math.round(scrollY)).padStart(4, '0'); }, { passive: true });
+    }
+    // Переходы внутри концепта остаются в концепте: рейтинг и профили команд.
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="/en/"]'); if (!a || a.target || e.metaKey || e.ctrlKey) return;
+      const u = new URL(a.href, location.href);
+      if (/^\/en\/\d{4}\/(rating|teams\/\d+)\/?$/.test(u.pathname) && !u.searchParams.has('concept')) { u.searchParams.set('concept', ''); a.href = u.pathname + '?concept' + u.hash; }
+    }, true);
+    // Линейка прогресса страницы снизу экрана.
+    const rule = document.createElement('i'); rule.className = 'cc-rule'; rule.setAttribute('aria-hidden', 'true'); document.body.appendChild(rule);
+    window.ccGsap.then((G) => {
+      const ST = window.ScrollTrigger;
+      G.defaults({ ease: 'power3.out', duration: 0.25 });
+      G.to(rule, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
+      if (still) return;
+      // Слова заголовка выезжают снизу из-под маски, по одному.
+      const h1 = document.querySelector('main h1');
+      if (h1 && !h1.dataset.split) {
+        h1.dataset.split = '1';
+        const wrap = (node) => { [...node.childNodes].forEach((nd) => {
+          if (nd.nodeType === 3) { const f = document.createDocumentFragment(); nd.textContent.split(/(\s+)/).forEach((w) => {
+            if (!w.trim()) { f.append(w); return; } const m = document.createElement('span'); m.className = 'wm'; const i = document.createElement('span'); i.className = 'wi'; i.textContent = w; m.append(i); f.append(m); }); nd.replaceWith(f); }
+          else if (nd.nodeType === 1 && !nd.matches('img, svg')) wrap(nd); }); };
+        wrap(h1);
+        G.fromTo(h1.querySelectorAll('.wi'), { yPercent: 115 }, { yPercent: 0, duration: 0.7, ease: 'expo.out', stagger: 0.06, delay: 0.1 });
+      }
+      // HUD: уголки отъезжают на место, подписи печатаются.
+      G.fromTo('.hud .hc', { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, stagger: 0.05, delay: 0.2 });
+      G.fromTo('.hud .hl', { opacity: 0, x: -6 }, { opacity: 1, x: 0, duration: 0.3, stagger: 0.06, delay: 0.35 });
+      // Карточка лидера / шапка профиля: протяжка слева направо.
+      G.fromTo('.lead-card', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.6, ease: 'power4.out', delay: 0.25, clearProps: 'clipPath' });
+      // Заголовки разделов: линия-правило прочерчивается при входе в экран.
+      ST.batch('.sec-head', { start: 'top 88%', once: true, onEnter: (b) => G.fromTo(b, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.45, ease: 'power4.out', stagger: 0.08, clearProps: 'clipPath' }) });
+      // Блоки и карточки ниже первого экрана: короткий подъём каскадом.
+      // Табло матчей: строки въезжают каскадом при каждой перерисовке (страница, фильтр).
+      const ms = document.getElementById('ms');
+      if (ms) { const run = () => G.fromTo(ms.querySelectorAll('.mrow'), { x: -10, opacity: 0 }, { x: 0, opacity: 1, duration: 0.28, stagger: 0.03, clearProps: 'transform,opacity' });
+        new MutationObserver(run).observe(ms, { childList: true }); }
+      ST.batch('.tp-st, .wt, .ev2, .bn, .rail-item, .pulse', { start: 'top 92%', once: true, onEnter: (b) => G.fromTo(b, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, stagger: 0.035, clearProps: 'transform,opacity' }) });
+    }).catch(() => {});
+  }
 </script><!--/SHARED-->
 <script type="application/json" id="data">{{DATA}}</script>
 
@@ -2308,6 +2435,20 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   requestAnimationFrame(frame);
   dvWin.addEventListener('pointerenter', () => { dvOver = true; });
   dvWin.addEventListener('pointerleave', () => { dvOver = false; });
+  /* Концепт: шаг на одну карточку кнопками -- упругий GSAP-переход (back.out),
+     автоход на время шага замирает и потом подхватывается плавно. */
+  if (/[?&]concept/.test(location.search)) {
+    const nav = document.querySelector('.tick-nav');
+    nav.insertAdjacentHTML('afterbegin', '<button class="hold dv-step" type="button" data-d="1" aria-label="Previous division">&lsaquo;</button><button class="hold dv-step" type="button" data-d="-1" aria-label="Next division">&rsaquo;</button>');
+    nav.addEventListener('click', (e) => {
+      const b = e.target.closest('.dv-step'); if (!b) return;
+      const G = window.gsap, card = dvs.querySelector('.dv'); if (!card) return;
+      const step = card.getBoundingClientRect().width + 14, to = Math.round((x + Number(b.dataset.d) * step) / step) * step;
+      if (!G || calm) { x = to; return; }
+      drag = { tween: true }; v = 0;
+      const o = { x }; G.to(o, { x: to, duration: 0.55, ease: 'back.out(1.6)', overwrite: true, onUpdate: () => { x = o.x; }, onComplete: () => { drag = null; } });
+    });
+  }
   dvWin.addEventListener('dragstart', (e) => e.preventDefault());
   dvWin.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
@@ -2559,16 +2700,36 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   function drawRec() {
     const el = document.getElementById('recs');
     if (!CONCEPT) { el.innerHTML = REC.map(recCard).join(''); return; }
-    const by = (k) => REC.find((R) => R.k === k);
     el.classList.add('cr');
-    el.innerHTML = `${recHero()}
-      <h3 class="cr-g"><span>Robot by phase</span><small>Who adds the most points in each part of the match</small></h3>
-      <div class="cr-row">${['auto', 'te', 'en'].map((k) => recCard(by(k))).join('')}</div>
-      <h3 class="cr-g"><span>Scoring and winning</span><small>The biggest totals and the longest streak</small></h3>
-      <div class="cr-row">${['mx', 'avg', 'wins'].map((k) => recCard(by(k))).join('')}</div>`;
+    // R01-R06: плотные инженерные панели (значение, держатель, пятеро следом), над ними -- два рекорда счёта.
+    const P6 = [
+      { k: 'np', u: 'npOPR', h: 'Best robot', dp: 1, sub: 'season' },
+      { k: 'mx', u: 'pts', h: 'High score', dp: 0, sub: 'no fouls' },
+      { k: 'uw', u: 'wins', h: 'Win streak', dp: 0, e: 'uwe', sub: 'one event' },
+      { k: 'ba', u: 'OPR', h: 'Autonomous', dp: 1, e: 'bae', sub: 'one event' },
+      { k: 'te', u: 'OPR', h: 'TeleOp', dp: 1, sub: 'best event' },
+      { k: 'bv', u: 'pts', h: 'Best average', dp: 1, e: 'bve', sub: 'one event' },
+    ];
+    const rows = D.top.filter(inScope);
+    const panels = full ? P6.map((R, i) => {
+      const list = rows.filter((r) => r[R.k] > 0).sort((a, b) => b[R.k] - a[R.k]).slice(0, 6);
+      if (!list.length) return '';
+      const [t, ...rest] = list, top = t[R.k];
+      return `<section class="cx-fr"><header class="cx-h"><span class="cx-ix">R${String(i + 1).padStart(2, '0')}</span><h3>${R.h}</h3><span class="cx-m">${R.sub}</span></header>
+        <div class="cx-b"><div><span class="cx-badge">Record</span><div class="cx-who"><img src="${logo(t.n, t.lg)}" alt="" width="22" height="22" loading="lazy"><a href="${who(t.n)}">${at(t.m)}</a><small>${t.n}</small></div></div>
+          <div class="cx-v"><b data-to="${top}" data-dp="${R.dp}">${Number(top).toFixed(R.dp)}</b><small>${R.u}</small><span>${at((R.e && t[R.e]) || t.ev || '')}</span></div></div>
+        <ol class="cx-l">${rest.map((r, j) => `<li><span>${j + 2}</span><a href="${who(r.n)}">${at(r.m)}</a><i><b style="width:${(r[R.k] / top * 100).toFixed(1)}%"></b></i><em>${Number(r[R.k]).toFixed(R.dp)}</em></li>`).join('')}</ol></section>`;
+    }).join('') : '<p class="cx-ld">Counting every team&hellip;</p>';
+    el.innerHTML = `${recHero(true)}<div class="cx-grid">${panels}</div>`;
+    const G = window.gsap;
+    if (G && !calm && full) {
+      G.fromTo(el.querySelectorAll('.cx-fr'), { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.45, ease: 'power4.out', stagger: 0.06, clearProps: 'clipPath' });
+      G.fromTo(el.querySelectorAll('.cx-l b'), { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power2.out', stagger: 0.01, transformOrigin: '0 0' });
+      el.querySelectorAll('.cx-v b[data-to]').forEach((b) => { const to = +b.dataset.to, dp = +b.dataset.dp, o = { v: 0 }; G.to(o, { v: to, duration: 0.8, ease: 'power2.out', onUpdate: () => { b.textContent = o.v.toFixed(dp); } }); });
+    }
   }
   /* КОНЦЕПТ: три главных рекорда сезона крупно -- счёт альянса, лучший робот, серия побед. */
-  function recHero() {
+  function recHero(scoresOnly) {
     const m = M0, o = m?.o;
     const best = D.top.filter(inScope).reduce((a, r) => (r.np != null && (!a || r.np > a.np) ? r : a), null);
     const runs = recList(REC[0]) || [], run = runs[0], run2 = runs.find((t) => (t.raw ?? +t.v) < (run?.raw ?? +run?.v));
@@ -2603,7 +2764,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         ${run2 ? `<p class="crh-vs">next best <b>${run2.v}</b> &middot; ${at(run2.m)}</p>` : ''}
         <p class="crh-at">at ${at(run.sub || '')}</p>
       </article>` : '';
-    return `<div class="crh-row">${score}${scoreT || '<article class="crh wait"><p class="crh-k">Highest score with penalties</p><p class="crh-at">Counting&hellip;</p></article>'}${robot}${streak}</div>`;
+    return `<div class="crh-row">${score}${scoreT || '<article class="crh wait"><p class="crh-k">Highest score with penalties</p><p class="crh-at">Counting&hellip;</p></article>'}${scoresOnly ? '' : robot + streak}</div>`;
   }
   function recCard(R) {
     {
@@ -3170,8 +3331,21 @@ const load = async () => { THREE = await import('three'); ({ GLTFLoader } = awai
 const wide = () => innerWidth >= 820;
 
 const canvas = document.getElementById('field');
-const open = document.querySelector('.open');
+const open = document.querySelector('.open') || document.querySelector('.tp-o');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Концепт: поле как инженерный чертёж -- рёбра тонкими линиями, сетка пола,
+   параллакс от скролла (GSAP ScrollTrigger) и лёгкий сдвиг за курсором.
+   На профиле команды (.tp-o) -- только каркас, без заливки. */
+const CONCEPT = document.documentElement.classList.contains('concept') || /[?&]concept/.test(location.search);
+const WIRE = CONCEPT && !!open && open.classList.contains('tp-o');
+let scrollP = 0, px = 0, py = 0, tx = 0, ty = 0, baseY = 0, ask = 0;
+const draw = () => { if (ask) return; ask = requestAnimationFrame(() => { ask = 0; if (!renderer || !settled) return;
+  px += (tx - px) * 0.12; py += (ty - py) * 0.12;
+  camera.position.set(px * 0.35, 1.7 + scrollP * 1.4 + py * 0.15, 7.6 - scrollP * 0.8);
+  camera.lookAt(-2.15 + px * 0.2, -0.1 - scrollP * 0.6, 0);
+  model.rotation.y = baseY + scrollP * 0.45;
+  renderer.render(scene, camera);
+  if (Math.abs(tx - px) > 0.002 || Math.abs(ty - py) > 0.002) draw(); }); };
 
 let renderer, scene, camera, model, raf, settled = false;
 
@@ -3205,8 +3379,23 @@ function build() {
     model.scale.setScalar(k);
     model.position.set(-mid.x * k, -mid.y * k, -mid.z * k);
 
+    if (CONCEPT) {
+      // Рёбра каждой детали -- тонкие линии; на профиле заливка выключена совсем.
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xedece6, transparent: true, opacity: WIRE ? 0.32 : 0.14 });
+      const meshes = []; model.traverse((o) => { if (o.isMesh) meshes.push(o); });
+      for (const o of meshes) {
+        o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), lineMat));
+        if (WIRE) o.material = new THREE.MeshBasicMaterial({ color: 0x09090b, transparent: true, opacity: 0.92 });
+      }
+    }
     const pivot = new THREE.Group();
     pivot.add(model);
+    if (CONCEPT) {
+      // Сетка пола: координатная плоскость под полем, как на чертеже.
+      const grid = new THREE.GridHelper(16, 32, 0xff2b2b, 0x2a2a30);
+      grid.position.y = -0.62; grid.material.transparent = true; grid.material.opacity = 0.5;
+      pivot.add(grid);
+    }
     pivot.rotation.x = 0.26;
     scene.add(pivot);
     model = pivot;
@@ -3216,6 +3405,12 @@ function build() {
 
     canvas.classList.add('on');
     start();
+    if (CONCEPT && !calm) {
+      addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; draw(); }, { passive: true });
+      (window.ccGsap || Promise.reject()).then(() => {
+        window.ScrollTrigger.create({ trigger: open, start: 'top top', end: 'bottom top', scrub: 0.8, onUpdate: (st) => { scrollP = st.progress; draw(); } });
+      }).catch(() => addEventListener('scroll', () => { scrollP = Math.min(1, scrollY / Math.max(1, open.offsetHeight)); draw(); }, { passive: true }));
+    }
   }, undefined, () => {});
 }
 
@@ -3230,13 +3425,13 @@ function size() {
 /* The entrance: a slow quarter turn into place, then still. */
 function start() {
   const from = -0.95, to = -0.34, ms = 2200, t0 = performance.now();
-  if (calm) { model.rotation.y = to; settled = true; renderer.render(scene, camera); return; }
+  if (calm) { model.rotation.y = to; baseY = to; settled = true; renderer.render(scene, camera); return; }
   const step = (now) => {
     const k = Math.min(1, (now - t0) / ms);
     const e = 1 - Math.pow(1 - k, 3);
     model.rotation.y = from + (to - from) * e;
     renderer.render(scene, camera);
-    if (k < 1) raf = requestAnimationFrame(step); else settled = true;
+    if (k < 1) raf = requestAnimationFrame(step); else { settled = true; baseY = to; }
   };
   raf = requestAnimationFrame(step);
 }

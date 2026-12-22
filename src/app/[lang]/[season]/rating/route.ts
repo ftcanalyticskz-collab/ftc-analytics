@@ -1,5 +1,5 @@
 import { PAGE_HEADERS, renderConcept } from '@/lib/conceptPage';
-import { renderRatingV2 } from '@/lib/conceptV2';
+import { conceptify } from '@/lib/conceptCopy';
 import { isKnownSeason } from '@/lib/seasons';
 
 /**
@@ -13,7 +13,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ lang: s
   const { season } = await params;
   const year = Number.parseInt(season, 10);
   if (!isKnownSeason(year)) return new Response('Not found', { status: 404 });
-  const html = new URL(_req.url).searchParams.has('concept') ? await renderRatingV2(year) : await renderConcept(year);
+  const page = await renderConcept(year);
+  const html = new URL(_req.url).searchParams.has('concept') ? conceptify(page, 'rating') : page;
   return new Response(html, {
     headers: PAGE_HEADERS,
   });

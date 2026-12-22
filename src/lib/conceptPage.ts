@@ -299,7 +299,7 @@ ${shared}
 }
 
 /** Профиль команды в дизайне главной. null -- такой команды в сезоне нет. */
-export async function renderTeam(season: number, team: number): Promise<string | null> {
+export async function renderTeam(season: number, team: number, concept = false): Promise<string | null> {
   load();
   const info = seasonInfo(season);
   const P = await getConceptTeam(season, team);
@@ -517,7 +517,7 @@ export async function renderTeam(season: number, team: number): Promise<string |
     </section>
     ${banners}
     ${seasons}`;
-  return `${head}<main id="main">${body}${footer}</main>
+  const page = `${head}<main id="main">${body}${footer}</main>
 ${shared}
 <script>
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
@@ -533,6 +533,18 @@ ${shared}
 </script>
 </body>
 </html>`;
+  if (!concept) return page;
+  // Поле BioBuzz -- поле сезона 2026-27: каркасом на фоне шапки профиля, только в этом сезоне.
+  const field = season === 2026 ? (t.match(/<!--FIELD-->[\s\S]*?<!--\/FIELD-->/)?.[0] ?? '') : '';
+  // Концепт: тот же профиль, честный пустой сезон и плашка; вид -- правила html.concept в шаблоне.
+  return page
+    .replace('<section class="tp-o">', `<section class="tp-o">${field ? '<canvas id="field" aria-hidden="true"></canvas>' : ''}`)
+    .replace('</body>', `${field}</body>`)
+    .replace('<html lang="en"', '<html lang="en" class="concept"')
+    .replace('<main id="main">', `<main id="main"><div class="cc-ban"><b>CONCEPT</b> Team page on the new front-page system. <a href="/en/${season}/teams/${team}">Open the current page</a></div>`)
+    .replace('<p class="le-h">No scored match yet</p>', '<p class="le-h">No match data yet</p>')
+    .replace(`${esc(P.m)} has not played a scored match this season.`, `FIRST lists ${P.apiEvents.length || P.events.length} events for ${esc(P.m)} this season; results are not loaded yet.`)
+    .replace('Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.', 'Match results are not loaded yet. Events and awards below come from FIRST.');
 }
 
 /* ---------------------------------------------------------------------- *
