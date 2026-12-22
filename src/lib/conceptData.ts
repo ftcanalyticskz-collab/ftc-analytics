@@ -172,7 +172,7 @@ async function build(season: number): Promise<ConceptData> {
     // Последние сыгранные турниры и лучший робот каждого.
     q(`SELECT DISTINCT ON ("eventEnd", "eventCode") "eventEnd", "eventCode", "eventName", country, "teamNumber", name, "npOpr"
          FROM season_team_stats WHERE season = $1 AND "eventEnd" IS NOT NULL AND "npOpr" IS NOT NULL
-        ORDER BY "eventEnd" DESC, "eventCode", "npOpr" DESC LIMIT 7`, season),
+        ORDER BY "eventEnd" DESC, "eventCode", "npOpr" DESC LIMIT 14`, season),
     q(`SELECT "eventEnd" d, COUNT(DISTINCT "eventCode") n FROM season_team_stats
         WHERE season = $1 AND "eventEnd" IS NOT NULL GROUP BY "eventEnd" ORDER BY "eventEnd" DESC LIMIT 10`, season),
     q(`SELECT country, COUNT(DISTINCT "teamNumber") n FROM season_team_stats

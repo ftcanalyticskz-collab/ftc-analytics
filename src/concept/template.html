@@ -605,7 +605,7 @@ a.nm:focus-visible, a.nm-s:focus-visible { outline: 2px solid var(--accent); out
 .pager button:disabled { opacity: .34; cursor: default; }
 .pager-at { font-size: 13px; color: var(--dim); padding: 0 6px; font-variant-numeric: tabular-nums; }
 .pager-at b { color: var(--ink); font-weight: 700; }
-.pager[hidden] { display: none; }
+.pager[hidden], .rail-item[hidden] { display: none; }
 .rpager { margin-top: 12px; gap: 6px; }
 .rpager button { width: 34px; height: 34px; }
 
@@ -1542,6 +1542,12 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .fsearch input:focus, .fsel select:focus { border-color: var(--accent); box-shadow: var(--ring); }
 .search, .cy-find, .fsearch input, .fsel select { transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
 .search:hover:not(:focus-within), .cy-find:hover:not(:focus-within), .fsearch input:hover:not(:focus), .fsel select:hover:not(:focus):not(:disabled) { border-color: rgba(255,255,255,.2); }
+
+/* Колонка тянется до низа таблицы; события делят остаток поровну. */
+@media (min-width: 1041px) {
+  .with-rail > aside.fill { display: flex; flex-direction: column; align-self: stretch; }
+  .with-rail > aside.fill #rail { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+}
 </style>
 </head>
 <body>
@@ -2006,7 +2012,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   const F = { co: '', s: '' };
   const inScope = (r) => (!F.co || r.co === F.co) && (!F.s || r.s === F.s);
   /* Десять строк на страницу: столько читатель удерживает в голове разом. */
-  const PER = 10;
+  const PER = 15;
   let page = 1;
 
   /* 2026-12-05 is how the database keeps a date, not how anyone says one. */
@@ -2375,6 +2381,24 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <span class="v">${e.o.toFixed(1)}</span>
       </div>
     </li>`).join('');
+
+  /* Правая колонка кончается там же, где таблица с кнопками страниц:
+     лишние события прячем, чтобы низ был ровным. */
+  {
+    const wrap = document.getElementById('swrap'), aside = document.querySelector('.with-rail > aside');
+    const fit = () => {
+      const items = [...document.querySelectorAll('#rail .rail-item')];
+      if (!items.length) return;
+      items.forEach((li) => { li.hidden = false; }); aside && aside.classList.remove('fill');
+      if (!aside || Math.abs(aside.getBoundingClientRect().top - wrap.getBoundingClientRect().top) > 60) return;
+      const end = wrap.getBoundingClientRect().bottom;
+      const low = () => Math.max(...items.filter((li) => !li.hidden).map((li) => li.getBoundingClientRect().bottom));
+      for (let k = items.length - 1; k > 0 && low() > end + 1; k--) items[k].hidden = true;
+      aside.classList.add('fill');
+    };
+    if (wrap && 'ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(fit)).observe(wrap);
+    window.addEventListener('load', fit);
+  }
 
   /* Events a day. The season does not run evenly: one Saturday carries a
      hundred events and the Tuesday after it carries one, and a reader who
