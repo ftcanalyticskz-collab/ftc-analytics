@@ -323,7 +323,8 @@ function toMatch(m: Row): ConceptMatch {
   const lvl = String(m.level);
   return {
     tot, fo: tot == null ? null : tot - p, side: String(m.alliance ?? ''),
-    no: `${lvl.replace(/^./, (c) => c.toUpperCase())} ${num(m.matchNumber)}${num(m.series ?? 0) ? ` · series ${num(m.series)}` : ''}`,
+    // В плей-офф номер матча в сетке -- series, а matchNumber -- игра внутри него.
+    no: /^qual/i.test(lvl) ? `Qualification ${num(m.matchNumber)}` : `Playoff, match ${num(m.series ?? 0) || num(m.matchNumber)}`,
     o: op == null ? null : { p: op, au: oau, en: oen, te: Math.max(0, op - oau - oen), tot: otot, fo: otot == null ? null : otot - op, tm: teamsOf(m.oteams) },
     p, au, en, te: Math.max(0, p - au - en), opp: m.opp == null ? 0 : num(m.opp),
     lv: String(m.level).replace(/^./, (c) => c.toUpperCase()), ev: String(m.eventName), d: String(m.date ?? ''),

@@ -200,9 +200,9 @@ export async function renderCountries(season: number): Promise<string> {
           <span class="cy-r">${i + 1}</span>
           <span class="cy-f">${flagImg(c.c)}</span>
           <span class="cy-n">${esc(c.name)}</span>
-          <span class="cy-bar"><i style="--w:${Math.max(1.5, (c.n / top) * 100).toFixed(1)}%"></i></span>
-          <span class="cy-v"><b>${n0(c.n)}</b> teams</span>
-          <span class="cy-t">${c.top100 ? `<b>${c.top100}</b> in top 100` : '&ndash;'}</span>
+          <span class="cy-bar"><i style="--w:${Math.max(3, (Math.log(c.n + 1) / Math.log(top + 1)) * 100).toFixed(1)}%"></i></span>
+          <span class="cy-v"><b>${n0(c.n)}</b></span>
+          <span class="cy-t">${c.top100 ? `<b>${c.top100}</b>` : '<span class="z">0</span>'}</span>
           <span class="cy-b">${b ? `<img src="${logo(b.n, b.g)}" alt="" width="22" height="22" loading="lazy"><span>${esc(b.m)}</span><em>#${n0(b.r)}</em>` : ''}</span>
           <svg class="cy-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
         </summary>
@@ -228,7 +228,8 @@ export async function renderCountries(season: number): Promise<string> {
     </section>
     <section class="wrap cys">
       <div class="cy-tools"><label class="cy-find">${'&#8981;'}<input id="cy-q" type="search" placeholder="Filter countries" autocomplete="off" aria-label="Filter countries"></label>
-        <span class="cy-h">Teams &middot; in world top 100 &middot; best team</span></div>
+</div>
+      <div class="cy-head" aria-hidden="true"><span>#</span><span></span><span>Country</span><span>Teams, log scale</span><span class="r">Teams</span><span class="r">In top 100</span><span>Best team</span><span></span></div>
       <div class="cy-all" id="cy-all">${rows}</div>
       <p class="cy-none" id="cy-none" hidden>No country by that name.</p>
     </section>` : `<section class="cyo"><div class="wrap"><h1>Not loaded yet.</h1><p class="lede">This season&rsquo;s teams are not in the site yet.</p></div></section>`;
