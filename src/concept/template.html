@@ -1643,6 +1643,79 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .mx-rp i em, .ms-rp i em { font-style: normal; font-family: var(--mono); font-weight: 700; margin-left: 3px; opacity: .85; }
 .ms-rp i.none { text-decoration: line-through; color: var(--faint); background: none; border: 1px solid var(--line-2); }
 .ms-rp i.none em { text-decoration: none; }
+
+/* ===== КОНЦЕПТ: рекорды и квалификация ===== */
+.recs.cr { display: block; }
+.cr-g { display: flex; align-items: baseline; gap: 12px; margin: 30px 0 14px; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.cr-g small { font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--faint); }
+.cr-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+.crh-row { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 18px; }
+.crh { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: 12px;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(240,197,82,.10), transparent 60%), var(--film-1); overflow: hidden; }
+.crh-m { background: radial-gradient(120% 90% at 0% 0%, rgba(229,72,77,.16), transparent 60%), var(--film-1); }
+.crh-k { margin: 0; font: 700 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #f0c552; }
+.crh-k::before { content: "\2605  "; }
+.crh-v { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.crh-v b { font-size: 56px; font-weight: 900; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+.crh-m .crh-v b { color: #ff6b75; }
+.crh-v small { font: 600 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.crh-al { display: grid; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(216,58,71,.14); box-shadow: inset 3px 0 0 #e5484d; }
+.crh-al a, .crh-who { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); text-decoration: none; }
+.crh-al img { border-radius: 6px; flex: none; } .crh-who img { border-radius: 8px; flex: none; }
+.crh-al span, .crh-who span { min-width: 0; display: flex; flex-direction: column; }
+.crh-al b, .crh-who b { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crh-who b { font-size: 17px; }
+.crh-al em, .crh-who em { font: 500 11px var(--mono); font-style: normal; color: var(--faint); }
+.crh-al a:hover b, .crh-who:hover b { color: var(--accent); }
+.crh-vs { margin: 0; font-size: 12.5px; color: var(--muted); } .crh-vs b { color: #6fa4ff; }
+.crh-at { margin: auto 0 0; font: 500 11px var(--mono); color: var(--faint); }
+.crh .cc-btn { align-self: flex-start; }
+.crh-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.crh-split span { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.crh-split small { font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.crh-split b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.qual { min-height: 200px; }
+.q-top { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--film-1); }
+.q-big { display: flex; align-items: baseline; gap: 10px; } .q-big b { font-size: 48px; font-weight: 900; letter-spacing: -.05em; line-height: 1; color: #f0c552; }
+.q-big span { font-size: 15px; color: var(--muted); }
+.q-bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+.q-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0c552, var(--accent)); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.q-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 12.5px; color: var(--muted); } .q-meta b { color: var(--ink); }
+.q-note { margin: 0; font-size: 12.5px; color: var(--faint); }
+.q-evs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.q-ev { border: 1px solid var(--line); border-radius: 10px; background: var(--film-1); overflow: hidden; }
+.q-ev header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.q-ev header .q-en { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.q-en b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .q-en small { font: 500 11px var(--mono); color: var(--faint); }
+.q-n { font: 700 12px var(--mono); color: #f0c552; padding: 3px 8px; border: 1px solid rgba(240,197,82,.35); border-radius: 99px; }
+.qf { border-radius: 3px; flex: none; }
+.q-ev ol { list-style: none; margin: 0; padding: 6px 8px; }
+.q-ev li { display: grid; grid-template-columns: 20px 26px minmax(0, 1fr) auto 52px; align-items: center; gap: 10px; padding: 6px; border-radius: 7px; }
+.q-ev li:hover { background: var(--film-2); }
+.q-ev li img { border-radius: 6px; }
+.q-ev li a { min-width: 0; display: flex; align-items: baseline; gap: 6px; color: var(--ink); text-decoration: none; }
+.q-ev li a b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .q-ev li a em { font: 500 11px var(--mono); font-style: normal; color: var(--faint); }
+.q-ev li a:hover b { color: var(--accent); }
+.qs { font: 700 11px var(--mono); color: var(--faint); text-align: center; }
+.qa { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.qp { font: 700 13px var(--mono); text-align: right; } .qp small { font-size: 9.5px; color: var(--faint); margin-left: 2px; }
+.q-ev li.open { grid-template-columns: 20px 26px 1fr; color: var(--faint); font-size: 12.5px; }
+.q-ev li.open i { width: 26px; height: 26px; border-radius: 6px; border: 1px dashed var(--line-2); }
+.q-next { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.q-next li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "f n s" "f d s"; column-gap: 10px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--film-1); }
+.q-next .qf { grid-area: f; } .q-next b { grid-area: n; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-next span { grid-area: d; font: 500 11px var(--mono); color: var(--faint); } .q-next em { grid-area: s; font: 700 11px var(--mono); font-style: normal; color: var(--muted); }
+.q-pick, .q-load { display: grid; gap: 6px; place-items: center; text-align: center; padding: 56px 20px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--muted); }
+.q-pick b { font-size: 17px; color: var(--ink); }
+@media (max-width: 1040px) { .crh-row, .cr-row { grid-template-columns: 1fr 1fr; } .crh-m { grid-column: 1 / -1; } .q-next { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .crh-row, .cr-row, .q-evs, .q-next { grid-template-columns: 1fr; } .crh-v b { font-size: 44px; } .qa { display: none; }
+  .q-ev li { grid-template-columns: 20px 26px minmax(0, 1fr) 48px; } }
+.crh-ws { display: flex; flex-wrap: wrap; gap: 4px; }
+.crh-ws i { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; background: rgba(48,164,108,.18); color: #4cc38a; font: 700 10px var(--mono); font-style: normal; }
+.crh-ws ~ .crh-vs b { color: var(--ink); }
+.q-next li[hidden] { display: none; }
+.q-all { margin: 14px auto 0; display: flex; }
 </style>
 </head>
 <body>
@@ -1761,6 +1834,16 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <path d="M6 6H3v2a4 4 0 004 4M18 6h3v2a4 4 0 01-4 4"></path>
         </svg>Records
       </button>
+      <button type="button" role="tab" id="t-worlds" aria-selected="false" aria-controls="p-worlds" data-tab="worlds" tabindex="-1" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"></path>
+        </svg>Qualified: Worlds
+      </button>
+      <button type="button" role="tab" id="t-nationals" aria-selected="false" aria-controls="p-nationals" data-tab="nationals" tabindex="-1" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M5 21V4M5 4h11l-2 4 2 4H5"></path>
+        </svg>Qualified: Nationals
+      </button>
     </div>
     <div class="sec-head">
       <h2 id="board-h">World rankings</h2>
@@ -1838,6 +1921,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       <p class="rail-note" style="margin:0 0 18px">The season's furthest marks, with every team behind them.</p>
       <div class="recs" id="recs"></div>
     </div>
+
+    <div id="p-worlds" role="tabpanel" aria-labelledby="t-worlds" hidden><div class="qual" id="q-worlds"></div></div>
+    <div id="p-nationals" role="tabpanel" aria-labelledby="t-nationals" hidden><div class="qual" id="q-nationals"></div></div>
   </section>
 
 <!--FOOTER--><footer class="sfoot">
@@ -2000,6 +2086,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 (() => {
   const D = JSON.parse(document.getElementById('data').textContent);
   const CONCEPT = new URLSearchParams(location.search).has('concept');
+  let M0 = null; // первый матч текущего фильтра: рекорд счёта в концепте рекордов
   window.__top = D.top;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -2233,7 +2320,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       <span class="mt-go">Result<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
     </summary>`;
   };
-  const drawM = (rows, start) => { document.getElementById('ms').innerHTML = rows.map((m, i) => {
+  const drawM = (rows, start) => { if (start === 0) M0 = rows[0] || null; document.getElementById('ms').innerHTML = rows.map((m, i) => {
     const o = m.o, us = { p: m.p, au: m.au, te: m.te, en: m.en, tot: m.tot, fo: m.fo, tm: m.tm };
     const usWon = !o || (m.tot ?? m.p) >= (o.tot ?? o.p);
     return `
@@ -2326,7 +2413,52 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       <a class="nm-s" href="${who(t.n)}">${t.m}</a><span class="no">${t.n}</span><span class="v">${t.v}</span>
     </li>`;
   function drawRec() {
-    document.getElementById('recs').innerHTML = REC.map((R, x) => {
+    const el = document.getElementById('recs');
+    if (!CONCEPT) { el.innerHTML = REC.map(recCard).join(''); return; }
+    const by = (k) => REC.find((R) => R.k === k);
+    el.classList.add('cr');
+    el.innerHTML = `${recHero()}
+      <h3 class="cr-g"><span>Robot by phase</span><small>Who adds the most points in each part of the match</small></h3>
+      <div class="cr-row">${['auto', 'te', 'en'].map((k) => recCard(by(k))).join('')}</div>
+      <h3 class="cr-g"><span>Scoring and winning</span><small>The biggest totals and the longest streak</small></h3>
+      <div class="cr-row">${['mx', 'avg', 'wins'].map((k) => recCard(by(k))).join('')}</div>`;
+  }
+  /* КОНЦЕПТ: три главных рекорда сезона крупно -- счёт альянса, лучший робот, серия побед. */
+  function recHero() {
+    const m = M0, o = m?.o;
+    const best = D.top.filter(inScope).reduce((a, r) => (r.np != null && (!a || r.np > a.np) ? r : a), null);
+    const runs = recList(REC[0]) || [], run = runs[0], run2 = runs.find((t) => (t.raw ?? +t.v) < (run?.raw ?? +run?.v));
+    const crest = (n, g, s = 30) => `<img src="${logo(n, g)}" alt="" width="${s}" height="${s}" loading="lazy">`;
+    const score = m ? `
+      <article class="crh crh-m" data-ec="${at(m.ec)}" data-key="${at(m.key)}" data-title="${at(`${m.no ?? m.lv} · ${m.ev}`)}">
+        <p class="crh-k">Highest alliance score</p>
+        <p class="crh-v"><b data-to="${m.tot ?? m.p}" data-dp="0">${m.tot ?? m.p}</b><small>pts</small></p>
+        <div class="crh-al">${(m.tm || []).map((t) => `<a href="${who(t.n)}">${crest(t.n, t.g, 26)}<span><b>${at(t.m)}</b><em>${t.n}</em></span></a>`).join('')}</div>
+        <p class="crh-vs">beat <b>${o ? (o.tot ?? o.p) : '&ndash;'}</b> ${o ? `&middot; ${(o.tm || []).map((t) => at(t.m)).join(' &amp; ')}` : ''}</p>
+        <p class="crh-at">${at(m.ev)} &middot; ${m.no ?? m.lv} &middot; ${when(m.d)}</p>
+        <button class="cc-btn mx-open" type="button">Score breakdown</button>
+      </article>` : '';
+    const robot = best ? `
+      <article class="crh">
+        <p class="crh-k">Best robot</p>
+        <p class="crh-v"><b data-to="${best.np}" data-dp="1">${best.np.toFixed(1)}</b><small>npOPR</small></p>
+        <a class="crh-who" href="${who(best.n)}">${crest(best.n, best.lg, 40)}<span><b>${at(best.m)}</b><em>${best.n}${best.co ? ' &middot; ' + at(best.co) : ''}</em></span></a>
+        <div class="crh-split">${[['Auto', best.au], ['TeleOp', best.te], ['Endgame', best.en]].map(([k, v]) => `<span><small>${k}</small><b>${v != null ? v.toFixed(1) : '&ndash;'}</b></span>`).join('')}</div>
+        <p class="crh-at">${at(best.ev || '')}</p>
+      </article>` : '';
+    const streak = run ? `
+      <article class="crh">
+        <p class="crh-k">Longest unbeaten run</p>
+        <p class="crh-v"><b data-to="${run.raw ?? run.v}" data-dp="0">${run.v}</b><small>wins, no loss</small></p>
+        <a class="crh-who" href="${who(run.n)}">${crest(run.n, run.g, 40)}<span><b>${at(run.m)}</b><em>${run.n}</em></span></a>
+        <div class="crh-ws" aria-hidden="true">${'<i>W</i>'.repeat(Math.min(40, Math.round(run.raw ?? +run.v)))}</div>
+        ${run2 ? `<p class="crh-vs">next best <b>${run2.v}</b> &middot; ${at(run2.m)}</p>` : ''}
+        <p class="crh-at">at ${at(run.sub || '')}</p>
+      </article>` : '';
+    return `<div class="crh-row">${score}${robot}${streak}</div>`;
+  }
+  function recCard(R) {
+    {
       const list = recList(R);
       if (!list) return `<article class="rcard wait"><h3>${R.h}</h3><p class="cap">Counting every team&hellip;</p></article>`;
       if (!list.length) return '';
@@ -2350,7 +2482,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <button type="button" data-go="next" aria-label="Next page" ${pg === pages ? 'disabled' : ''}>&rarr;</button>
         </nav>` : ''}
       </article>`;
-    }).join('');
+    }
   }
   document.getElementById('recs').addEventListener('click', (e) => {
     const b = e.target.closest('.rpager button');
@@ -2365,7 +2497,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   const recCount = () => {
     if (recCounted || calm) return; recCounted = true;
     document.getElementById('recs').classList.add('go');
-    document.querySelectorAll('#recs .rec-hold b[data-to]').forEach((b) => {
+    document.querySelectorAll('#recs .rec-hold b[data-to], #recs .crh-v b[data-to]').forEach((b) => {
       const to = +b.dataset.to, dp = +b.dataset.dp, t0 = performance.now();
       const step = (now) => { const k = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - k, 3);
         b.textContent = (to * e).toFixed(dp); if (k < 1) requestAnimationFrame(step); };
@@ -2378,6 +2510,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     teams:   { h: 'World rankings', n: `${D.teams.toLocaleString('en-US')} teams` },
     matches: { h: 'Highest scores', n: `${D.alliances.toLocaleString('en-US')} alliances scored` },
     records: { h: 'Season records', n: `Read from ${D.teams.toLocaleString('en-US')} teams and ${D.alliances.toLocaleString('en-US')} alliance-matches` },
+    worlds:  { h: 'Qualified for Worlds', n: 'Seats for the FIRST Championship, Houston' },
+    nationals: { h: 'Qualified for Nationals', n: 'Seats for a national championship' },
   };
   /* По id, а не по классу: такой же .tabs носит верхняя навигация,
      и querySelector брал её, из-за чего вкладки не переключались. */
@@ -2396,7 +2530,84 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     document.getElementById('board-n').textContent = v.n;
     if (b.dataset.tab === 'teams') edge();
     if (b.dataset.tab === 'records') recCount();
+    qOpen();
   });
+  /* КОНЦЕПТ: кто уже прошёл дальше. Те же билеты, что на Countries -> Tickets (getTickets).
+     Worlds -- весь мир, фильтр страны сужает по стране турнира. Nationals -- регион FIRST
+     из фильтра страны (у США и Канады регион внутри штата/провинции). */
+  const QC = new Map(), LG = new Map(D.top.map((r) => [r.n, r.lg]));
+  const qGet = (stage, region) => {
+    const k = stage + ':' + region;
+    if (!QC.has(k)) QC.set(k, fetch(`/api/concept/${D.season}/qualified?stage=${stage}&region=${encodeURIComponent(region)}`)
+      .then((x) => (x.ok ? x.json() : Promise.reject(x.status))).catch((e) => { QC.delete(k); throw e; }));
+    return QC.get(k);
+  };
+  const qDate = (d) => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const qFlag = (co) => { const c = FLAG.get(co); return c ? `<img class="qf" src="/flags/${c}-40.png" alt="" width="20" height="15" onerror="this.remove()">` : ''; };
+  const qAward = (a) => (a ? at(a.split(',')[0]) : '');
+  function qBody(rows, slots, secured, note) {
+    const ev = new Map();
+    for (const r of rows) { if (!ev.has(r.ec)) ev.set(r.ec, { ...r, list: [] }); ev.get(r.ec).list.push(r); }
+    const all = [...ev.values()];
+    const done = all.filter((e) => e.a !== 'upcoming').sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+    const next = all.filter((e) => e.a === 'upcoming').sort((a, b) => (a.d || '').localeCompare(b.d || ''));
+    const pct = slots ? Math.min(100, secured / slots * 100) : 0;
+    const team = (r) => r.n
+      ? `<li><span class="qs">${r.s}</span><img src="${logo(r.n, LG.get(r.n))}" alt="" width="26" height="26" loading="lazy">
+           <a href="${who(r.n)}"><b>${at(r.m)}</b><em>${r.n}</em></a>
+           <span class="qa">${qAward(r.aw) || (r.p != null ? 'On points' : '')}</span><span class="qp">${r.p != null ? `${r.p}<small>pts</small>` : ''}</span></li>`
+      : `<li class="open"><span class="qs">${r.s}</span><i></i><span>Seat not filled yet</span></li>`;
+    return `
+      <div class="q-top">
+        <div class="q-big"><b data-to="${secured}">${secured.toLocaleString('en-US')}</b><span>of ${slots.toLocaleString('en-US')} seats taken</span></div>
+        <div class="q-bar" role="img" aria-label="${secured} of ${slots} seats taken"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <div class="q-meta"><span><b>${done.length}</b> events played</span><span><b>${next.length}</b> still to play</span><span><b>${(slots - secured).toLocaleString('en-US')}</b> seats open</span></div>
+        ${note ? `<p class="q-note">${note}</p>` : ''}
+      </div>
+      ${done.length ? `<h3 class="cr-g"><span>Seats won</span><small>Newest event first</small></h3>
+      <div class="q-evs">${done.map((e) => `
+        <article class="q-ev">
+          <header>${qFlag(e.c)}<span class="q-en"><b>${at(e.ev)}</b><small>${qDate(e.d)} &middot; ${at(e.ty || '')}${e.as ? ' &middot; quota estimated' : ''}</small></span>
+            <span class="q-n">${e.list.filter((r) => r.n).length}/${e.list.length}</span></header>
+          <ol>${e.list.map(team).join('')}</ol>
+        </article>`).join('')}</div>` : ''}
+      ${next.length ? `<h3 class="cr-g"><span>Still to play</span><small>Seats these events will hand out</small></h3>
+      <ul class="q-next">${next.map((e, i) => `<li${i >= 12 ? ' hidden' : ''}>${qFlag(e.c)}<b>${at(e.ev)}</b><span>${qDate(e.d)}</span><em>${e.list.length} ${e.list.length === 1 ? 'seat' : 'seats'}</em></li>`).join('')}</ul>
+      ${next.length > 12 ? `<button class="cc-btn q-all" type="button">Show all ${next.length} events</button>` : ''}` : ''}`;
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('.q-all'); if (!b) return;
+    b.previousElementSibling.querySelectorAll('li[hidden]').forEach((li) => { li.hidden = false; }); b.remove(); });
+  let qSeq = 0;
+  async function qOpen() {
+    if (!CONCEPT) return;
+    const tab = document.querySelector('#board-tabs [aria-selected="true"]')?.dataset.tab;
+    if (tab !== 'worlds' && tab !== 'nationals') return;
+    const el = document.getElementById('q-' + tab), my = ++qSeq;
+    let region = 'All', regions = null;
+    if (tab === 'nationals') {
+      if (!F.co) { el.innerHTML = `<div class="q-pick"><b>Pick a country</b><span>Use the Country filter above: each country sends its own teams to its national championship.</span></div>`; return; }
+      const code = (FLAG.get(F.co) || '').toUpperCase();
+      regions = (await qGet('worlds', 'All').catch(() => null))?.regions || [];
+      const sub = regions.filter((r) => r.startsWith(code) && r !== code && /^(US|CA)$/.test(code) && (!F.s || r.startsWith(code + F.s)));
+      if (regions.includes(code)) region = code;
+      else if (/^(US|CA)$/.test(code) && F.s && sub.length) region = sub;
+      else { el.innerHTML = `<div class="q-pick"><b>${/^(US|CA)$/.test(code) ? 'Pick a state or province' : 'No national data for ' + at(F.co)}</b><span>${/^(US|CA)$/.test(code) ? 'Here each state or province runs its own championship: choose one in the filter above.' : 'FIRST lists no national championship seats for this country yet.'}</span></div>`; return; }
+    }
+    el.innerHTML = '<p class="q-load">Reading seats from FIRST events&hellip;</p>';
+    try {
+      const list = Array.isArray(region) ? region : [region];
+      const got = await Promise.all(list.map((r) => qGet(tab, r)));
+      if (my !== qSeq) return;
+      let rows = got.flatMap((g) => g.rows), slots = got.reduce((a, g) => a + g.slots, 0), secured = got.reduce((a, g) => a + g.secured, 0);
+      let note = tab === 'worlds' ? 'Houston seats are given out at championships across the world. Each row is a team that has already won its seat.' : `Seats for ${at(F.co)}${F.s ? ' · ' + at(F.s) : ''}: the total counts every place the national championship holds.`;
+      if (tab === 'worlds' && F.co) {
+        rows = rows.filter((r) => r.c === F.co);
+        slots = rows.length; secured = rows.filter((r) => r.n).length;
+        note = `Only events held in ${at(F.co)}.`;
+      }
+      el.innerHTML = rows.length ? qBody(rows, slots, secured, note) : `<div class="q-pick"><b>No seats here yet</b><span>No event ${F.co ? 'in ' + at(F.co) + ' ' : ''}hands out ${tab === 'worlds' ? 'Houston' : 'national'} seats this season so far.</span></div>`;
+    } catch { if (my === qSeq) el.innerHTML = '<p class="q-load">Could not read the seats. Try again in a minute.</p>'; }
+  }
   /* Стрелки ходят по вкладкам, как ожидает читатель с клавиатуры. */
   tabs.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -2476,6 +2687,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       if (my !== mSeq) return;
       mPage = 1; mPages = Math.max(1, Math.ceil(r.total / 10)); drawM(r.rows, 0); paintMPager();
       document.getElementById('ms').style.opacity = '';
+      if (CONCEPT) {
+    document.querySelectorAll('#t-worlds, #t-nationals').forEach((b) => { b.hidden = false; }); drawRec(); qOpen(); }
     } catch { /* остаётся прежний список */ }
   }
   /* Свой выпадающий список поверх <select>: стандартный не умеет картинки.
@@ -2528,7 +2741,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   fClear.addEventListener('click', () => { F.co = ''; F.s = ''; fCountry.value = ''; ddCountry.sync(); fillStates(); applyFilters(); });
   /* Вкладка из адреса: /rating#matches или #records открывает её сразу. */
   // После всего скрипта: переключатель вкладок подключается ниже по коду.
-  setTimeout(() => { const t = { '#matches': 'matches', '#records': 'records' }[location.hash];
+  setTimeout(() => { const t = { '#matches': 'matches', '#records': 'records', '#worlds': 'worlds', '#nationals': 'nationals' }[location.hash];
     if (t) document.querySelector(`#board-tabs [data-tab="${t}"]`)?.click(); }, 0);
 
   /* --- the rail: the weekend just gone ------------------------------ */
