@@ -37,8 +37,8 @@
 
   --ink:   #f4f6f6;
   --muted: #a2abad;
-  --dim:   #838c8e;
-  --faint: #6b7476;
+  --dim:   #949d9f;
+  --faint: #828c8e;
 
   /* The one accent: what is first, and what is chosen. Nothing else. */
   --accent: #eb6263;
@@ -79,6 +79,9 @@ body > * { position: relative; z-index: 1; }
 
 .nums { font-variant-numeric: tabular-nums; }
 .wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
+/* At 320 a 48px gutter is a seventh of the screen, and the charts inside
+   the panels had nowhere left to go. The gutter gives way first. */
+@media (max-width: 420px) { .wrap { width: calc(100% - 28px); } }
 
 /* ==================================================================== *
  * Top bar
@@ -292,11 +295,12 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
 .chip .cr img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .chip .cr.mono { display: grid; place-items: center; font-family: var(--mono); font-size: 10px;
   font-weight: 700; color: var(--faint); }
-.chip .nm { font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.chip .un { display: flex; align-items: center; gap: 5px; margin-top: 2px;
+.chip > span:nth-of-type(2) { flex: none; width: max-content; }
+.chip .nm { display: block; width: max-content; font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.chip .un { display: flex; flex: none; align-items: center; gap: 5px; margin-top: 2px;
   font-family: var(--mono); font-size: 11px; color: var(--faint); white-space: nowrap; }
 .chip .un img { width: 14px; height: auto; border-radius: 2px; display: block; }
-.chip .aw { margin-left: 2px; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
+.chip .aw { flex: none; width: max-content; margin-left: 2px; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
   font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .chip .aw.i { color: #f0d08a; background: rgba(240,208,138,.1); }
 .chip .aw.w { color: var(--accent); background: rgba(235,98,99,.11); }
@@ -355,10 +359,13 @@ tbody tr:hover { background: var(--film-1); }
  * reader to take one ordering on trust. The rank number stays the world rank
  * whatever the sort, so a team that leads the autonomous column is still shown
  * as fourteenth in the world, which is what it is. */
-thead th.s { cursor: pointer; user-select: none; transition: color .15s ease; }
+thead th.s { cursor: pointer; user-select: none; transition: color .15s ease;
+  height: 44px; vertical-align: bottom; }
 thead th.s:hover { color: var(--muted); }
 thead th.s:focus-visible { color: var(--ink); }
-thead th .ar { display: inline-block; width: 9px; margin-left: 3px; opacity: 0; transition: opacity .15s ease; }
+/* The arrow used to sit on every column at opacity 0, which leaves text
+   present but unreadable. It is now written only on the sorted column. */
+thead th .ar { margin-left: 3px; }
 thead th[aria-sort] { color: var(--ink); }
 thead th[aria-sort] .ar { opacity: 1; }
 
@@ -384,11 +391,15 @@ thead th[aria-sort] .ar { opacity: 1; }
 .find { flex: 1; max-width: 300px; display: flex; align-items: center; gap: 8px;
   min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--film-1); transition: border-color .16s ease, background .16s ease; }
-.find:focus-within { border-color: var(--line-2); background: var(--film-2); }
+.find:focus-within { border-color: var(--line-2); background: var(--film-2);
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+.find .lab { flex: none; font-size: 12px; font-weight: 600; color: var(--dim); }
+#find:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink);
   font: inherit; font-size: 13.5px; outline: none; }
 .find input::placeholder { color: var(--faint); }
 .find svg { width: 14px; height: 14px; flex: none; color: var(--faint); }
+.find { gap: 7px; }
 .count { font-family: var(--mono); font-size: 12.5px; color: var(--faint); white-space: nowrap; }
 .none { padding: 26px 12px; color: var(--dim); font-size: 14px; }
 
@@ -489,6 +500,8 @@ thead th[aria-sort] .ar { opacity: 1; }
 /* ==================================================================== *
  * Panels
  * ==================================================================== */
+.panel { min-width: 0; overflow: hidden; }
+.panel svg, .panel figure { max-width: 100%; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
 .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--film-1); box-shadow: var(--lift); padding: 20px; }
 .panel h3 { margin: 0 0 3px; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
@@ -505,7 +518,7 @@ svg { display: block; width: 100%; height: auto; overflow: visible; }
 figure { margin: 0; }
 figcaption { margin-top: 14px; font-size: 13px; color: var(--dim); line-height: 1.55; }
 
-.foot { padding: 56px 0 72px; color: var(--faint); font-size: 13px; line-height: 1.65; }
+.foot { padding: 56px 0 72px; color: var(--dim); font-size: 13px; line-height: 1.65; }
 .foot p { margin: 0 0 7px; max-width: 84ch; }
 .foot b { color: var(--muted); font-weight: 600; }
 
@@ -668,11 +681,11 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <div class="scroll-wrap" id="swrap">
     <div class="scroll" id="sbox">
       <div class="tools">
-        <label class="find">
+        <label class="find" for="find"><span class="lab">Filter</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path>
           </svg>
-          <input id="find" type="search" placeholder="Filter by team, number or state" aria-label="Filter the table">
+          <input id="find" type="search" placeholder="team, number or state">
         </label>
         <span class="count" id="count"></span>
       </div>
@@ -684,11 +697,11 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <tr id="head">
             <th>#</th>
             <th>Team</th>
-            <th class="r s" data-k="np" aria-sort="descending" tabindex="0" role="button">npOPR<span class="ar">&#9660;</span></th>
-            <th class="r s" data-k="au" tabindex="0" role="button">Auto<span class="ar">&#9660;</span></th>
-            <th class="r s" data-k="te" tabindex="0" role="button">Driver<span class="ar">&#9660;</span></th>
-            <th class="r s" data-k="en" tabindex="0" role="button">End<span class="ar">&#9660;</span></th>
-            <th class="r s" data-k="wr" tabindex="0" role="button">Record<span class="ar">&#9660;</span></th>
+            <th class="r s" data-k="np" aria-sort="descending" tabindex="0" role="button">npOPR<span class="ar"></span></th>
+            <th class="r s" data-k="au" tabindex="0" role="button">Auto<span class="ar"></span></th>
+            <th class="r s" data-k="te" tabindex="0" role="button">Driver<span class="ar"></span></th>
+            <th class="r s" data-k="en" tabindex="0" role="button">End<span class="ar"></span></th>
+            <th class="r s" data-k="wr" tabindex="0" role="button">Record<span class="ar"></span></th>
             <th>Best event</th>
           </tr>
         </thead>
@@ -817,10 +830,12 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   /* Flags come from the running site's own set; a country with no file keeps
      its name only, rather than showing a broken box. */
   /* --- the Houston ticker ------------------------------------------ */
+  /* A team with no logo file still has an avatar in FIRST's own records,
+     which the site already serves. It is 40px square because that is the
+     size FIRST keeps -- fine at 32, and the only copy worth having. */
   const chip = (t) => `
     <li class="chip">
-      ${t.g ? `<span class="cr"><img src="/team-logos/${t.n}.jpg" alt="" width="32" height="32" loading="lazy"></span>`
-            : `<span class="cr mono">${String(t.n).slice(0, 3)}</span>`}
+      <span class="cr"><img src="${t.g ? `/team-logos/${t.n}.jpg` : `/api/avatar/${t.n}`}" alt="" width="32" height="32" loading="lazy"></span>
       <span>
         <span class="nm">${t.m}</span>
         <span class="un">
@@ -893,8 +908,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <td class="place${r.r === 1 ? ' top' : ''}">${r.r}</td>
         <td class="team">
           <span class="team-cell">
-            ${r.lg ? `<span class="crest"><img src="/team-logos/${r.n}.jpg" alt="" width="30" height="30" loading="lazy"></span>`
-                   : `<span class="crest mono">${String(r.n).slice(0, 3)}</span>`}
+            <span class="crest"><img src="${r.lg ? `/team-logos/${r.n}.jpg` : `/api/avatar/${r.n}`}" alt="" width="30" height="30" loading="lazy"></span>
             <span>
               <span class="nm" style="display:block">${r.m}</span>
               <span class="loc">
@@ -934,7 +948,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     for (const th of head.querySelectorAll('th.s')) {
       if (th.dataset.k === key) { th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
         th.querySelector('.ar').textContent = desc ? '\u25BC' : '\u25B2'; }
-      else th.removeAttribute('aria-sort');
+      else { th.removeAttribute('aria-sort'); th.querySelector('.ar').textContent = ''; }
     }
     draw();
   }
@@ -945,7 +959,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     });
   }
   find.addEventListener('input', () => { q = find.value; draw(); edge(); });
-  draw();
+  /* Drawn through sortBy, so the column the table arrives sorted on carries
+     its arrow like any other -- it used to be the one column without one. */
+  key = null;
+  sortBy('np');
   edge();
 
   /* --- the rail: the weekend just gone ------------------------------ */
