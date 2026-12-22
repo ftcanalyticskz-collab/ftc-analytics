@@ -582,9 +582,9 @@ model SeasonTeamStat {
   npMax      Float?
   npDev      Float?
   rank       Int?
-  wins       Int    @default(0)
-  losses     Int    @default(0)
-  ties       Int    @default(0)
+  wins       Int     @default(0)
+  losses     Int     @default(0)
+  ties       Int     @default(0)
 
   @@id([season, teamNumber, eventCode])
   @@index([season, region])
@@ -612,7 +612,7 @@ model SeasonMatchStat {
   place         String?
   date          String?
   matchNumber   Int
-  series        Int    @default(0)
+  series        Int     @default(0)
   level         String
 
   @@id([season, eventCode, matchKey])
@@ -638,7 +638,6 @@ model SeasonScanState {
 
 /**
  * Рейтинг команды по матчам сезона, а не по турниру.
- *
  * Считается одним проходом по всем матчам в хронологическом порядке, поэтому
  * живёт отдельно от `SeasonTeamStat`: тот переписывается турнир за турниром и
  * сезонное число в нём не удержалось бы.
@@ -654,4 +653,39 @@ model SeasonTeamEpa {
 
   @@id([season, teamNumber])
   @@map("season_team_epa")
+}
+
+/// Сезон команды, уже закончившийся и потому неизменный.
+///
+/// Профиль команды до этого собирался на каждый запрос: обход всей карьеры
+/// от года дебюта, сезон за сезоном, турнир за турниром. Это ~150 запросов к
+/// FIRST и 15-23 секунды. Но сезон, который отсудили, больше не меняется --
+/// значит считать его заново незачем, достаточно один раз и навсегда.
+///
+/// Здесь лежит только то, что даёт обход: сыгранное, лучший OPR по фазам,
+/// лучшее место в квалификации, награды. Места в мире сюда не попадают: их
+/// FIRST за прошлые сезоны не публикует, и в профиле они и так пусты.
+///
+/// Текущего сезона здесь нет по определению -- он ещё идёт.
+model TeamCareerSeason {
+  teamNumber    Int
+  season        Int
+  /// Сколько турниров команда сыграла в этом сезоне.
+  events        Int      @default(0)
+  wins          Int      @default(0)
+  losses        Int      @default(0)
+  ties          Int      @default(0)
+  /// Лучшее место в квалификации за сезон: меньше -- выше.
+  peakPlacement Int?
+  /// Лучший турнир сезона, как и везде на сайте: не среднее.
+  opr           Float?
+  autoOpr       Float?
+  teleOpr       Float?
+  endgameOpr    Float?
+  /// `[{ type, placement }]` -- награды сезона в том виде, в каком их читает профиль.
+  awards        Json     @default("[]")
+  syncedAt      DateTime @default(now())
+
+  @@id([teamNumber, season])
+  @@map("team_career_seasons")
 }

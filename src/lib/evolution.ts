@@ -5,6 +5,7 @@ import * as events from './providers/ftcEvents';
 import { discoverCareerEvents, newSyncStats, type CareerEvent } from './sync';
 import { metricStandings } from './seasonStore';
 import { getRegionStanding } from './regionRank';
+import { readCareerSeasons, writeCareerSeasons, type StoredCareerSeason } from './careerStore';
 
 /**
  * A team's history, season by season.
@@ -129,12 +130,33 @@ export async function getTeamEvolution(teamNumber: number): Promise<TeamEvolutio
      * история: другого источника «как команда менялась» у FIRST нет, свои
      * сводки по сезонам он не публикует.
      */
+    /**
+     * За законченными сезонами второй раз не ходим.
+     *
+     * Обход покрывает самое большее семь сезонов -- текущий и шесть до него.
+     * Те из них, что уже закончились и посчитаны, лежат в базе и не меняются.
+     * Остаётся сходить за текущим сезоном и за теми прошлыми, которых там
+     * ещё нет: обычно это один сезон вместо семи.
+     *
+     * Если база молчит, карта приходит пустой и всё считается как раньше --
+     * медленно, но правильно.
+     */
+    const current = currentSeason();
+    const known = await readCareerSeasons(teamNumber);
+    const reach = SEASONS.map((entry) => entry.season).filter(
+      (season) => season <= current && season >= current - 6,
+    );
+    const missing = reach.filter((season) => season < current && !known.has(season));
+    const toWalk = [current, ...missing];
+
     const sync = newSyncStats();
     const discovery = await discoverCareerEvents(
       sync,
       teamNumber,
-      currentSeason(),
+      current,
       identity.rookieYear ?? null,
+      undefined,
+      toWalk,
     ).catch(() => null);
 
     const bySeason = new Map<number, CareerEvent[]>();
@@ -163,23 +185,39 @@ export async function getTeamEvolution(teamNumber: number): Promise<TeamEvolutio
      * сейчас это текущий. За прошлые сезоны места пусты: посчитать их значит
      * пройти ещё семь сезонов целиком, а выдумать -- нельзя.
      */
-    const current = currentSeason();
     const [standings, region] = await Promise.all([
       metricStandings(current, teamNumber).catch(() => null),
       getRegionStanding(current, identity.homeRegion ?? '', teamNumber).catch(() => null),
     ]);
 
     const rows = SEASONS.map((entry) => entry.season)
-      .map((season) =>
-        toSeason(
+      .map((season) => {
+        // Сезон, который уже посчитан, собирается из базы; остальные -- из обхода.
+        const stored = season < current ? known.get(season) : undefined;
+        if (stored && !bySeason.has(season)) return fromStored(stored);
+        return toSeason(
           season,
           bySeason.get(season) ?? [],
           awardsBySeason.get(season) ?? [],
           season === current ? standings : null,
           season === current ? region : null,
-        ),
-      )
+        );
+      })
       .sort((a, b) => a.season - b.season);
+
+    /**
+     * Сохраняем то, что только что обошли и что уже не изменится.
+     *
+     * Пишется и пустой сезон: иначе «команда не выступала» было бы
+     * неотличимо от «ещё не считали», и за ним ходили бы снова и снова.
+     * Запись идёт мимо ответа -- страница не ждёт базу.
+     */
+    const settled = rows.filter(
+      (row) => row.season < current && reach.includes(row.season) && !known.has(row.season),
+    );
+    if (settled.length > 0) {
+      void writeCareerSeasons(teamNumber, settled.map(toStored));
+    }
 
     return {
       teamNumber,
@@ -190,6 +228,63 @@ export async function getTeamEvolution(teamNumber: number): Promise<TeamEvolutio
       insights: summarise(rows),
     };
   });
+}
+
+/** Законченный сезон из базы -- в ту же форму, что даёт обход. */
+function fromStored(row: StoredCareerSeason): SeasonEvolution {
+  const scoped = (value: number | null) => ({ value, rank: null });
+  const played = row.wins + row.losses + row.ties;
+  return {
+    season: row.season,
+    competed: row.events > 0,
+    opr: row.opr,
+    auto: row.autoOpr,
+    teleop: row.teleOpr,
+    endgame: row.endgameOpr,
+    // Мест в мире за прошлые сезоны FIRST не публикует: они пусты и из обхода.
+    worldRank: null,
+    worldTotal: null,
+    percentile: null,
+    countryRank: null,
+    countryTotal: null,
+    regionRank: null,
+    regionTotal: null,
+    scopes: {
+      world: {
+        ...NO_SCOPE,
+        opr: scoped(row.opr),
+        auto: scoped(row.autoOpr),
+        teleop: scoped(row.teleOpr),
+        endgame: scoped(row.endgameOpr),
+      },
+      country: null,
+      region: null,
+    },
+    events: row.events,
+    wins: row.wins,
+    losses: row.losses,
+    ties: row.ties,
+    winRate: played > 0 ? row.wins / played : null,
+    peakPlacement: row.peakPlacement,
+    awards: row.awards,
+  };
+}
+
+/** И обратно, для записи. */
+function toStored(row: SeasonEvolution): StoredCareerSeason {
+  return {
+    season: row.season,
+    events: row.events,
+    wins: row.wins,
+    losses: row.losses,
+    ties: row.ties,
+    peakPlacement: row.peakPlacement,
+    opr: row.opr,
+    autoOpr: row.auto,
+    teleOpr: row.teleop,
+    endgameOpr: row.endgame,
+    awards: row.awards,
+  };
 }
 
 function toSeason(

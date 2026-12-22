@@ -713,6 +713,14 @@ export async function discoverCareerEvents(
   requestedSeason: number,
   rookieYear: number | null,
   preferredEventCode?: string,
+  /**
+   * Какие сезоны обходить. Без него берутся все от дебюта -- так и было.
+   *
+   * Профиль команды передаёт сюда только те сезоны, которых ещё нет в
+   * `team_career_seasons`: законченный сезон не меняется, и ходить за ним
+   * второй раз незачем. Обычно это один сезон, текущий, вместо семи.
+   */
+  onlySeasons?: number[],
 ): Promise<CareerDiscovery> {
   const now = new Date();
 
@@ -724,8 +732,12 @@ export async function discoverCareerEvents(
   const latest = Math.max(requestedSeason, currentSeason(now));
   const earliest = Math.max(rookieYear ?? latest, latest - 6, Math.min(requestedSeason, latest - 6));
   const seasonsToScan: number[] = [];
-  for (let year = latest; year >= earliest; year -= 1) seasonsToScan.push(year);
-  if (!seasonsToScan.includes(requestedSeason)) seasonsToScan.push(requestedSeason);
+  if (onlySeasons && onlySeasons.length > 0) {
+    seasonsToScan.push(...[...new Set(onlySeasons)].sort((a, b) => b - a));
+  } else {
+    for (let year = latest; year >= earliest; year -= 1) seasonsToScan.push(year);
+    if (!seasonsToScan.includes(requestedSeason)) seasonsToScan.push(requestedSeason);
+  }
 
   const perSeason = await Promise.all(
     seasonsToScan.map(async (season) => ({
