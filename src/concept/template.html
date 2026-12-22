@@ -1109,6 +1109,22 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   .bar.open .ico { display: inline-flex; order: 12; }
 }
 @media (max-width: 820px) { .tabs { display: none; } }
+
+/* Телефон: тот же сайт, но без тяжёлого. Карусели чемпионата нет, размытия
+   под полупрозрачными слоями нет (их телефон пересчитывает при прокрутке),
+   большого свечения за заголовком нет. */
+@media (max-width: 700px) {
+  .ticker { display: none; }
+  *, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .open::after, .cyo::after { display: none; }
+  .bar { background: var(--canvas); }
+}
+
+/* Вся строка рекорда -- одна большая цель: и мышью, и пальцем. */
+.rec-near li, .rec-hold { position: relative; }
+.rec-near .nm-s::after, .rec-hold .nm::after { content: ""; position: absolute; inset: 0; }
+.rec-near li { min-height: 40px; border-radius: 4px; transition: background .2s ease, transform .2s ease; }
+.rec-near li:hover { background: rgba(235,98,99,.1); transform: scale(1.02); }
 </style>
 </head>
 <body>
@@ -1920,8 +1936,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
  * when it leaves. If anything here fails -- no WebGL, a blocked CDN, a
  * model that will not load -- the canvas simply never fades in and the
  * page is the page it was without it. */
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// Библиотеки грузятся только когда поле правда рисуется: на телефоне его нет вовсе.
+let THREE, GLTFLoader;
+const load = async () => { THREE = await import('three'); ({ GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')); };
+const wide = () => innerWidth >= 820;
 
 const canvas = document.getElementById('field');
 const open = document.querySelector('.open');
@@ -2019,7 +2037,7 @@ addEventListener('resize', () => {
 /* Mounted only while the opening is on screen. */
 new IntersectionObserver((entries) => {
   for (const e of entries) {
-    if (e.isIntersecting && !renderer) { try { build(); } catch { tearDown(); } }
+    if (e.isIntersecting && !renderer && wide()) load().then(() => { if (!renderer) build(); }).catch(() => tearDown());
     else if (!e.isIntersecting && renderer) tearDown();
   }
 }, { rootMargin: '140px' }).observe(open);
