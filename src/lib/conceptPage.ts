@@ -324,6 +324,8 @@ export async function renderTeam(season: number, team: number): Promise<string |
     ? `<img src="${P.photo}" alt="Team ${P.n}'s robot" width="1440" height="1440">`
     : `<img src="${logo(P.n, P.g)}" alt="${esc(P.m)} team logo" width="240" height="240" style="object-fit:contain;padding:14%;background:rgba(255,255,255,.03)">`;
   const ig = P.instagram ? `<a class="ig" href="${esc(P.instagram)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(P.m)} on Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect><circle cx="12" cy="12" r="4.2"></circle><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle></svg></a>` : '';
+  // Сезон без строк в базе: события, рекорд и процент побед -- из истории команды.
+  const past = !r ? P.career.find((c) => c.season === season) : undefined;
   const card = r ? `<article class="lead-card">
           <div class="lead-shot">${shot}${r.r <= 10 ? `<span class="lead-rank">#${r.r} in world</span>` : ''}${ig}</div>
           <div class="lead-body" style="margin-top:-22px">
@@ -338,15 +340,24 @@ export async function renderTeam(season: number, team: number): Promise<string |
             </div>
             <p class="lead-foot">${esc(r.ev)}${r.ed ? ` &middot; ${esc(longDate(r.ed))}` : ''}</p>
           </div>
-        </article>` : `<article class="lead-card lead-empty"><p class="le-tag">This season</p><p class="le-h">No scored match yet</p>
-          <p class="le-p">${esc(P.m)} has events listed below, but no penalty-free OPR yet.</p></article>`;
+        </article>` : `<article class="lead-card lead-empty"><p class="le-tag">${esc(info.years)}</p>${past
+          ? `<p class="le-h">OPR not loaded yet</p><p class="le-p">This season&rsquo;s match results are not in the site yet. The record, events and awards below come from FIRST.</p>`
+          : `<p class="le-h">No scored match yet</p><p class="le-p">${esc(P.m)} has not played a scored match this season.</p>`}</article>`;
   const stat = (k: string, v: string, sub = '') => `<div class="tp-st"><dt>${k}</dt><dd>${v}</dd>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  const stats = `<dl class="tp-stats">
-      ${stat('Events', String(P.events.length))}
+  const pg = past ? past.w + past.l + past.t : 0;
+  const nEvents = P.events.length || past?.events || P.apiEvents.length;
+  const stats = r || !past ? `<dl class="tp-stats">
+      ${stat('Events', String(nEvents))}
       ${stat('Record', r ? `<span style="color:${r.l === 0 && games ? 'var(--good)' : 'var(--ink)'}">${r.w}&ndash;${r.l}${r.t ? '&ndash;' + r.t : ''}</span>` : '&ndash;', 'qualification')}
       ${stat('Win rate', games ? `${Math.round((r!.w / games) * 100)}%` : '&ndash;', games ? `of ${games} qualification` : '')}
       ${stat('Best match', r?.mx != null ? String(r.mx) : '&ndash;', 'penalty-free')}
       ${stat('Average', r?.avg != null ? String(r.avg) : '&ndash;', 'at best event')}
+    </dl>` : `<dl class="tp-stats">
+      ${stat('Events', String(nEvents))}
+      ${stat('Record', `${past.w}&ndash;${past.l}${past.t ? '&ndash;' + past.t : ''}`, 'all matches')}
+      ${stat('Win rate', pg ? `${Math.round((past.w / pg) * 100)}%` : '&ndash;', pg ? `of ${pg} matches` : '')}
+      ${stat('Best rank', past.peak ? String(past.peak) : '&ndash;', 'at an event')}
+      ${stat('Awards', String(P.banners.filter((b) => b.season === season).length), 'this season')}
     </dl>`;
   const team1 = (x: { n: number; m: string; g: string | null }) =>
     `<a class="tp-mt" href="/en/${season}/teams/${x.n}" title="${esc(x.m)}"><img src="${logo(x.n, x.g)}" alt="" width="20" height="20" loading="lazy"><span>${esc(x.m)}</span></a>`;
@@ -414,12 +425,12 @@ export async function renderTeam(season: number, team: number): Promise<string |
   const topPct = (m: { rank: number; of: number }) => { const t = (m.rank / m.of) * 100; return t < 1 ? Math.max(0.1, +t.toFixed(1)).toString() : String(Math.ceil(t)); };
   const thisSeason = P.banners.filter((b) => b.season === season);
   const tile = (k: string, c: string) => { const m = byK[k]; if (!m) return '';
-    return `<div class="wt" style="--c:${c}"><span class="tp-ml">${m.label}</span><b class="wt-v">${m.v}</b>
-      <span class="tp-mr"><b class="${m.rank <= 3 ? 'hot' : ''}">#${n0(m.rank)}</b> in world${m.rank === 1 ? ' &middot; <span class="tp-best">best of all</span>' : ` &middot; top ${topPct(m)}%`}</span>
+    return `<div class="wt" style="--c:${c}"><span class="tp-ml">${m.label}${k === 'te' ? ' <small>incl. endgame</small>' : ''}</span><b class="wt-v">${m.v}</b>
+      <span class="tp-mr"><b class="${m.rank <= 3 ? 'hot' : ''}">#${n0(m.rank)}</b> in world${m.rank === 1 ? ' &middot; <span class="tp-best">best of all</span>' : ` &middot; beats ${m.pct.toFixed(2)}%`}</span>
       <span class="wt-b"><i style="--w:${m.pct}%"></i></span></div>`; };
   const metricsBlock = P.metrics.length ? `
     <section class="wrap tp-sec">
-      <div class="sec-head"><h2>Against the world</h2><span class="rule"></span><span class="note">Place among ${n0(P.metrics[0].of)} ranked teams &middot; at the team&rsquo;s best event</span></div>
+      <div class="sec-head"><h2>Against the world</h2><span class="rule"></span><span class="note">Each figure is the team&rsquo;s best this season, ranked among ${n0(P.metrics[0].of)} teams</span></div>
       <div class="tp-world">${tile('np', 'var(--accent)')}${tile('au', 'var(--s-auto)')}${tile('te', 'var(--s-tele)')}${tile('en', 'var(--s-end)')}</div>
       ${thisSeason.length ? `<div class="aws"><span class="tp-ml">Awards this season</span>${thisSeason.map((b) => {
         const k = /^Inspire/.test(b.name) ? 'o' : /Winning Alliance/.test(b.name) ? 'b' : /Finalist/.test(b.name) ? 'g' : 't';
@@ -468,6 +479,12 @@ export async function renderTeam(season: number, team: number): Promise<string |
             <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>
           </div>
           <p class="tp-where">${flagImg(P.c)}${where}</p>
+          <p class="tp-info">${[
+            P.info.rookie ? `<span>Rookie <b>${P.info.rookie}</b></span>` : '',
+            P.info.school ? `<span>${esc(P.info.school)}</span>` : '',
+            P.info.sponsors.length ? `<span>Sponsors: ${P.info.sponsors.map((x) => esc(x)).join(', ')}</span>` : '',
+            P.info.website ? `<a href="${esc(P.info.website)}" target="_blank" rel="noopener noreferrer nofollow">${esc(P.info.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))} &#8599;</a>` : '',
+          ].filter(Boolean).join('<i>&middot;</i>')}</p>
           ${pills}
           <div class="tp-rks">${chip(P.rank.world, P.rank.worldOf, 'World')}${chip(P.rank.country, P.rank.countryOf, esc(P.country ?? 'Country'))}${chip(P.rank.state, P.rank.stateOf, esc(P.state ?? 'State'))}</div>
         </div>
@@ -478,8 +495,8 @@ export async function renderTeam(season: number, team: number): Promise<string |
     ${metricsBlock}
     <section class="wrap tp-sec">
       <div class="sec-head"><h2>Events this season</h2><span class="rule"></span><span class="note">${P.events.length || P.apiEvents.length} events${P.events.length ? ` &middot; ${P.events.reduce((a, e) => a + e.matches.length, 0)} matches` : ''}</span></div>
-      <div class="tp-evs">${upcoming}${events || (P.apiEvents.length ? P.apiEvents.map((e, i) => `
-        <div class="tp-ev tp-ev-api" style="--i:${i}"><div class="tp-evrow"><span class="tp-d">${short(e.start)}</span><span class="tp-n">${esc(e.name)}</span></div></div>`).join('')
+      <div class="tp-evs">${upcoming}${events || (P.apiEvents.length ? P.apiEvents.slice().sort((x, y) => String(y.start).localeCompare(String(x.start))).map((e, i) => `
+        <div class="ev2 up" style="--i:${i}"><div class="ev2-h"><span class="ev2-n">${esc(e.name)}</span><span class="ev2-m">${short(e.start)}</span></div></div>`).join('')
         + '<p class="tp-none">Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.</p>'
         : '<p class="tp-none">No events this season yet.</p>')}</div>
     </section>

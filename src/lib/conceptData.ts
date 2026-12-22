@@ -366,6 +366,45 @@ export function getConceptCountries(season: number): Promise<ConceptCountry[]> {
   }, (r) => (r.length ? 300 : 15));
 }
 
+/*
+ * Лучшее значение каждой цифры у каждой команды за сезон -- так считают
+ * FTCScout и FIRST: место по Endgame -- по лучшему Endgame команды, а не по
+ * Endgame на её лучшем по npOPR турнире. TeleOp -- вместе с endgame (dcOpr).
+ */
+type Bests = { n: number; np: number | null; au: number | null; te: number | null; en: number | null }[];
+function seasonBests(season: number): Promise<Bests> {
+  return cached(`concept-bests:${season}`, 300, async () => {
+    const db = conceptDb();
+    if (!db) return [];
+    const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
+      `SELECT "teamNumber", MAX("npOpr") np, MAX("autoOpr") au, MAX("dcOpr") te, MAX("endgameOpr") en
+         FROM season_team_stats WHERE season = $1 AND "npOpr" IS NOT NULL GROUP BY "teamNumber"`, season));
+    // Без промежуточного округления: иначе 189.449 -> 189.45 -> 189.5, а в шапке 189.4.
+    const f = (v: unknown) => (v == null ? null : num(v));
+    return rows.map((r) => ({ n: num(r.teamNumber), np: f(r.np), au: f(r.au), te: f(r.te), en: f(r.en) }));
+  }, (r) => (r.length ? 300 : 15));
+}
+
+/* Сведения о команде с открытого API FTCScout; держатся сутки. */
+function teamInfo(team: number): Promise<ConceptTeamPage['info']> {
+  return cached(`concept-info:${team}`, 86400, async () => {
+    const empty = { rookie: null, school: null, website: null, sponsors: [] as string[] };
+    try {
+      const r = await fetch(`https://api.ftcscout.org/rest/v1/teams/${team}`, { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) return empty;
+      const j = await r.json() as { rookieYear?: number; schoolName?: string; website?: string; sponsors?: string[] };
+      // Сайт -- только http(s): строка пришла извне и пойдёт в ссылку.
+      const site = typeof j.website === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(j.website) ? j.website : null;
+      return {
+        rookie: Number.isInteger(j.rookieYear) ? j.rookieYear! : null,
+        school: typeof j.schoolName === 'string' && j.schoolName.trim() ? j.schoolName.trim().slice(0, 120) : null,
+        website: site,
+        sponsors: Array.isArray(j.sponsors) ? j.sponsors.filter((x) => typeof x === 'string' && x.trim()).slice(0, 6).map((x) => x.slice(0, 80)) : [],
+      };
+    } catch { return empty; }
+  }, (v) => (v.rookie ? 86400 : 600));
+}
+
 /* ---------------------------------------------------------------------- *
  * Профиль команды.
  * ---------------------------------------------------------------------- */
@@ -397,6 +436,8 @@ export interface ConceptTeamPage {
   banners: { season: number; name: string; series: number; event: string }[];
   /** Турниры сезона из API, когда в базе по нему нет строк. */
   apiEvents: { code: string; name: string; start: string | null }[];
+  /** Что команда пишет о себе (FTCScout): год основания, школа, сайт, спонсоры. */
+  info: { rookie: number | null; school: string | null; website: string | null; sponsors: string[] };
   /** Турниры сезона, которые ещё впереди (по API FIRST). */
   upcoming: { code: string; name: string; start: string | null; where: string | null }[];
   /** С кем команда чаще всего играла в одном альянсе: матчи и рекорд. */
@@ -448,6 +489,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       db.teamCareerSeason.findMany({ where: { teamNumber: team }, orderBy: { season: 'asc' } }).catch(() => []),
       teamCareerApi(team),
     ]);
+    const [bests, info] = await Promise.all([seasonBests(season).catch(() => [] as Bests), within(teamInfo(team), 3000)]);
     const codes = evs.map((e) => String(e.eventCode));
     const sizes = codes.length ? await slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT "eventCode", COUNT(*) n FROM season_team_stats WHERE season = $1 AND "eventCode" = ANY($2::text[]) GROUP BY "eventCode"`,
@@ -461,11 +503,12 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
     // Имя для сезона, которого нет в базе, -- из текущего рейтинга.
     const known = me ?? (season === CURRENT_SEASON ? null : (await getConceptTeamsAll(CURRENT_SEASON)).find((r) => r.n === team));
     // Места в мире по каждой цифре: 1 + сколько команд строго лучше.
-    const M: [keyof ConceptTeamFull, string][] = [['np', 'npOPR'], ['au', 'Auto'], ['te', 'TeleOp'], ['en', 'Endgame'], ['mx', 'Best match'], ['avg', 'Average']];
-    const metrics = row ? M.filter(([k]) => row[k] != null).map(([k, label]) => {
-      const v = row[k] as number, have = all.filter((r) => r[k] != null);
+    const mine = bests.find((b) => b.n === team);
+    const M: ['np' | 'au' | 'te' | 'en', string][] = [['np', 'npOPR'], ['au', 'Auto'], ['te', 'TeleOp'], ['en', 'Endgame']];
+    const metrics = mine ? M.filter(([k]) => mine[k] != null).map(([k, label]) => {
+      const v = mine[k] as number, have = bests.filter((r) => r[k] != null);
       const rank = 1 + have.filter((r) => (r[k] as number) > v).length;
-      return { k: String(k), label, v, rank, of: have.length, pct: Math.round((1 - (rank - 1) / have.length) * 1000) / 10 };
+      return { k, label, v: Math.round(v * 10) / 10, rank, of: have.length, pct: have.length > 1 ? Math.round(((have.length - rank) / (have.length - 1)) * 10000) / 100 : 100 };
     }) : [];
     const mini = (j: unknown): Mini[] => ((j as T) ?? []).map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) }));
     const byEvent = new Map<string, ConceptTeamMatch[]>();
@@ -502,6 +545,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       })),
       career: past.map((p) => ({ season: p.season, events: p.events, w: p.wins, l: p.losses, t: p.ties, peak: p.peakPlacement,
         awards: ((p.awards as { type: string }[]) ?? []).map((a) => a.type) })),
+      info: info ?? { rookie: null, school: null, website: null, sponsors: [] },
       seasons: [...new Set([...api.seasons, ...(row || me ? [season] : [])])].sort((a, b) => b - a),
       metrics,
       banners: api.banners.sort((a, b) => b.season - a.season || (a.name.startsWith('Inspire') ? -1 : 0) - (b.name.startsWith('Inspire') ? -1 : 0)),
