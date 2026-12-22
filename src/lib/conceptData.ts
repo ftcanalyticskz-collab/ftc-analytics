@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cached } from './cache';
-import { liveDb } from './db';
+import { conceptDb } from './db';
 import { countryCode } from './flags';
 import { CURRENT_SEASON } from './seasons';
 import { scanProgress } from './seasonStore';
@@ -117,7 +117,7 @@ function houstonSeats(season: number) {
 }
 
 async function build(season: number): Promise<ConceptData> {
-  const db = await liveDb();
+  const db = conceptDb();
   const blank: ConceptData = {
     season, empty: true, teams: 0, events: 0, alliances: 0, asOf: null, houston: null, progress: null,
     top: [], mt: [], rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
@@ -230,7 +230,7 @@ async function build(season: number): Promise<ConceptData> {
 
 /** Доля побед и награды лидера по сезонам: прошлые -- из team_career_seasons, текущий -- из сезона. */
 async function leaderHistory(
-  db: NonNullable<Awaited<ReturnType<typeof liveDb>>>, team: number, season: number, w: number, l: number, t: number,
+  db: NonNullable<ReturnType<typeof conceptDb>>, team: number, season: number, w: number, l: number, t: number,
 ): Promise<{ winRate: [number, number][]; awards: [number, number][] }> {
   const past = await db.teamCareerSeason
     .findMany({ where: { teamNumber: team, season: { lt: season } }, orderBy: { season: 'asc' } })
@@ -260,7 +260,7 @@ export interface ConceptTeamFull extends ConceptTeam {
  */
 export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
   return cached(`concept-all:${season}`, 300, async () => {
-    const db = await liveDb();
+    const db = conceptDb();
     if (!db) return [];
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
       `WITH s AS (SELECT * FROM season_team_stats WHERE season = $1),
@@ -294,7 +294,7 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
 /** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
 export function getConceptMatches(season: number, page: number): Promise<{ rows: ConceptMatch[]; total: number }> {
   return cached(`concept-mt:${season}:${page}`, 300, async () => {
-    const db = await liveDb();
+    const db = conceptDb();
     if (!db) return { rows: [], total: 0 };
     const [total] = await slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0`, season));
@@ -339,7 +339,7 @@ export interface ConceptCountry {
 
 export function getConceptCountries(season: number): Promise<ConceptCountry[]> {
   return cached(`concept-countries:${season}`, 300, async () => {
-    const db = await liveDb();
+    const db = conceptDb();
     if (!db) return [];
     // Место в мире -- то же, что в рейтинге: лучший npOPR команды за сезон.
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(

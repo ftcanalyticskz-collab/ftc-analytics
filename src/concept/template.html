@@ -261,8 +261,9 @@ body > * { position: relative; z-index: 1; }
 /* Главный экран: две колонки одной высоты по центру, ровно первый экран.
    Чемпионат начинается ниже, своей секцией. */
 .open { padding: 0 0 34px; }
-.open-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 64px; align-items: center;
-  min-height: calc(100svh - 64px); padding: 40px 0; }
+.open-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; align-items: center;
+  padding: 64px 0 48px; }
+.open-grid > :last-child { justify-self: end; width: 100%; max-width: 400px; }
 .eyebrow { position: relative; display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 6px 12px;
   font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .eyebrow::before, .eyebrow::after { content: ""; position: absolute; top: 0; bottom: 0; width: 7px; border: 1.5px solid var(--accent); }
@@ -329,6 +330,12 @@ h1 .acc { color: var(--accent); }
 .lead-stats > div + div { border-left: 1px solid var(--line); }
 .lead-stats dt { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .lead-stats dd { margin: 5px 0 0; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lead-empty { padding: 28px 24px; text-align: left; }
+.lead-empty .le-tag { margin: 0; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.lead-empty .le-h { margin: 12px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.lead-empty .le-p { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.lead-empty .le-a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; color: var(--accent); font-weight: 700; font-size: 14px; text-decoration: none; }
+.lead-empty .le-a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .lead-foot { margin: 14px 0 0; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--faint); }
 @media (max-width: 1040px) { .open-grid { grid-template-columns: 1fr; min-height: 0; gap: 40px; padding: 56px 0 24px; } .lead-card { max-width: 440px; } }
 @media (max-width: 560px) { .counters { grid-auto-flow: row; } .counter + .counter { border-left: 0; padding-left: 0; } }
@@ -929,7 +936,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .find-pop kbd { font-family: var(--mono); font-size: 10.5px; color: var(--faint); border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; }
 .find-scan { height: 1px; margin-top: -1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%;
   background-repeat: no-repeat; opacity: 0; }
-.find.busy .find-scan { opacity: 1; animation: scan .9s linear infinite; }
+.search.busy .find-scan { opacity: 1; animation: scan .9s linear infinite; }
 @keyframes scan { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 .find-r { max-height: min(56vh, 460px); overflow-y: auto; padding: 6px; }
 .find-h { margin: 10px 10px 6px; font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
@@ -949,7 +956,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .find-foot { display: flex; gap: 14px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--faint); }
 .find-foot kbd { margin-right: 3px; }
 .find-foot #find-n { margin-left: auto; font-family: var(--mono); }
-@media (prefers-reduced-motion: reduce) { .find-pop, .find-o, .find.busy .find-scan { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .find-pop, .find-o, .search.busy .find-scan { animation: none; } }
 
 /* ---- Countries page ---- */
 .cyo { position: relative; padding: 72px 0 40px; border-bottom: 1px solid var(--line); overflow: hidden; }
@@ -1026,7 +1033,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 <header class="bar">
   <div class="wrap bar-in">
     <a class="brand" href="#main">FTC <span>Analytics</span></a>
-    <div class="search" id="find" role="search">
+    <div class="search" id="hfind" role="search">
       <span class="find-ic" aria-hidden="true">&#8981;</span>
       <input id="find-q" type="search" placeholder="Search teams, events&hellip;" autocomplete="off" spellcheck="false"
         aria-label="Search teams and events" aria-controls="find-r" aria-expanded="false">
@@ -1243,7 +1250,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
   /* --- search --------------------------------------------------------- */
   {
-    const dlg = document.getElementById('find'), pop = document.getElementById('find-pop'), q = document.getElementById('find-q'),
+    const dlg = document.getElementById('hfind'), pop = document.getElementById('find-pop'), q = document.getElementById('find-q'),
       out = document.getElementById('find-r'), cnt = document.getElementById('find-n');
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const hi = (v, w) => { const t = esc(v); if (!w) return t; const k = t.toLowerCase().indexOf(esc(w).toLowerCase());

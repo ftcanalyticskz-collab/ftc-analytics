@@ -112,8 +112,13 @@ function counters(D: ConceptData): string {
 function leadCard(D: ConceptData): string {
   const t = D.top[0];
   if (!t) {
-    return `<div class="lead-card"><p class="lead-rank">No ranking yet</p>
-      <p class="lead-foot">This season&rsquo;s events have not been loaded into the site yet, so there is no team to put first.</p></div>`;
+    // Пусто: та же карточка и тот же размер, одна понятная фраза и куда идти.
+    return `<article class="lead-card lead-empty">
+          <p class="le-tag">#1 in world</p>
+          <p class="le-h">No ranking yet</p>
+          <p class="le-p">This season&rsquo;s results are not in the site yet. The ranking appears here after the first scored event.</p>
+          <a class="le-a" href="/en/2025/rating">See the 2025-26 ranking &rarr;</a>
+        </article>`;
   }
   const where = [t.ct, t.s].filter(Boolean).join(', ');
   const pct = (v: number) => (t.np > 0 ? ((v / t.np) * 100).toFixed(1) : '0');
