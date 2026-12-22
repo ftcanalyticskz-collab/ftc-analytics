@@ -104,19 +104,28 @@ export function MetricSwitch({
 
         <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-hairline" />
 
-        {/* Порядок -- одна кнопка-состояние, а не пара Best/Worst: выбор из
-            двух, одно из которых и так видно по таблице. */}
-        <button
-          type="button"
-          onClick={() => setDesc(!desc)}
-          aria-label={orderLabel}
-          className="flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] font-bold text-muted transition hover:bg-panel hover:text-ink active:scale-[0.96] sm:px-3 sm:py-1.5 sm:text-[14px]"
-        >
-          <span aria-hidden className="text-[11px] text-dim">
-            {desc ? '\u2193' : '\u2191'}
+        {/**
+         * Best и Worst -- обе видны.
+         *
+         * Одна кнопка-состояние экономила место, но спрашивала угадать, что
+         * будет по нажатию, и второй конец списка переставал существовать как
+         * выбор. Это те же пилюли, что и у метрик, за волосяной чертой:
+         * одна полоса, одна система, оба варианта названы.
+         */}
+        <span role="group" aria-label={orderLabel} className="flex shrink-0 items-center gap-0.5">
+        <Pill active={desc} onClick={() => setDesc(true)}>
+          <span aria-hidden className="mr-0.5 text-[10px] opacity-70">
+            {'\u2193'}
           </span>
-          {desc ? bestLabel : worstLabel}
-        </button>
+          {bestLabel}
+        </Pill>
+        <Pill active={!desc} onClick={() => setDesc(false)}>
+          <span aria-hidden className="mr-0.5 text-[10px] opacity-70">
+            {'\u2191'}
+          </span>
+          {worstLabel}
+        </Pill>
+        </span>
       </div>
     </div>
   );
