@@ -8,7 +8,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ season: 
   const year = Number.parseInt((await params).season, 10);
   if (!isKnownSeason(year)) return Response.json({ error: 'unknown season' }, { status: 404 });
   const page = Math.min(10_000, Math.max(1, Number.parseInt(new URL(req.url).searchParams.get('page') ?? '1', 10) || 1));
-  return Response.json(await getConceptMatches(year, page), {
+  // Страна из фильтра: буквы, пробелы, точки и дефисы, не длиннее 60 -- в запрос идёт параметром.
+  const raw = (new URL(req.url).searchParams.get('country') ?? '').trim();
+  const country = /^[\p{L} .'-]{1,60}$/u.test(raw) ? raw : '';
+  return Response.json(await getConceptMatches(year, page, country), {
     headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' },
   });
 }

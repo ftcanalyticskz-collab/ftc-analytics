@@ -247,6 +247,8 @@ async function leaderHistory(
 
 /** Строка полного рейтинга: команда, её лучшее выступление и личные рекорды сезона. */
 export interface ConceptTeamFull extends ConceptTeam {
+  /** Страна как её пишет FIRST (для фильтра и запроса топа матчей). */
+  co: string | null;
   /** Лучший auOPR за сезон и турнир, где он показан. */
   ba: number | null; bae: string | null;
   /** Лучший npAVG за сезон и турнир. */
@@ -277,7 +279,7 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
          LEFT JOIN ba USING ("teamNumber") LEFT JOIN bv USING ("teamNumber") LEFT JOIN uw USING ("teamNumber")
         ORDER BY b."npOpr" DESC`, season));
     return rows.map((r, i) => ({
-      r: i + 1, n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null),
+      r: i + 1, n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null), co: (r.country as string | null) ?? null,
       s: (r.state as string | null) ?? null, ct: (r.city as string | null) ?? null,
       np: round1(r.npOpr as number), au: round1(r.autoOpr as number), te: round1(r.teleOpr as number),
       en: round1(r.endgameOpr as number), mx: (r.npMax as number | null) ?? null,
@@ -293,22 +295,25 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
 }
 
 /** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
-export function getConceptMatches(season: number, page: number): Promise<{ rows: ConceptMatch[]; total: number }> {
-  return cached(`concept-mt:${season}:${page}`, 300, async () => {
+export function getConceptMatches(season: number, page: number, country = ''): Promise<{ rows: ConceptMatch[]; total: number }> {
+  return cached(`concept-mt:${season}:${page}:${country}`, 300, async () => {
     const db = conceptDb();
     if (!db) return { rows: [], total: 0 };
+    // Фильтр по стране: альянс, в котором есть команда этой страны.
+    const where = country ? ` AND teams::jsonb @> $3::jsonb` : '';
+    const extra = country ? [JSON.stringify([{ country }])] : [];
     const [total] = await slot(() => db.$queryRawUnsafe<Row[]>(
-      `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0`, season));
+      `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0${where.replace('$3', '$2')}`, season, ...extra));
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT m.*, o."npPoints" opp, o.teams oteams, o."autoPoints" oau, o."endgamePoints" oen, o."totalPoints" otot FROM (
-         SELECT * FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0
+         SELECT * FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0${where}
           ORDER BY "npPoints" DESC, "eventCode", "matchKey" LIMIT 10 OFFSET $2) m
        LEFT JOIN LATERAL (
          SELECT "npPoints", teams, "autoPoints", "endgamePoints", "totalPoints" FROM season_match_stats o
           WHERE o.season = m.season AND o."eventCode" = m."eventCode" AND o.alliance <> m.alliance
             AND regexp_replace(o."matchKey", ':[a-z]+$', '') = regexp_replace(m."matchKey", ':[a-z]+$', '')
           LIMIT 1) o ON true
-       ORDER BY m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * 10));
+       ORDER BY m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * 10, ...extra));
     return { rows: rows.map(toMatch), total: num(total?.n ?? 0) };
   }, (r) => (r.rows.length ? 300 : 15));
 }

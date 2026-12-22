@@ -1411,6 +1411,21 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   .ec small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .ev2 { animation: none; } .wt-b i { transform: none; transition: none; } }
+
+/* ---- Полоса фильтров (как у FTSee) ---- */
+.fbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 18px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--film-1); }
+.fsel { display: flex; flex-direction: column; gap: 5px; min-width: 170px; }
+.fsel span { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.fsel select { height: 40px; padding: 0 34px 0 12px; border: 1px solid var(--line-2); border-radius: 8px; color-scheme: dark;
+  background: #121416 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23949d9f' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 10px center / 16px no-repeat;
+  color: var(--ink); font: 600 14px var(--sans); appearance: none; cursor: pointer; transition: border-color .2s ease; }
+.fsel select:hover:not(:disabled), .fsel select:focus { border-color: var(--accent); outline: none; }
+.fsel select:disabled { opacity: .45; cursor: default; }
+.fclear { height: 40px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 8px; background: none; color: var(--accent); font: 700 13px var(--sans); cursor: pointer; }
+.fclear:hover { background: rgba(235,98,99,.1); }
+.fnote { align-self: center; font-size: 12.5px; color: var(--faint); }
+@media (max-width: 700px) { .fsel { flex: 1 1 100%; } }
 </style>
 </head>
 <body>
@@ -1500,6 +1515,14 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   </section>
 
   <section class="wrap sec" id="board">
+    <!-- Фильтры, как у FTSee: сезон, страна, штат/регион. Действуют на все три вкладки. -->
+    <div class="fbar" role="group" aria-label="Filters">
+      <label class="fsel"><span>Season</span><select id="f-season" aria-label="Season"></select></label>
+      <label class="fsel"><span>Country</span><select id="f-country" aria-label="Country" disabled><option value="">All countries</option></select></label>
+      <label class="fsel"><span>State / Region</span><select id="f-state" aria-label="State or region" disabled><option value="">All</option></select></label>
+      <button class="fclear" id="f-clear" type="button" hidden>Clear filters</button>
+      <span class="fnote" id="f-note" aria-live="polite"></span>
+    </div>
     <div class="btabs" id="board-tabs" role="tablist" aria-label="What to rank">
       <button type="button" role="tab" id="t-teams" aria-selected="true" aria-controls="p-teams" data-tab="teams">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -1823,6 +1846,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   const find = document.getElementById('find');
   const count = document.getElementById('count');
   let key = 'np', desc = true, q = '';
+  // Фильтр по стране и штату: страна -- как её пишет FIRST, штат -- код.
+  const F = { co: '', s: '' };
+  const inScope = (r) => (!F.co || r.co === F.co) && (!F.s || r.s === F.s);
   /* Десять строк на страницу: столько читатель удерживает в голове разом. */
   const PER = 10;
   let page = 1;
@@ -1840,6 +1866,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   function draw() {
     const text = q.trim().toLowerCase();
     const list = D.top
+      .filter(inScope)
       .filter((r) => !text || `${r.m} ${r.n} ${r.s} ${r.ct}`.toLowerCase().includes(text))
       .sort((x, y) => (desc ? 1 : -1) * (get(y, key) - get(x, key)));
 
@@ -1949,7 +1976,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   /* Альянсов десятки тысяч: страницы по десять приходят с сервера. */
   const mpager = document.getElementById('mpager');
   let mPage = 1;
-  const mPages = Math.max(1, Math.ceil(D.alliances / 10));
+  let mPages = Math.max(1, Math.ceil(D.alliances / 10));
   function paintMPager() {
     mpager.hidden = mPages < 2;
     document.getElementById('mpg-now').textContent = String(mPage);
@@ -1963,8 +1990,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const want = { first: 1, prev: mPage - 1, next: mPage + 1, last: mPages }[b.dataset.go];
     mpager.setAttribute('aria-busy', 'true');
     try {
-      const r = await fetch(`/api/concept/${D.season}/matches?page=${want}`).then((x) => x.json());
-      mPage = want; drawM(r.rows, (want - 1) * 10); paintMPager();
+      const r = await fetch(`/api/concept/${D.season}/matches?page=${want}${F.co ? '&country=' + encodeURIComponent(F.co) : ''}`).then((x) => x.json());
+      mPage = want; mPages = Math.max(1, Math.ceil(r.total / 10)); drawM(r.rows, (want - 1) * 10); paintMPager();
       document.getElementById('board').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
     } finally { mpager.removeAttribute('aria-busy'); }
   });
@@ -1986,7 +2013,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   const recPage = Object.fromEntries(REC.map((R) => [R.k, 1]));
   const recList = (R) => {
     if (!full) return D.rec[R.k] ?? null;
-    const rows = D.top.filter((r) => r[R.f] != null && r[R.f] > 0).sort((x, y) => y[R.f] - x[R.f]);
+    const rows = D.top.filter(inScope).filter((r) => r[R.f] != null && r[R.f] > 0).sort((x, y) => y[R.f] - x[R.f]);
     let rank = 0;
     return rows.map((r, i) => {
       if (i === 0 || r[R.f] !== rows[i - 1][R.f]) rank = i + 1;
@@ -2113,9 +2140,52 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   edge();
   fetch(`/api/concept/${D.season}/teams`).then((r) => r.json()).then((all) => {
     if (!Array.isArray(all) || !all.length) return;
-    D.top = all; window.__top = all; full = true;
+    D.top = all; window.__top = all; full = true; fillFilters();
     draw(); drawRec(); edge();
   }).catch(() => { /* остаётся первая порция с сервера */ });
+
+  /* --- фильтры: сезон, страна, штат ------------------------------------ */
+  const fSeason = document.getElementById('f-season'), fCountry = document.getElementById('f-country'),
+    fState = document.getElementById('f-state'), fClear = document.getElementById('f-clear'), fNote = document.getElementById('f-note');
+  const NAME = { USA: 'United States' };
+  fSeason.innerHTML = (D.seasons || []).map((x) => `<option value="${x.y}"${x.y === D.season ? ' selected' : ''}>${x.t} · ${x.g}</option>`).join('');
+  fSeason.addEventListener('change', () => { location.href = `/en/${fSeason.value}/rating${location.hash}`; });
+  const opt = (v, label, n) => `<option value="${at(v)}">${at(label)}${n != null ? ` (${n.toLocaleString('en-US')})` : ''}</option>`;
+  function fillFilters() {
+    const by = new Map();
+    for (const r of D.top) if (r.co) by.set(r.co, (by.get(r.co) || 0) + 1);
+    fCountry.innerHTML = '<option value="">All countries</option>' + [...by].sort((a, b) => b[1] - a[1]).map(([c, n]) => opt(c, NAME[c] || c, n)).join('');
+    fCountry.disabled = false;
+  }
+  function fillStates() {
+    const by = new Map();
+    for (const r of D.top) if (r.co === F.co && r.s) by.set(r.s, (by.get(r.s) || 0) + 1);
+    fState.innerHTML = '<option value="">All</option>' + [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([c, n]) => opt(c, c, n)).join('');
+    fState.disabled = !F.co || by.size === 0;
+  }
+  let mSeq = 0;
+  async function applyFilters() {
+    page = 1; draw(); edge(); drawRec();
+    fClear.hidden = !F.co && !F.s;
+    fNote.textContent = F.s ? 'Top Matches is filtered by country only.' : '';
+    // Топ матчей считается на сервере: страница 1 заново, с фильтром по стране.
+    // Показываем ответ только на последний выбор: медленный старый запрос мог прийти позже.
+    const my = ++mSeq;
+    document.getElementById('ms').style.opacity = '.45';
+    try {
+      const r = await fetch(`/api/concept/${D.season}/matches?page=1${F.co ? '&country=' + encodeURIComponent(F.co) : ''}`).then((x) => x.json());
+      if (my !== mSeq) return;
+      mPage = 1; mPages = Math.max(1, Math.ceil(r.total / 10)); drawM(r.rows, 0); paintMPager();
+      document.getElementById('ms').style.opacity = '';
+    } catch { /* остаётся прежний список */ }
+  }
+  fCountry.addEventListener('change', () => { F.co = fCountry.value; F.s = ''; fillStates(); applyFilters(); });
+  fState.addEventListener('change', () => { F.s = fState.value; applyFilters(); });
+  fClear.addEventListener('click', () => { F.co = ''; F.s = ''; fCountry.value = ''; fillStates(); applyFilters(); });
+  /* Вкладка из адреса: /rating#matches или #records открывает её сразу. */
+  // После всего скрипта: переключатель вкладок подключается ниже по коду.
+  setTimeout(() => { const t = { '#matches': 'matches', '#records': 'records' }[location.hash];
+    if (t) document.querySelector(`#board-tabs [data-tab="${t}"]`)?.click(); }, 0);
 
   /* --- the rail: the weekend just gone ------------------------------ */
   document.getElementById('rail').innerHTML = D.latest.map((e) => `
