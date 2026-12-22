@@ -191,7 +191,7 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
   box-shadow: var(--lift), 0 24px 60px rgba(0, 0, 0, .45);
   padding: 22px;
 }
-/* Their robot.
+/* Their robot, beside the name rather than over it.
  *
  * The team's own photograph, taken at the FIT North Regional where it
  * won, and the first picture on this page that is a competing robot.
@@ -199,21 +199,33 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
  * stock machine standing in for theirs would have been a lie about what
  * the reader was looking at.
  *
- * It is cropped to a wide band rather than shown square: the robot sits
- * low and centred in the frame, and the backdrop above it is a step and
- * repeat, which is not what anyone came to see. No caption -- the card
- * under it is the caption.
+ * It ran the full width of the card first, and that was wrong: the
+ * photograph is nearly all white -- the backdrop is a step and repeat --
+ * so across a dark card it became a lit panel that pulled the eye off
+ * the number the card exists to show. Square and beside the name, it
+ * reads as what it is, the team's badge next to the team's name, and
+ * the measurement keeps the width to itself.
+ *
+ * No caption: the card beside it is the caption.
  */
+.lead-head { display: grid; grid-template-columns: minmax(0, 1fr) 38%; gap: 16px; align-items: start; }
 .lead-shot {
-  margin: -22px -22px 18px; border-radius: 15px 15px 0 0; overflow: hidden;
-  background: var(--film-2); aspect-ratio: 16 / 10;
+  border-radius: 12px; overflow: hidden; background: var(--film-2);
+  border: 1px solid var(--line); aspect-ratio: 1 / 1;
 }
 .lead-shot img {
   width: 100%; height: 100%; display: block;
-  object-fit: cover; object-position: 50% 66%;
+  object-fit: cover; object-position: 50% 70%;
+  /* Кадр подтянут: иначе в квадрате баннер занимает больше места, чем робот. */
+  transform: scale(1.22);
   transition: transform .5s cubic-bezier(.2,.7,.3,1);
 }
-.lead-card:hover .lead-shot img { transform: scale(1.03); }
+.lead-card:hover .lead-shot img { transform: scale(1.27); }
+/* Под карточку уже тесной: имя над фото, а не рядом с ним. */
+@media (max-width: 460px) {
+  .lead-head { grid-template-columns: 1fr; }
+  .lead-shot { aspect-ratio: 16 / 9; }
+}
 
 .lead-top { display: flex; align-items: center; gap: 12px; }
 .lead-crest {
@@ -234,7 +246,7 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
 .ig .go { margin-left: 2px; color: var(--faint); }
 .lead-rank { margin: 0; display: inline-flex; align-items: center; gap: 7px;
   font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; color: var(--accent); }
-.lead-name { margin-top: 13px; font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.lead-name { margin-top: 11px; font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .lead-no { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--dim); margin-top: 4px; }
 
 .lead-figure { display: flex; align-items: baseline; gap: 11px; margin-top: 22px; }
@@ -640,17 +652,19 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         </div>
 
         <div class="lead-card">
-          <div class="lead-shot">
-            <img src="robot-18270.jpg" alt="Team 18270's robot, number plate reading 18270, on the competition floor" width="1440" height="1440">
-          </div>
-          <div class="lead-top">
-            <span class="lead-crest"><img src="team-18270.jpg" alt="RoboPlayers team logo" width="46" height="46"></span>
+          <div class="lead-head">
             <div>
-              <p class="lead-rank">First in the world</p>
+              <div class="lead-top">
+                <span class="lead-crest"><img src="team-18270.jpg" alt="RoboPlayers team logo" width="46" height="46"></span>
+                <p class="lead-rank">#1 in world</p>
+              </div>
               <div class="lead-name">RoboPlayers</div>
+              <div class="lead-no">Team 18270 &middot; Irving, Texas</div>
+            </div>
+            <div class="lead-shot">
+              <img src="robot-18270.jpg" alt="Team 18270's robot, number plate reading 18270, on the competition floor" width="1440" height="1440">
             </div>
           </div>
-          <div class="lead-no">Team 18270 &middot; Irving, Texas</div>
 
           <div class="lead-figure">
             <span class="v" data-count="189.4" data-dec="1">0</span>
