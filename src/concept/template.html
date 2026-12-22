@@ -389,55 +389,108 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
  * seconds owes the reader a way to stop it. It also stops on hover, on
  * focus, and under reduced motion.
  * ==================================================================== */
-/* Чемпионат: шесть карточек дивизионов, а не бегущая строка. В строке
-   дивизион и роль приходилось вычитывать мелким шрифтом в каждой плашке;
-   здесь дивизион -- заголовок, места -- номера, победители -- свой блок. */
-.ticker { position: relative; z-index: 3; margin-top: 46px; border-top: 1px solid var(--line); padding-top: 18px; }
-.tick-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.tick-head h2 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+/* Чемпионат: лента карточек дивизионов. Приёмы из папки референсов
+   (graphic motion): HUD-уголки и моно-подпись, бегущая по рамке светящаяся
+   линия у чемпионов мира, заголовок в скобках с глитчем, строки въезжают
+   по очереди. Всё один раз при входе; при reduced motion стоит. */
+.ticker { position: relative; z-index: 3; margin-top: 46px; padding-top: 22px; }
+.ticker::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-2) 20%, var(--line-2) 80%, transparent); }
+.tick-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tick-head h2 { position: relative; margin: 0; padding: 4px 12px; font-size: 16px; font-weight: 800;
+  letter-spacing: -.01em; color: var(--ink); }
+.tick-head h2::before, .tick-head h2::after { content: ""; position: absolute; top: 0; bottom: 0; width: 7px;
+  border: 1.5px solid var(--accent); }
+.tick-head h2::before { left: 0; border-right: 0; }
+.tick-head h2::after { right: 0; border-left: 0; }
+.ticker.in .tick-head h2 { animation: glitch .62s steps(1) both; }
+@keyframes glitch {
+  0% { opacity: 0; transform: translateX(-6px); clip-path: inset(0 0 60% 0); }
+  15% { opacity: 1; transform: translateX(4px); clip-path: inset(40% 0 0 0); text-shadow: -2px 0 var(--accent), 2px 0 #4fd1c5; }
+  30% { transform: translateX(-2px); clip-path: inset(0 0 20% 0); }
+  45% { transform: none; clip-path: inset(0); text-shadow: 1px 0 var(--accent), -1px 0 #4fd1c5; }
+  60%, 100% { opacity: 1; transform: none; clip-path: none; text-shadow: none; }
+}
 .tick-head .sub { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
 .tick-head .sp { flex: 1; }
-.tick-nav { display: flex; gap: 6px; align-self: center; }
-.hold {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 9px; background: var(--film-1);
-  color: var(--dim); font: inherit; font-size: 16px; cursor: pointer;
-  transition: background .16s ease, color .16s ease, border-color .16s ease, transform .12s ease;
-}
-.hold:hover:not(:disabled) { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
-.hold:active:not(:disabled) { transform: translateY(1px); }
-.hold:disabled { opacity: .34; cursor: default; }
-.tick-note { margin: 4px 0 14px; font-size: 12.5px; color: var(--faint); }
+.tick-nav { display: flex; gap: 6px; }
+.hold { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border: 1px solid var(--line-2); border-radius: 10px; background: rgba(12,14,15,.92); color: var(--ink);
+  font: inherit; font-size: 15px; cursor: pointer; backdrop-filter: blur(8px);
+  transition: background .16s ease, border-color .16s ease, transform .12s ease; }
+.hold:hover { background: rgba(28,31,33,.96); border-color: var(--accent); }
+.hold:active { transform: scale(.95); }
+.tick-note { margin: 8px 0 16px; font-size: 12.5px; color: var(--faint); }
 .tick-note .g { color: #f0c552; font-weight: 700; }
-.dvs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(268px, calc((100% - 36px) / 4));
-  gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; }
-.dvs::-webkit-scrollbar { display: none; }
-.dv { scroll-snap-align: start; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px;
-  border: 1px solid var(--line); border-radius: 14px; background: rgba(14,16,17,.78); backdrop-filter: blur(10px);
-  transition: border-color .18s ease, transform .18s ease; }
-.dv:hover { border-color: var(--line-2); transform: translateY(-2px); }
-.dv.gold { border-color: rgba(224,184,74,.42); background: linear-gradient(180deg, rgba(224,184,74,.08), rgba(14,16,17,.78) 46%); }
-.dv-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dv-h h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
-.dv-h h3 small { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--faint); letter-spacing: .02em; }
-.dv-lab { margin: 2px 0 0; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
-.dv ol, .dv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.dv li { display: grid; grid-template-columns: 20px 26px 1fr auto; align-items: center; gap: 8px; min-height: 30px; }
-.dv .win li { grid-template-columns: 26px 1fr auto; }
+.dvs-win { overflow: hidden; margin: -6px 0; padding: 6px 0; touch-action: pan-y; cursor: grab;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.dvs-win.drag { cursor: grabbing; }
+.dvs { display: flex; gap: 14px; width: max-content; will-change: transform; }
+.dv { --c: var(--line-2); position: relative; flex: none; width: 300px; display: flex; flex-direction: column; gap: 10px;
+  padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 4px;
+  background: linear-gradient(180deg, rgba(20,22,24,.96), rgba(11,12,13,.96));
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .25s ease, box-shadow .35s ease; }
+.dv:hover { transform: translateY(-4px); border-color: var(--line-2); box-shadow: 0 18px 40px -18px rgba(0,0,0,.8); }
+/* HUD-уголки */
+.dv::before { content: ""; position: absolute; inset: -1px; pointer-events: none;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 12px 1.5px, linear-gradient(var(--c), var(--c)) 0 0 / 1.5px 12px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 12px 1.5px, linear-gradient(var(--c), var(--c)) 100% 0 / 1.5px 12px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 12px 1.5px, linear-gradient(var(--c), var(--c)) 0 100% / 1.5px 12px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 12px 1.5px, linear-gradient(var(--c), var(--c)) 100% 100% / 1.5px 12px;
+  background-repeat: no-repeat; transition: inset .3s ease; }
+.dv:hover::before { inset: -5px; --c: var(--accent); }
+.dv.gold { --c: #f0c552; border-color: rgba(224,184,74,.28);
+  background: linear-gradient(180deg, rgba(48,40,18,.96), rgba(12,12,11,.96) 55%); }
+/* светящаяся линия по рамке */
+@property --spin { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.dv.gold::after { content: ""; position: absolute; inset: -1px; border-radius: 4px; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--spin), transparent 0 78%, rgba(240,197,82,.15) 84%, #ffe08a 92%, transparent 96%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; animation: spin 4.5s linear infinite; }
+@keyframes spin { to { --spin: 360deg; } }
+.dv-tag { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px;
+  letter-spacing: .1em; color: var(--faint); text-transform: uppercase; }
+.dv-tag b { color: var(--accent); font-weight: 700; }
+.dv.gold .dv-tag b { color: #f0c552; }
+.dv-h h3 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.dv-h h3 small { margin-left: 6px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--faint); }
+.dv-h .aw { display: inline-block; margin-top: 8px; }
+.dv-lab { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-family: var(--mono); font-size: 10px;
+  font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.dv-lab::after { content: ""; flex: 1; order: -1; display: none; }
+.dv-lab { justify-content: space-between; }
+.dv abbr { text-decoration: none; color: var(--dim); }
+.dv ol, .dv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.dv li { display: grid; grid-template-columns: 18px 28px 1fr; align-items: center; gap: 9px; min-height: 32px; }
+.dv .win li { grid-template-columns: 28px 1fr; }
 .dv .pl { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--faint); text-align: center; }
-.dv .pl.p1 { color: #f0d08a; }
-.dv .cr { width: 26px; height: 26px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); background: var(--film-2); }
+.dv .pl.p1 { color: #f0c552; text-shadow: 0 0 10px rgba(240,197,82,.55); }
+.dv .cr { width: 28px; height: 28px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); background: var(--film-2);
+  transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.dv li:hover .cr { transform: scale(1.12) rotate(-3deg); }
 .dv .cr img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dv .who { min-width: 0; }
-.dv .nm { display: block; font-size: 13px; font-weight: 700; letter-spacing: -.01em; color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
-.dv a.nm:hover { text-decoration: underline; text-underline-offset: 3px; }
-.dv .un { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+.dv .nm { display: block; font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 0 1px; background-position: 0 100%; background-repeat: no-repeat; transition: background-size .25s ease; }
+.dv a.nm:hover { background-size: 100% 1px; }
+.dv .un { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
 .dv .un img { width: 13px; height: auto; border-radius: 2px; }
-.aw { padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-.aw.x { color: #f0c552; background: rgba(224,184,74,.13); border: 1px solid rgba(224,184,74,.3); }
-@media (max-width: 700px) { .ticker { margin-top: 40px; } .tick-head .sub { display: none; } .tick-nav { display: none; }
-  .dvs { grid-auto-columns: 84%; } }
+.aw { padding: 2px 6px; border-radius: 3px; white-space: nowrap; font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; }
+.aw.x { color: #f0c552; background: rgba(224,184,74,.12); border: 1px solid rgba(224,184,74,.35); }
+.un .aw { padding: 0 5px; font-size: 9px; }
+/* строки въезжают по очереди, один раз */
+.ticker:not(.in) .dv li, .ticker:not(.in) .dv-h { opacity: 0; transform: translateX(-10px); }
+.ticker.in .dv li, .ticker.in .dv-h { animation: rowin .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes rowin { from { opacity: 0; transform: translateX(-10px); clip-path: inset(0 100% 0 0); } to { opacity: 1; transform: none; clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ticker .dv li, .ticker .dv-h, .ticker .tick-head h2 { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .dv.gold::after { animation: none; }
+}
+@media (max-width: 700px) { .ticker { margin-top: 40px; } .tick-head .sub { display: none; } .dv { width: 80vw; } } }
 
 /* ==================================================================== *
  * The table: rows on the canvas, not in a box.
@@ -900,13 +953,11 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <span class="sub">DECODE &middot; 2025-26 &middot; Houston, April 2026</span>
           <span class="sp"></span>
           <div class="tick-nav">
-            <button class="hold" id="dv-prev" type="button" aria-label="Previous divisions">&larr;</button>
-            <button class="hold" id="dv-next" type="button" aria-label="Next divisions">&rarr;</button>
             <button class="hold" id="dv-play" type="button" aria-pressed="false" aria-label="Pause the carousel">&#10074;&#10074;</button>
           </div>
         </div>
-        <p class="tick-note">Six divisions. In each, the Inspire Award first to third and the alliance that won it. <span class="g">Gold</span> marks a world title.</p>
-        <div class="dvs" id="dvs"></div>
+        <p class="tick-note">Six divisions. In each, the Inspire Award first to third and the winning alliance (WAC captain, WAP picks). <span class="g">Gold</span> marks a world title.</p>
+        <div class="dvs-win" id="dvs-win"><div class="dvs" id="dvs"></div></div>
       </div>
     </div>
   </section>
@@ -1070,41 +1121,51 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const all = D.hou.filter((t) => t.d === d);
     return { d, insp: all.filter((t) => t.k.startsWith('Inspire')), win: all.filter((t) => t.k.startsWith('Division')) };
   });
-  document.getElementById('dvs').innerHTML = divs.map(({ d, insp, win }) => `
-    <article class="dv${win.some((t) => t.w) || insp.some((t) => t.w) ? ' gold' : ''}">
-      <div class="dv-h"><h3>${d}<small>Division</small></h3>${win.some((t) => t.w) ? '<span class="aw x">World champions</span>' : ''}</div>
+  const card = ({ d, insp, win }, x) => {
+    let i = 0;
+    const champs = win.length && win.every((t) => t.w);
+    return `
+    <article class="dv${champs || insp.some((t) => t.w) ? ' gold' : ''}">
+      <div class="dv-tag"><span>Div <b>${String(x + 1).padStart(2, '0')}</b> / ${String(divs.length).padStart(2, '0')}</span><span>Houston &middot; 2026</span></div>
+      <div class="dv-h" style="--i:${i++}"><h3>${d}<small>Division</small></h3></div>
       <p class="dv-lab">Inspire Award</p>
-      <ol>${insp.map((t, i) => `
-        <li><span class="pl${i === 0 ? ' p1' : ''}">${i + 1}</span>${crest(t)}
-          <span class="who"><a class="nm" href="${who25(t.n)}">${t.m}</a><span class="un">${flagI(t)}${t.n}</span></span>${gold(t)}</li>`).join('')}
+      <ol>${insp.map((t, k) => `
+        <li style="--i:${i++}"><span class="pl${k === 0 ? ' p1' : ''}">${k + 1}</span>${crest(t)}
+          <span class="who"><a class="nm" href="${who25(t.n)}">${t.m}</a><span class="un">${flagI(t)}${t.n}${gold(t)}</span></span></li>`).join('')}
       </ol>
-      <p class="dv-lab">Won the division</p>
+      <p class="dv-lab">Winning alliance${champs ? ' <span class="aw x">Won the world</span>' : ''}</p>
       <ul class="win">${win.map((t) => `
-        <li>${crest(t)}
-          <span class="who"><a class="nm" href="${who25(t.n)}">${t.m}</a><span class="un">${flagI(t)}${t.n} &middot; ${t.k === 'Division captain' ? 'captain' : 'pick'}</span></span>${win.every((x) => x.w) ? '' : gold(t)}</li>`).join('')}
+        <li style="--i:${i++}">${crest(t)}
+          <span class="who"><a class="nm" href="${who25(t.n)}">${t.m}</a><span class="un">${flagI(t)}${t.n} &middot; <abbr title="${t.k === 'Division captain' ? 'Winning alliance captain' : 'Winning alliance pick'}">${t.k === 'Division captain' ? 'WAC' : 'WAP'}</abbr>${champs ? '' : gold(t)}</span></span></li>`).join('')}
       </ul>
-    </article>`).join('');
-  const dvs = document.getElementById('dvs'), dvPrev = document.getElementById('dv-prev'), dvNext = document.getElementById('dv-next');
-  const dvEdge = () => { dvPrev.disabled = dvs.scrollLeft < 4; };
-  // Карусель: по карточке каждые 3.5 с, с последней -- на первую. Стоит,
-  // пока на ней курсор или фокус, после паузы кнопкой и при reduced motion.
-  const atEnd = () => dvs.scrollLeft + dvs.clientWidth > dvs.scrollWidth - 4;
-  const dvStep = (dir) => (dir > 0 && atEnd())
-    ? dvs.scrollTo({ left: 0, behavior: calm ? 'auto' : 'smooth' })
-    : dvs.scrollBy({ left: dir * (dvs.querySelector('.dv').offsetWidth + 12), behavior: calm ? 'auto' : 'smooth' });
-  const dvPlay = document.getElementById('dv-play');
-  let dvHeld = calm, dvOver = false;
+    </article>`;
+  };
+  const dvs = document.getElementById('dvs'), dvWin = document.getElementById('dvs-win'), dvPlay = document.getElementById('dv-play');
+  // Две копии подряд: лента плывёт бесконечно, без перескока в начало.
+  dvs.innerHTML = divs.map(card).join('') + divs.map(card).join('').replaceAll('<article class="dv', '<article aria-hidden="true" inert class="dv');
+  const tickEl = document.getElementById('tick');
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { tickEl.classList.add('in'); o.disconnect(); } }, { threshold: .25 }).observe(tickEl);
+  // Плавный ход: скорость тянется к цели, поэтому при наведении лента
+  // тормозит за полсекунды, а не встаёт рывком. Можно тянуть мышью/пальцем.
+  let dvHeld = calm, dvOver = false, x = 0, v = 0, drag = null, last = performance.now();
   const dvShow = () => { dvPlay.setAttribute('aria-pressed', String(dvHeld)); dvPlay.setAttribute('aria-label', dvHeld ? 'Play the carousel' : 'Pause the carousel'); dvPlay.innerHTML = dvHeld ? '&#9654;' : '&#10074;&#10074;'; };
   dvShow();
-  setInterval(() => { if (!dvHeld && !dvOver && !document.hidden) dvStep(1); }, 3500);
-  ['pointerenter', 'focusin'].forEach((e) => dvs.addEventListener(e, () => { dvOver = true; }));
-  ['pointerleave', 'focusout'].forEach((e) => dvs.addEventListener(e, () => { dvOver = false; }));
+  const frame = (now) => {
+    const dt = Math.min(64, now - last); last = now;
+    const half = dvs.scrollWidth / 2;
+    if (!drag) { v += ((dvHeld || dvOver ? 0 : 0.045) - v) * Math.min(1, dt / 220); x -= v * dt; }
+    if (half) x = ((x % half) - half) % half;
+    dvs.style.transform = `translate3d(${x}px,0,0)`;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  ['pointerenter', 'focusin'].forEach((e) => dvWin.addEventListener(e, () => { dvOver = true; }));
+  ['pointerleave', 'focusout'].forEach((e) => dvWin.addEventListener(e, () => { dvOver = false; }));
+  dvWin.addEventListener('pointerdown', (e) => { if (e.target.closest('a')) return; drag = { sx: e.clientX, x0: x }; dvWin.setPointerCapture(e.pointerId); dvWin.classList.add('drag'); });
+  dvWin.addEventListener('pointermove', (e) => { if (drag) x = drag.x0 + (e.clientX - drag.sx); });
+  const end = () => { drag = null; dvWin.classList.remove('drag'); };
+  dvWin.addEventListener('pointerup', end); dvWin.addEventListener('pointercancel', end);
   dvPlay.addEventListener('click', () => { dvHeld = !dvHeld; dvShow(); });
-  dvPrev.addEventListener('click', () => dvStep(-1));
-  dvNext.addEventListener('click', () => dvStep(1));
-  dvs.addEventListener('scroll', dvEdge, { passive: true });
-  addEventListener('resize', dvEdge);
-  dvEdge();
 
   /* --- the table ----------------------------------------------------- */
   const body = document.getElementById('rows');
