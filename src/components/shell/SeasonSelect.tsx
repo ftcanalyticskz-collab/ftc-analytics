@@ -139,7 +139,7 @@ export function SeasonSelect({
                     // The artwork names the game; the year is what people scan
                     // for, so it gets the size and nothing competes with it.
                     'flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition',
-                    active ? 'bg-crimson/10' : 'hover:bg-panel2',
+                    active ? 'bg-ink/10' : 'hover:bg-panel2',
                   )}
                 >
                   <SeasonLogo logo={entry.logo} game={entry.game} size="lg" />
@@ -150,12 +150,19 @@ export function SeasonSelect({
                    * два имени одного и того же в десяти пикселях друг от друга,
                    * и выбранная строка не совпадала с тем, что выбрано.
                    */}
-                  <span className={cx('nums flex-1 text-[17px] font-semibold', active ? 'text-crimsonText' : 'text-ink')}>
+                  {/**
+                   * Выбранное -- самое яркое в списке, а не самое тусклое.
+                   *
+                   * Сначала оно красилось «акцентом», но акцент на этом сайте
+                   * с недавних пор монохромный (`--c-crimson` -- серо-синий),
+                   * и выбранный год выходил серее всех соседей: ровно то, что
+                   * и чинилось. В монохроме отличает яркость, подложка и
+                   * галочка, а не цвет.
+                   */}
+                  <span className={cx('nums flex-1 text-[17px] font-semibold', active ? 'text-ink' : 'text-muted')}>
                     {entry.years}
                   </span>
-                  {/* Галочка у выбранного: раньше его отличал только фон, и
-                      на светлой теме он почти не читался. */}
-                  <span aria-hidden className={cx('shrink-0 text-[13px]', active ? 'text-crimsonText' : 'text-transparent')}>
+                  <span aria-hidden className={cx('shrink-0 text-[13px]', active ? 'text-ink' : 'text-transparent')}>
                     {'\u2713'}
                   </span>
                 </button>
