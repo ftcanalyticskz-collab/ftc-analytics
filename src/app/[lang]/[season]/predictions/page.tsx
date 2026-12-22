@@ -18,6 +18,10 @@ import { Flag } from '@/components/Flag';
 import { Empty, Panel } from '@/components/ui';
 import { SeasonSelect } from '@/components/shell/SeasonSelect';
 
+
+// Фильтры в адресе (?tab=, ?region=...): общий кэш страницы их не видит,
+// поэтому она собирается на каждый заход. Скорость -- в кэше данных.
+export const dynamic = 'force-dynamic';
 /** Больше четырёх колонок в сравнении не читается, и это альянс плюс запас. */
 const MAX_COMPARE = 4;
 

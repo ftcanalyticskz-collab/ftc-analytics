@@ -14,6 +14,10 @@ import { FeedCard } from '@/components/feed/FeedCard';
 import { FeedCountryFilter } from '@/components/feed/FeedCountryFilter';
 import { DataFreshness } from '@/components/feed/DataFreshness';
 
+
+// Фильтры в адресе (?tab=, ?region=...): общий кэш страницы их не видит,
+// поэтому она собирается на каждый заход. Скорость -- в кэше данных.
+export const dynamic = 'force-dynamic';
 /**
  * FTC Today -- что происходит в FTC по миру.
  *

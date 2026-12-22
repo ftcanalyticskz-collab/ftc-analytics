@@ -39,6 +39,10 @@ import { Badge, Empty, Panel, cx, fmt, pct, recordText, teamTag } from '@/compon
 import type { TeamMatchView } from '@/lib/types';
 import { placeLine } from '@/lib/regions';
 
+
+// Фильтры в адресе (?tab=, ?region=...): общий кэш страницы их не видит,
+// поэтому она собирается на каждый заход. Скорость -- в кэше данных.
+export const dynamic = 'force-dynamic';
 /**
  * 15 секунд, как у страниц турнира и сезона -- не `force-dynamic`.
  *

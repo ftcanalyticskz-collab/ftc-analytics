@@ -1,5 +1,9 @@
 import { redirect } from 'next/navigation';
 
+
+// Фильтры в адресе (?tab=, ?region=...): общий кэш страницы их не видит,
+// поэтому она собирается на каждый заход. Скорость -- в кэше данных.
+export const dynamic = 'force-dynamic';
 /**
  * Team Rating and Season Records used to be two pages, each with its own copy
  * of the country/region filter. They are now one page, "Rating", switched

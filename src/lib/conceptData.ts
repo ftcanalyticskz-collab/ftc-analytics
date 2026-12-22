@@ -1,0 +1,291 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { cached } from './cache';
+import { liveDb } from './db';
+import { countryCode } from './flags';
+import { CURRENT_SEASON } from './seasons';
+import { scanProgress } from './seasonStore';
+import { getTickets } from './tickets';
+import { robotPhoto, teamInstagram } from './teamMedia';
+
+/**
+ * Данные главной страницы (концепта) за один сезон -- из нашей базы, которую
+ * наполняет проход по официальному API FIRST.
+ *
+ * Каждый запрос узкий: топ-30, топ-8 матчей, по пять на рекорд. Старый
+ * рейтинг читал всю таблицу сезона (тысячи строк с удалённой базы) на каждый
+ * заход -- отсюда и были его 19 секунд.
+ */
+
+export interface ConceptTeam {
+  r: number; n: number; m: string; c: string | null; s: string | null; ct: string | null;
+  np: number; au: number; te: number; en: number; mx: number | null; avg: number | null;
+  ev: string; ed: string; w: number; l: number; t: number; e: number; lg: string | null;
+}
+export interface ConceptMatch {
+  p: number; au: number; te: number; en: number; opp: number; lv: string; ev: string; d: string;
+  tm: { n: number; m: string; g: string | null }[];
+}
+export interface ConceptRecord { n: number; m: string; c: string | null; s: string | null; g: string | null; v: string; sub: string }
+
+export interface ConceptData {
+  season: number;
+  /** Нет строк в базе -- сезон ещё не загружен. */
+  empty: boolean;
+  teams: number;
+  events: number;
+  alliances: number;
+  asOf: string | null;
+  houston: { secured: number; slots: number } | null;
+  /** Сколько турниров сезона уже в базе; null -- не удалось узнать. */
+  progress: { scanned: number; total: number } | null;
+  top: ConceptTeam[];
+  mt: ConceptMatch[];
+  rec: { wins: ConceptRecord[]; auto: ConceptRecord[]; avg: ConceptRecord[] };
+  latest: { d: string; e: string; c: string | null; n: number; m: string; o: number }[];
+  pulse: [string, number][];
+  countries: { name: string; teams: number }[];
+  leader: {
+    photo: string | null; instagram: string | null;
+    winRate: [number, number][]; awards: [number, number][];
+  } | null;
+}
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+let logoFiles: Map<number, string> | null = null;
+/** Расширение файла логотипа в `public/team-logos`, если он есть. */
+function logoExt(team: number): string | null {
+  if (!logoFiles) {
+    logoFiles = new Map();
+    try {
+      for (const f of readdirSync(join(process.cwd(), 'public', 'team-logos'))) {
+        const m = /^(\d+)\.(png|jpe?g|webp|svg)$/i.exec(f);
+        if (m) logoFiles.set(Number(m[1]), m[2]);
+      }
+    } catch { /* нет папки -- у всех будет аватар FIRST */ }
+  }
+  return logoFiles.get(team) ?? null;
+}
+
+const flag = (country: string | null) => countryCode(country);
+const round1 = (v: number | null | undefined) => (v == null ? 0 : Math.round(v * 10) / 10);
+const COUNTRY_NAME: Record<string, string> = { USA: 'United States' };
+
+type Row = Record<string, unknown>;
+
+function within<T>(p: Promise<T>, ms = 8000): Promise<T | null> {
+  return Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+}
+const num = (v: unknown) => (typeof v === 'bigint' ? Number(v) : (v as number));
+
+export function getConceptData(season: number): Promise<ConceptData> {
+  return cached(`concept:${season}`, 300, () => build(season));
+}
+
+async function build(season: number): Promise<ConceptData> {
+  const db = await liveDb();
+  const blank: ConceptData = {
+    season, empty: true, teams: 0, events: 0, alliances: 0, asOf: null, houston: null, progress: null,
+    top: [], mt: [], rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
+  };
+  if (!db) return blank;
+  const q = <T = Row>(sql: string, ...args: unknown[]) => db.$queryRawUnsafe<T[]>(sql, ...args);
+
+  const [totals] = await q(
+    `SELECT COUNT(DISTINCT "teamNumber") FILTER (WHERE "npOpr" IS NOT NULL) teams,
+            COUNT(DISTINCT "eventCode") events, MAX("eventEnd") last
+       FROM season_team_stats WHERE season = $1`, season);
+  if (!totals || num(totals.teams) === 0) return blank;
+
+  // Лучшее выступление каждой команды по npOPR, и её сезон целиком рядом.
+  const top = await q(
+    `WITH best AS (
+       SELECT DISTINCT ON ("teamNumber") * FROM season_team_stats
+        WHERE season = $1 AND "npOpr" IS NOT NULL
+        ORDER BY "teamNumber", "npOpr" DESC),
+     agg AS (
+       SELECT "teamNumber", SUM(wins) w, SUM(losses) l, SUM(ties) t, COUNT(*) e
+         FROM season_team_stats WHERE season = $1 GROUP BY "teamNumber")
+     SELECT b.*, a.w, a.l, a.t, a.e FROM best b JOIN agg a USING ("teamNumber")
+      ORDER BY b."npOpr" DESC LIMIT 30`, season);
+
+
+  const matches = await getConceptMatches(season, 1);
+
+  const recBy = (col: string) => q(
+    `SELECT DISTINCT ON (s."teamNumber") s."teamNumber", s.name, s.country, s.state, s."eventName", s.${col} v
+       FROM season_team_stats s WHERE season = $1 AND s.${col} IS NOT NULL
+      ORDER BY s."teamNumber", s.${col} DESC`, season)
+    .then((rows) => rows.sort((a, b) => num(b.v) - num(a.v)).slice(0, 5));
+  const [wins, auto, avg] = await Promise.all([
+    // Больше всего побед на одном турнире без единого поражения.
+    q(`SELECT DISTINCT ON ("teamNumber") "teamNumber", name, country, state, "eventName", wins v
+         FROM season_team_stats WHERE season = $1 AND losses = 0 AND wins > 0
+        ORDER BY "teamNumber", wins DESC`, season)
+      .then((rows) => rows.sort((a, b) => num(b.v) - num(a.v)).slice(0, 5)),
+    recBy('"autoOpr"'),
+    recBy('"npAvg"'),
+  ]);
+
+  // Последние сыгранные турниры и лучший робот каждого.
+  const latest = await q(
+    `SELECT DISTINCT ON ("eventEnd", "eventCode") "eventEnd", "eventCode", "eventName", country, "teamNumber", name, "npOpr"
+       FROM season_team_stats WHERE season = $1 AND "eventEnd" IS NOT NULL AND "npOpr" IS NOT NULL
+      ORDER BY "eventEnd" DESC, "eventCode", "npOpr" DESC LIMIT 7`, season);
+
+  const pulse = await q(
+    `SELECT "eventEnd" d, COUNT(DISTINCT "eventCode") n FROM season_team_stats
+      WHERE season = $1 AND "eventEnd" IS NOT NULL GROUP BY "eventEnd" ORDER BY "eventEnd" DESC LIMIT 10`, season);
+
+  const countries = await q(
+    `SELECT country, COUNT(DISTINCT "teamNumber") n FROM season_team_stats
+      WHERE season = $1 AND country IS NOT NULL AND "npOpr" IS NOT NULL
+      GROUP BY country ORDER BY n DESC LIMIT 8`, season);
+
+  // Оба считаются через API FIRST и на холодную могут идти минуту: страница
+  // их не ждёт дольше восьми секунд. Места на Houston -- только у текущего
+  // сезона, у прошлых чемпионат уже сыгран.
+  const [houston, progress] = await Promise.all([
+    season === CURRENT_SEASON
+      ? within(getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })))
+      : Promise.resolve(null),
+    within(scanProgress(season)),
+  ]);
+
+  const teamRows: ConceptTeam[] = top.map((r, i) => ({
+    r: i + 1, n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null),
+    s: (r.state as string | null) ?? null, ct: (r.city as string | null) ?? null,
+    np: round1(r.npOpr as number), au: round1(r.autoOpr as number), te: round1(r.teleOpr as number),
+    en: round1(r.endgameOpr as number), mx: (r.npMax as number | null) ?? null,
+    avg: r.npAvg == null ? null : Math.round(r.npAvg as number),
+    ev: String(r.eventName), ed: String(r.eventEnd ?? r.eventStart ?? ''),
+    w: num(r.w), l: num(r.l), t: num(r.t), e: num(r.e), lg: logoExt(num(r.teamNumber)),
+  }));
+
+  const rec = (rows: Row[], fmt: (v: number) => string): ConceptRecord[] => rows.map((r) => ({
+    n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null), s: (r.state as string | null) ?? null,
+    g: logoExt(num(r.teamNumber)), v: fmt(num(r.v)), sub: String(r.eventName),
+  }));
+
+  const lead = teamRows[0];
+  return {
+    season, empty: false,
+    teams: num(totals.teams), events: num(totals.events), alliances: matches.total,
+    asOf: (totals.last as string | null) ?? null,
+    houston,
+    progress,
+    top: teamRows,
+    mt: matches.rows,
+    rec: { wins: rec(wins, (v) => String(v)), auto: rec(auto, (v) => v.toFixed(1)), avg: rec(avg, (v) => v.toFixed(1)) },
+    latest: latest.map((e) => {
+      const [, mo, d] = String(e.eventEnd).split('-');
+      return { d: `${+d} ${MON[+mo - 1]}`, e: String(e.eventName), c: flag(e.country as string | null),
+        n: num(e.teamNumber), m: String(e.name), o: round1(e.npOpr as number) };
+    }),
+    pulse: pulse.reverse().map((p, i, all) => {
+      const [, mo, d] = String(p.d).split('-');
+      const sameMonth = i > 0 && String(all[i - 1].d).split('-')[1] === mo;
+      return [sameMonth ? String(+d) : `${+d} ${MON[+mo - 1]}`, num(p.n)];
+    }),
+    countries: countries.map((c) => ({ name: COUNTRY_NAME[String(c.country)] ?? String(c.country), teams: num(c.n) })),
+    leader: lead ? {
+      photo: robotPhoto(lead.n), instagram: teamInstagram(lead.n),
+      ...(await leaderHistory(db, lead.n, season, lead)),
+    } : null,
+  };
+}
+
+/** Доля побед и награды лидера по сезонам: прошлые -- из team_career_seasons, текущий -- из сезона. */
+async function leaderHistory(
+  db: NonNullable<Awaited<ReturnType<typeof liveDb>>>, team: number, season: number, lead: ConceptTeam,
+): Promise<{ winRate: [number, number][]; awards: [number, number][] }> {
+  const past = await db.teamCareerSeason
+    .findMany({ where: { teamNumber: team, season: { lt: season } }, orderBy: { season: 'asc' } })
+    .catch(() => []);
+  const played = past.filter((p) => p.wins + p.losses + p.ties > 0);
+  const winRate: [number, number][] = played.map((p) => [p.season, Math.round((p.wins / (p.wins + p.losses + p.ties)) * 1000) / 10]);
+  const games = lead.w + lead.l + lead.t;
+  if (games > 0) winRate.push([season, Math.round((lead.w / games) * 1000) / 10]);
+  // Награды текущего сезона в этой таблице не хранятся -- показываем только прошлые.
+  const awards: [number, number][] = past.filter((p) => p.events > 0).map((p) => [p.season, (p.awards as unknown[]).length]);
+  return { winRate, awards };
+}
+
+/** Строка полного рейтинга: команда, её лучшее выступление и личные рекорды сезона. */
+export interface ConceptTeamFull extends ConceptTeam {
+  /** Лучший auOPR за сезон и турнир, где он показан. */
+  ba: number | null; bae: string | null;
+  /** Лучший npAVG за сезон и турнир. */
+  bv: number | null; bve: string | null;
+  /** Больше всего побед на одном турнире без поражений, и турнир. */
+  uw: number; uwe: string | null;
+}
+
+/**
+ * Весь рейтинг сезона одним списком. Отдаётся браузеру целиком один раз:
+ * дальше сортировка, поиск и листание идут без сервера, как у FTSee.
+ */
+export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
+  return cached(`concept-all:${season}`, 300, async () => {
+    const db = await liveDb();
+    if (!db) return [];
+    const rows = await db.$queryRawUnsafe<Row[]>(
+      `WITH s AS (SELECT * FROM season_team_stats WHERE season = $1),
+       best AS (SELECT DISTINCT ON ("teamNumber") * FROM s WHERE "npOpr" IS NOT NULL ORDER BY "teamNumber", "npOpr" DESC),
+       agg AS (SELECT "teamNumber", SUM(wins) w, SUM(losses) l, SUM(ties) t, COUNT(*) e FROM s GROUP BY "teamNumber"),
+       ba AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "autoOpr" v, "eventName" ev FROM s WHERE "autoOpr" IS NOT NULL ORDER BY "teamNumber", "autoOpr" DESC),
+       bv AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "npAvg" v, "eventName" ev FROM s WHERE "npAvg" IS NOT NULL ORDER BY "teamNumber", "npAvg" DESC),
+       uw AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", wins v, "eventName" ev FROM s WHERE losses = 0 AND wins > 0 ORDER BY "teamNumber", wins DESC)
+       SELECT b."teamNumber", b.name, b.city, b.state, b.country, b."eventName", b."eventStart", b."eventEnd",
+              b."npOpr", b."autoOpr", b."teleOpr", b."endgameOpr", b."npMax", b."npAvg",
+              a.w, a.l, a.t, a.e, ba.v ba, ba.ev bae, bv.v bv, bv.ev bve, uw.v uw, uw.ev uwe
+         FROM best b JOIN agg a USING ("teamNumber")
+         LEFT JOIN ba USING ("teamNumber") LEFT JOIN bv USING ("teamNumber") LEFT JOIN uw USING ("teamNumber")
+        ORDER BY b."npOpr" DESC`, season);
+    return rows.map((r, i) => ({
+      r: i + 1, n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null),
+      s: (r.state as string | null) ?? null, ct: (r.city as string | null) ?? null,
+      np: round1(r.npOpr as number), au: round1(r.autoOpr as number), te: round1(r.teleOpr as number),
+      en: round1(r.endgameOpr as number), mx: (r.npMax as number | null) ?? null,
+      avg: r.npAvg == null ? null : Math.round(r.npAvg as number),
+      ev: String(r.eventName), ed: String(r.eventEnd ?? r.eventStart ?? ''),
+      w: num(r.w), l: num(r.l), t: num(r.t), e: num(r.e), lg: logoExt(num(r.teamNumber)),
+      // Турнир рекорда пишется, только если он не тот же, что у лучшего npOPR: так список вдвое легче.
+      ba: r.ba == null ? null : round1(r.ba as number), bae: r.bae === r.eventName ? null : ((r.bae as string | null) ?? null),
+      bv: r.bv == null ? null : round1(r.bv as number), bve: r.bve === r.eventName ? null : ((r.bve as string | null) ?? null),
+      uw: r.uw == null ? 0 : num(r.uw), uwe: r.uwe === r.eventName ? null : ((r.uwe as string | null) ?? null),
+    }));
+  });
+}
+
+/** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
+export function getConceptMatches(season: number, page: number): Promise<{ rows: ConceptMatch[]; total: number }> {
+  return cached(`concept-mt:${season}:${page}`, 300, async () => {
+    const db = await liveDb();
+    if (!db) return { rows: [], total: 0 };
+    const [total] = await db.$queryRawUnsafe<Row[]>(
+      `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0`, season);
+    const rows = await db.$queryRawUnsafe<Row[]>(
+      `SELECT m.*, o."npPoints" opp FROM (
+         SELECT * FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0
+          ORDER BY "npPoints" DESC, "eventCode", "matchKey" LIMIT 10 OFFSET $2) m
+       LEFT JOIN LATERAL (
+         SELECT "npPoints" FROM season_match_stats o
+          WHERE o.season = m.season AND o."eventCode" = m."eventCode" AND o.alliance <> m.alliance
+            AND regexp_replace(o."matchKey", ':[a-z]+$', '') = regexp_replace(m."matchKey", ':[a-z]+$', '')
+          LIMIT 1) o ON true
+       ORDER BY m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * 10);
+    return { rows: rows.map(toMatch), total: num(total?.n ?? 0) };
+  });
+}
+
+function toMatch(m: Row): ConceptMatch {
+  const tm = (m.teams as { number: number; name: string | null }[]) ?? [];
+  const p = num(m.npPoints), au = num(m.autoPoints ?? 0), en = num(m.endgamePoints ?? 0);
+  return {
+    p, au, en, te: Math.max(0, p - au - en), opp: m.opp == null ? 0 : num(m.opp),
+    lv: String(m.level).replace(/^./, (c) => c.toUpperCase()), ev: String(m.eventName), d: String(m.date ?? ''),
+    tm: tm.map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) })),
+  };
+}

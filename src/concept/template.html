@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FTC Analytics — design concept</title>
+<title>{{TITLE}}</title>
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
-<meta name="description" content="A design concept for FTC Analytics: the BioBuzz world ranking, read as a sport.">
+<meta name="description" content="{{DESC}}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -569,6 +569,8 @@ a.nm:focus-visible, a.nm-s:focus-visible { outline: 2px solid var(--accent); out
 .pager-at { font-size: 13px; color: var(--dim); padding: 0 6px; font-variant-numeric: tabular-nums; }
 .pager-at b { color: var(--ink); font-weight: 700; }
 .pager[hidden] { display: none; }
+.rpager { margin-top: 12px; gap: 6px; }
+.rpager button { width: 34px; height: 34px; }
 
 /* The two orders this page can show.
  *
@@ -860,79 +862,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <!-- Свой список, а не <select>: системный выпадающий рисуется
          средствами ОС -- белый на белом, своим шрифтом, и логотип сезона
          в него не положить. -->
-    <div class="pick">
-      <button type="button" id="pick-b" aria-haspopup="true" aria-expanded="false" aria-label="Season">
-        <img src="/seasons/2026.png" alt="" width="22" height="22">
-        <span>2026-27</span>
-        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
-      </button>
-      <ul class="pick-list" id="pick-l" role="menu" hidden>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="true" href="/en/2026/rating">
-            <img src="/seasons/2026.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2026-27</span>
-            <span class="gm">BioBuzz</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="false" href="/en/2025/rating">
-            <img src="/seasons/2025.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2025-26</span>
-            <span class="gm">Decode</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="false" href="/en/2024/rating">
-            <img src="/seasons/2024.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2024-25</span>
-            <span class="gm">Into The Deep</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="false" href="/en/2023/rating">
-            <img src="/seasons/2023.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2023-24</span>
-            <span class="gm">Centerstage</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="false" href="/en/2022/rating">
-            <img src="/seasons/2022.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2022-23</span>
-            <span class="gm">Power Play</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="false" href="/en/2021/rating">
-            <img src="/seasons/2021.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2021-22</span>
-            <span class="gm">Freight Frenzy</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="false" href="/en/2020/rating">
-            <img src="/seasons/2020.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2020-21</span>
-            <span class="gm">Ultimate Goal</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-        <li role="none">
-          <a role="menuitemradio" aria-checked="false" href="/en/2019/rating">
-            <img src="/seasons/2019.png" alt="" width="34" height="34" loading="lazy">
-            <span class="yr">2019-20</span>
-            <span class="gm">Skystone</span>
-            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-          </a>
-        </li>
-      </ul>
-    </div>
+    {{PICK}}
 
     <a class="ico" href="https://www.instagram.com/ftcanalytics/" target="_blank" rel="noopener noreferrer" aria-label="FTC Analytics on Instagram">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -941,7 +871,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle>
       </svg>
     </a>
-    <a class="ico" href="mailto:ftcanalytics@gmail.com" aria-label="Email FTC Analytics">
+    <a class="ico" href="https://mail.google.com/mail/?view=cm&amp;to=ftcanalytics.kz@gmail.com" target="_blank" rel="noopener" onclick="navigator.clipboard&amp;&amp;navigator.clipboard.writeText('ftcanalytics.kz@gmail.com')" aria-label="Email FTC Analytics (opens Gmail, copies the address)" title="ftcanalytics.kz@gmail.com">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <rect x="2.5" y="4.5" width="19" height="15" rx="3"></rect>
         <path d="M3 7l9 6 9-6"></path>
@@ -957,79 +887,18 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <div class="wrap">
       <div class="open-grid" data-enter>
         <div>
-          <p class="eyebrow"><i></i>BioBuzz &middot; 2026-27 season</p>
+          <p class="eyebrow"><i></i>{{EYEBROW}}</p>
           <!-- The headline named no category: a reader landing cold could not
                tell what was being ranked or by whom. It says that now, and the
                line under it finally explains npOPR, which the whole page is
                ordered on and which nothing on it defined. -->
           <h1>Every FTC team,<br>ranked.</h1>
-          <p class="lede">Ordered on penalty-free OPR: the points a robot adds to its alliance across a whole event, with penalties taken back out. Read from FIRST&rsquo;s own event records on 21 December 2026.</p>
+          <p class="lede">Ordered on penalty-free OPR: the points a robot adds to its alliance across a whole event, with penalties taken back out. {{ASOF}}</p>
 
-          <dl class="counters">
-            <div class="counter">
-              <dt>Teams ranked</dt>
-              <dd class="nums" data-count="6351">0</dd>
-              <small>with at least one scored match</small>
-            </div>
-            <div class="counter">
-              <dt>Events counted</dt>
-              <dd class="nums" data-count="760">0</dd>
-              <small>qualifiers, league play, championships</small>
-            </div>
-            <div class="counter">
-              <dt>Houston seats taken</dt>
-              <dd class="nums"><span data-count="30">0</span> <em>/ 379</em></dd>
-              <div class="seats"><i class="grow" data-w="7.9"></i></div>
-            </div>
-          </dl>
+          {{COUNTERS}}
         </div>
 
-        <div class="lead-card">
-          <div class="lead-head">
-            <div>
-              <div class="lead-top">
-                <span class="lead-crest"><img src="team-18270.jpg" alt="RoboPlayers team logo" width="46" height="46"></span>
-                <p class="lead-rank">#1 in world</p>
-              </div>
-              <div class="lead-name">RoboPlayers</div>
-              <div class="lead-no">Team 18270 &middot; Irving, Texas</div>
-            </div>
-            <div class="lead-shot">
-              <img src="robot-18270.jpg" alt="Team 18270's robot, number plate reading 18270, on the competition floor" width="1440" height="1440">
-            </div>
-          </div>
-
-          <div class="lead-figure">
-            <span class="v" data-count="189.4" data-dec="1">0</span>
-            <span class="k">npOPR</span>
-          </div>
-
-          <div class="stack" role="img" aria-label="Penalty-free OPR by phase: autonomous 50.4, driver-controlled 132.8, endgame 6.3">
-            <i class="grow" style="background:var(--s-auto)" data-w="26.6"></i>
-            <i class="grow" style="background:var(--s-tele)" data-w="70.1"></i>
-            <i class="grow" style="background:var(--s-end)"  data-w="3.3"></i>
-          </div>
-          <div class="legend">
-            <span><i class="sw" style="background:var(--s-auto)"></i>Auto <b>50.4</b></span>
-            <span><i class="sw" style="background:var(--s-tele)"></i>TeleOp <b>132.8</b></span>
-            <span><i class="sw" style="background:var(--s-end)"></i>Endgame <b>6.3</b></span>
-          </div>
-
-          <p class="lead-foot">Best match 242 &middot; average 211 &middot; record <b style="color:var(--good)">5&ndash;0</b><br>NTX Fall Qualifier #4, 5 December 2026</p>
-
-          <!-- The card shows the robot now, so the link is what it should
-               always have been: a way to the team, not a stand-in for a
-               picture the page did not have. -->
-          <a class="ig" href="https://www.instagram.com/18270_roboplayers/" target="_blank" rel="noopener noreferrer">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect>
-              <circle cx="12" cy="12" r="4.2"></circle>
-              <circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle>
-            </svg>
-            RoboPlayers on Instagram
-            <span class="go" aria-hidden="true">&#8599;</span>
-          </a>
-        </div>
+        {{LEAD}}
       </div>
 
       <div class="ticker" id="tick">
@@ -1072,7 +941,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <div class="sec-head">
       <h2 id="board-h">World rankings</h2>
       <span class="rule"></span>
-      <span class="note" id="board-n">Top 30 of 6,351</span>
+      <span class="note" id="board-n">{{BOARDN}}</span>
     </div>
     <div id="p-teams" role="tabpanel" aria-labelledby="t-teams">
     <div class="with-rail">
@@ -1088,9 +957,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <span class="count" id="count"></span>
       </div>
       <table>
-        <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
-          The thirty highest penalty-free OPR figures of the 2026-27 BioBuzz season, with each team&rsquo;s phase split, record, best match and the event the figure comes from. Every measure column can be sorted.
-        </caption>
+        <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">{{CAPTION}}</caption>
         <thead>
           <tr id="head">
             <th>#</th>
@@ -1120,7 +987,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <div class="rail-head"><h3>Events a day</h3></div>
         <p class="rail-note">How many finished on each of the last ten days with any.</p>
         <div class="pulse-wrap"><div class="pulse-bars" id="pulse" role="img"
-             aria-label="Events finishing each day: 9 December one, 10 December six, 11 December two, 12 December 116, 13 December 20, 15 December one, 16 December three, 19 December 43, 20 December ten, 21 December two."></div>
+             aria-label="{{PULSEARIA}}"></div>
         </div>
         <div class="pulse-days" id="pulse-days"></div>
       </div>
@@ -1132,7 +999,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
            row now says it again in miniature. -->
       <div class="rail-head">
         <h3>Events just finished</h3>
-        <span class="live">7 of 760</span>
+        <span class="live">{{LATESTN}}</span>
       </div>
       <p class="rail-note">The last events to be scored, each with the best robot that played it and its npOPR.</p>
       <ul class="rail-list" id="rail"></ul>
@@ -1143,10 +1010,17 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <div id="p-matches" role="tabpanel" aria-labelledby="t-matches" hidden>
       <p class="rail-note" style="margin:0 0 18px">The highest-scoring alliances of the season, penalties taken out. Each row is one alliance in one match, with what it beat.</p>
       <div class="ms" id="ms"></div>
+      <nav class="pager" id="mpager" aria-label="Match pages">
+        <button type="button" data-go="first" aria-label="First page">&laquo;</button>
+        <button type="button" data-go="prev" aria-label="Previous page">&larr;</button>
+        <span class="pager-at">Page <b id="mpg-now">1</b> / <span id="mpg-all">1</span></span>
+        <button type="button" data-go="next" aria-label="Next page">&rarr;</button>
+        <button type="button" data-go="last" aria-label="Last page">&raquo;</button>
+      </nav>
     </div>
 
     <div id="p-records" role="tabpanel" aria-labelledby="t-records" hidden>
-      <p class="rail-note" style="margin:0 0 18px">The season's furthest marks, each with the four teams nearest it.</p>
+      <p class="rail-note" style="margin:0 0 18px">The season's furthest marks, with every team behind them.</p>
       <div class="recs" id="recs"></div>
     </div>
   </section>
@@ -1160,67 +1034,20 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
       <div class="panel" data-enter>
         <h3 id="countries">Where the teams are</h3>
-        <p class="cap">Top eight countries of 6,351 ranked teams.</p>
-        <div class="rows">
-          <div class="row-b"><span class="k">United States</span><span class="v">5,138</span><span class="t"><i class="grow" data-w="100"></i></span></div>
-          <div class="row-b"><span class="k">Canada</span><span class="v">330</span><span class="t"><i class="grow" data-w="6.4"></i></span></div>
-          <div class="row-b"><span class="k">Brazil</span><span class="v">161</span><span class="t"><i class="grow" data-w="3.1"></i></span></div>
-          <div class="row-b"><span class="k">Australia</span><span class="v">142</span><span class="t"><i class="grow" data-w="2.8"></i></span></div>
-          <div class="row-b"><span class="k">Romania</span><span class="v">141</span><span class="t"><i class="grow" data-w="2.7"></i></span></div>
-          <div class="row-b"><span class="k">Kazakhstan</span><span class="v">113</span><span class="t"><i class="grow" data-w="2.2"></i></span></div>
-          <div class="row-b"><span class="k">Mexico</span><span class="v">112</span><span class="t"><i class="grow" data-w="2.2"></i></span></div>
-          <div class="row-b"><span class="k">China</span><span class="v">108</span><span class="t"><i class="grow" data-w="2.1"></i></span></div>
-        </div>
+        <p class="cap">{{COUNTRYCAP}}</p>
+        <div class="rows">{{COUNTRYROWS}}</div>
       </div>
 
-      <div class="panel" data-enter>
-        <h3>RoboPlayers, six seasons</h3>
-        <p class="cap">Share of matches won.</p>
-        <figure>
-          <svg viewBox="0 0 620 160" role="img" aria-label="Share of matches won by team 18270 by season: 2021 80%, 2022 82%, 2023 77%, 2024 83%, 2025 84%, 2026 100%.">
-            <g stroke="rgba(255,255,255,.07)" stroke-width="1">
-              <line x1="42" y1="18" x2="612" y2="18"></line>
-              <line x1="42" y1="63" x2="612" y2="63"></line>
-              <line x1="42" y1="108" x2="612" y2="108"></line>
-            </g>
-            <g fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace">
-              <text x="0" y="22">100%</text>
-              <text x="0" y="67">85%</text>
-              <text x="0" y="112">70%</text>
-            </g>
-            <polyline id="line" class="draw" fill="none" stroke="#338ced" stroke-width="2"
-                      stroke-linecap="round" stroke-linejoin="round" points=""></polyline>
-            <g id="dots"></g>
-            <g id="xlab" fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace"></g>
-          </svg>
-          <figcaption>Won every match this season, on five played. The seasons before it ran between 77% and 84% on far longer runs &mdash; the figure is young, not a leap.</figcaption>
-        </figure>
-      </div>
-
-      <div class="panel" data-enter>
-        <h3>Awards taken</h3>
-        <p class="cap">By season, for team 18270.</p>
-        <figure>
-          <svg viewBox="0 0 420 160" role="img" aria-label="Awards won by team 18270 by season: 2021 nine, 2022 eight, 2023 six, 2024 seven, 2025 ten, 2026 two so far.">
-            <g id="bars"></g>
-            <g id="blab" fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace"></g>
-          </svg>
-          <figcaption>Two so far this season, against ten last &mdash; most awards are given at championships, and the championships have not been played.</figcaption>
-        </figure>
-      </div>
+      {{LEADERPANELS}}
 
     </div>
   </section>
 
-  <section class="wrap foot">
-    <p><b>Every figure on this page is real.</b> Teams, OPR, phase splits, records, events and country counts were read from the project&rsquo;s own database on 21 December 2026, which is filled from FIRST&rsquo;s official event records. Nothing is sampled, rounded for effect or invented.</p>
-    <p>Team 18270&rsquo;s emblem is the team&rsquo;s own, as FIRST publishes it. The photograph of their robot is the team&rsquo;s own, taken at the FIT North Regional Championship and supplied by them. Behind the opening is FIRST&rsquo;s own model of the 2026-27 BioBuzz field &mdash; the field these teams are scored on, not a stand-in. No picture on this page is presented as a robot it is not.</p>
-    <p>This is a design concept, not the running site. The three data colours were put through the design skill&rsquo;s palette checker against this exact canvas and pass every gate, colour-blind separation included.</p>
-  </section>
+  <section class="wrap foot">{{FOOT}}</section>
 
 </main>
 
-<script type="application/json" id="data">{"hou":[{"n":7477,"m":"Super 7","d":"Edison","k":"Inspire","c":"us","s":"FL","g":"jpg"},{"n":19066,"m":"AiCitizens","d":"Edison","k":"Alliance captain","c":"ro","s":"VN","g":"jpg"},{"n":11329,"m":"I.C.E. Robotics","d":"Edison","k":"Alliance partner","c":"us","s":"IN","g":"jpg"},{"n":8565,"m":"TechnicBots","d":"Franklin","k":"Inspire","c":"us","s":"TX","g":"jpg"},{"n":30110,"m":"Coyote","d":"Franklin","k":"Alliance captain","c":"us","s":"CA","g":"jpg"},{"n":18221,"m":"Meta^Infinity","d":"Franklin","k":"Alliance partner","c":"us","s":"IL","g":"jpg"},{"n":6417,"m":"Blu Cru","d":"Goodall","k":"Inspire","c":"us","s":"MD","g":"png"},{"n":18270,"m":"RoboPlayers","d":"Goodall","k":"Alliance captain","c":"us","s":"TX","g":"jpg"},{"n":20265,"m":"Heart of RoBots","d":"Goodall","k":"Alliance partner","c":"ro","s":"BZ","g":"jpg"},{"n":9848,"m":"GearView","d":"Jackson","k":"Inspire","c":"us","s":"NJ","g":"jpg"},{"n":11260,"m":"Up-A-Creek Robotics","d":"Jackson","k":"Alliance captain","c":"us","s":"CO","g":"jpg"},{"n":19564,"m":"ITKAN Solar","d":"Jackson","k":"Alliance partner","c":"us","s":"TX","g":"jpg"},{"n":14423,"m":"RoboCorns","d":"Lovelace","k":"Inspire","c":"us","s":"PA","g":"png"},{"n":30030,"m":"Exodus","d":"Lovelace","k":"Alliance captain","c":"us","s":"TX","g":"jpg","w":"Winning Alliance"},{"n":21087,"m":"Velocity","d":"Lovelace","k":"Alliance partner","c":"ro","s":"BR","g":"jpg","w":"Winning Alliance"},{"n":11228,"m":"OverClucked Bots","d":"Lovelace","k":"Alliance partner","c":"us","s":"MI","g":"jpg","w":"Winning Alliance"},{"n":17792,"m":"Amigos Droids","d":"Ross","k":"Inspire","c":"br","s":"MG","g":"jpg","w":"Inspire Award"},{"n":14270,"m":"Quantum Robotics","d":"Ross","k":"Alliance captain","c":"ro","s":"B","g":"jpg"},{"n":3565,"m":"Ghost Robotics","d":"Ross","k":"Alliance partner","c":"us","s":"MA","g":"jpg"}],"top":[{"r":1,"n":18270,"m":"RoboPlayers","c":"us","s":"TX","ct":"Irving","np":189.4,"au":50.4,"te":132.8,"en":6.3,"mx":242,"ev":"NTX Fall Qualifier #4","ed":"2026-12-05","w":11,"l":0,"t":0,"e":2,"lg":"jpg"},{"r":2,"n":30030,"m":"Exodus","c":"us","s":"TX","ct":"Austin","np":183.6,"au":53.7,"te":124.5,"en":5.4,"mx":225,"ev":"CTX CARL League Meet 1","ed":"2026-11-22","w":20,"l":0,"t":0,"e":2,"lg":"jpg"},{"r":3,"n":14906,"m":"Leviathan Robotics","c":"us","s":"OK","ct":"Tulsa","np":172.4,"au":41.4,"te":127.7,"en":3.3,"mx":258,"ev":"Herrington League Meet 3","ed":"2026-12-05","w":35,"l":0,"t":0,"e":4,"lg":"jpg"},{"r":4,"n":36596,"m":"Horizon","c":"us","s":"OR","ct":"Portland","np":171.2,"au":40.1,"te":124.8,"en":6.3,"mx":354,"ev":"Silicon Forest League Meet 2","ed":"2026-12-12","w":18,"l":2,"t":0,"e":2,"lg":"jpg"},{"r":5,"n":16010,"m":"Astra Machina","c":"us","s":"NE","ct":"Omaha","np":168.9,"au":41.8,"te":123.8,"en":3.3,"mx":207,"ev":"Creighton Prep Scrimmage","ed":"2026-12-12","w":20,"l":1,"t":1,"e":4,"lg":"jpg"},{"r":6,"n":23849,"m":"Droid Force","c":"us","s":"WA","ct":"Kirkland","np":164.7,"au":36.3,"te":122.4,"en":5.9,"mx":222,"ev":"Hawking League Tournament","ed":"2026-12-13","w":38,"l":2,"t":0,"e":4,"lg":"jpg"},{"r":7,"n":28191,"m":"Gamma","c":"th","s":"50","ct":"Muang","np":164.5,"au":32.1,"te":125.7,"en":6.7,"mx":285,"ev":"Thailand Championship","ed":"2026-12-11","w":6,"l":0,"t":0,"e":1,"lg":"jpg"},{"r":8,"n":19666,"m":"Forever Knight","c":"cn","s":"SH","ct":"Shanghai","np":162.8,"au":28.5,"te":129,"en":5.2,"mx":286,"ev":"China Shanghai #2 Qualifier","ed":"2026-11-15","w":12,"l":0,"t":0,"e":2,"lg":"png"},{"r":9,"n":19564,"m":"ITKAN Solar","c":"us","s":"TX","ct":"Plano","np":152.6,"au":39,"te":110.6,"en":3,"mx":238,"ev":"NTX I-League Meet #2","ed":"2026-12-05","w":20,"l":0,"t":0,"e":2,"lg":"jpg"},{"r":10,"n":7759,"m":"Autonomous Prime","c":"us","s":"WA","ct":"Duvall","np":152,"au":38.8,"te":109.9,"en":3.4,"mx":253,"ev":"Bardeen League Meet 2","ed":"2026-11-21","w":35,"l":0,"t":0,"e":3,"lg":"jpg"},{"r":11,"n":10435,"m":"Circuit Breakers","c":"us","s":"IA","ct":"Waukee","np":151.5,"au":38.5,"te":108.3,"en":4.7,"mx":201,"ev":"Sunflower Malvern","ed":"2026-12-19","w":70,"l":0,"t":0,"e":7,"lg":"jpg"},{"r":12,"n":21229,"m":"Quality Control","c":"us","s":"WA","ct":"Bellevue","np":151.1,"au":41.8,"te":103.8,"en":5.5,"mx":190,"ev":"Salk League Meet 1","ed":"2026-10-31","w":35,"l":0,"t":0,"e":3,"lg":"jpg"},{"r":13,"n":19084,"m":"Zenith","c":"ro","s":"B","ct":"Bucharest","np":150.6,"au":34.1,"te":112.8,"en":3.7,"mx":283,"ev":"Ho Ho Hold My Robot","ed":"2026-12-20","w":30,"l":0,"t":0,"e":4,"lg":"jpg"},{"r":14,"n":18438,"m":"Wolfpack Machina ","c":"us","s":"MA","ct":"Beverly","np":150.3,"au":33,"te":113.3,"en":4,"mx":219,"ev":"WNEU Qualifier 1","ed":"2026-12-13","w":6,"l":0,"t":0,"e":1,"lg":"jpg"},{"r":15,"n":19091,"m":"The Resistance","c":"ro","s":"SB","ct":"Medias","np":149.1,"au":34.9,"te":108.3,"en":5.8,"mx":213,"ev":"LegacyX League Meet","ed":"2026-12-19","w":30,"l":0,"t":0,"e":3,"lg":"jpg"},{"r":16,"n":24070,"m":"TERBO FORGE","c":"th","s":"52","ct":"Muang","np":149,"au":45,"te":99.7,"en":4.2,"mx":285,"ev":"Thailand Championship","ed":"2026-12-11","w":6,"l":0,"t":0,"e":1,"lg":"png"},{"r":17,"n":4410,"m":"ARC Lightning","c":"us","s":"MA","ct":"Andover","np":148.9,"au":42.8,"te":99.8,"en":6.3,"mx":259,"ev":"Ryken RoboBowl Qualifier","ed":"2026-12-20","w":6,"l":0,"t":0,"e":1,"lg":"jpg"},{"r":18,"n":25631,"m":"Proxima Nova","c":"us","s":"OR","ct":"Lake Oswego","np":146.6,"au":35,"te":108.7,"en":2.9,"mx":354,"ev":"Silicon Forest League Meet 2","ed":"2026-12-12","w":20,"l":5,"t":0,"e":3,"lg":"jpg"},{"r":19,"n":23918,"m":"SUPER SIGMA ROBOTICS","c":"us","s":"OR","ct":"Portland","np":142.8,"au":50,"te":88.8,"en":4,"mx":219,"ev":"Rose City League Meet 2","ed":"2026-12-19","w":20,"l":4,"t":0,"e":3,"lg":"jpg"},{"r":20,"n":10084,"m":"Team Calamari","c":"us","s":"OH","ct":"Columbus","np":140.8,"au":40.7,"te":95.6,"en":4.5,"mx":186,"ev":"Central Ohio League Meet 3","ed":"2026-12-05","w":52,"l":0,"t":0,"e":5,"lg":"jpg"},{"r":21,"n":10653,"m":"Dragatrons","c":"us","s":"MI","ct":"Saginaw","np":140.7,"au":35,"te":100.6,"en":5.1,"mx":206,"ev":"Midland Qualifier","ed":"2026-11-21","w":18,"l":0,"t":0,"e":3,"lg":"jpg"},{"r":22,"n":10016,"m":"Clarkston RoboWolves","c":"us","s":"MI","ct":"Clarkston","np":140.4,"au":41.1,"te":94.6,"en":4.8,"mx":204,"ev":"OCCRA League Tournamet","ed":"2026-12-05","w":81,"l":1,"t":1,"e":9,"lg":"jpg"},{"r":23,"n":35577,"m":"GSR - Ghost Simon Riley Robotics","c":"uz","s":"TO","ct":"Tashkent","np":137.6,"au":28.8,"te":103.4,"en":5.4,"mx":187,"ev":"Tashkent Uchqun FIRST Regional","ed":"2026-12-20","w":13,"l":9,"t":0,"e":4,"lg":"jpg"},{"r":24,"n":37691,"m":"星萃 ASTRA","c":"cn","s":"SH","ct":"MINHANG","np":136.3,"au":29.3,"te":103.3,"en":3.8,"mx":245,"ev":"China Changsha #2 Qualifier","ed":"2026-12-20","w":13,"l":5,"t":0,"e":3,"lg":"jpg"},{"r":25,"n":19705,"m":"WXYZ","c":"cn","s":"BJ","ct":"Beijing","np":135,"au":32.8,"te":96.7,"en":5.6,"mx":236,"ev":"China Shanghai #2 Qualifier","ed":"2026-11-15","w":7,"l":5,"t":0,"e":2,"lg":"jpg"},{"r":26,"n":10644,"m":"CyBugs","c":"us","s":"MI","ct":"Saline","np":134.2,"au":33,"te":98.3,"en":2.9,"mx":180,"ev":"South Central League Tournament","ed":"2026-12-05","w":113,"l":0,"t":0,"e":12,"lg":"jpg"},{"r":27,"n":21062,"m":"QUANT","c":"kz","s":"AST","ct":"Astana","np":133.7,"au":27.5,"te":101,"en":5.2,"mx":174,"ev":"Aktobe Palantyr FIRST Regional","ed":"2026-12-12","w":21,"l":6,"t":0,"e":5,"lg":"jpg"},{"r":28,"n":26949,"m":"Royal Society of Robotics","c":"us","s":"OK","ct":"Norman","np":133.3,"au":38.8,"te":88.9,"en":5.5,"mx":251,"ev":"Black Friday Scrimmage","ed":"2026-11-27","w":34,"l":1,"t":0,"e":4,"lg":"jpg"},{"r":29,"n":21171,"m":"ITKAN Lunar","c":"us","s":"TX","ct":"Plano","np":132.6,"au":38.7,"te":88.2,"en":5.8,"mx":202,"ev":"NTX I-League Meet #2","ed":"2026-12-05","w":18,"l":2,"t":0,"e":2,"lg":"jpg"},{"r":30,"n":13415,"m":"Electric Storm","c":"us","s":"IA","ct":"Center Point","np":132.6,"au":27.7,"te":101.5,"en":3.5,"mx":203,"ev":"Lavender Belle Plaine","ed":"2026-12-19","w":70,"l":0,"t":0,"e":7,"lg":"jpg"}],"mt":[{"p":354,"au":76,"te":278,"en":10,"opp":41,"lv":"Qualification","ev":"Silicon Forest League Meet 2","d":"2026-12-12","tm":[{"n":25631,"m":"Proxima Nova","g":"jpg"},{"n":36596,"m":"Horizon","g":"jpg"}]},{"p":310,"au":76,"te":234,"en":5,"opp":181,"lv":"Playoff","ev":"Michigan - FiM Championship SE - Marie Curie Division","d":"2026-12-11","tm":[{"n":10016,"m":"Clarkston RoboWolves","g":"jpg"},{"n":10644,"m":"CyBugs","g":"jpg"}]},{"p":309,"au":76,"te":233,"en":10,"opp":190,"lv":"Playoff","ev":"Michigan - FiM Championship NW - Woodie Flowers Division","d":"2026-12-10","tm":[{"n":5957,"m":"Sonic Eagles","g":"png"},{"n":10255,"m":"RoboDux","g":"png"}]},{"p":308,"au":76,"te":232,"en":0,"opp":218,"lv":"Playoff","ev":"Michigan - FiM Championship SE - Marie Curie Division","d":"2026-12-11","tm":[{"n":10016,"m":"Clarkston RoboWolves","g":"jpg"},{"n":10644,"m":"CyBugs","g":"jpg"}]},{"p":302,"au":76,"te":226,"en":0,"opp":65,"lv":"Playoff","ev":"Ryken RoboBowl Qualifier","d":"2026-12-20","tm":[{"n":18224,"m":"Lupine Robotics","g":"png"},{"n":4410,"m":"ARC Lightning","g":"jpg"}]},{"p":289,"au":51,"te":238,"en":10,"opp":209,"lv":"Playoff","ev":"Thailand Championship","d":"2026-12-09","tm":[{"n":28191,"m":"Gamma","g":"jpg"},{"n":24070,"m":"TERBO FORGE","g":"png"}]},{"p":288,"au":76,"te":212,"en":10,"opp":155,"lv":"Playoff","ev":"Bedford Qualifier","d":"2026-11-20","tm":[{"n":10016,"m":"Clarkston RoboWolves","g":"jpg"},{"n":13684,"m":"Infinity Tech","g":"jpg"}]},{"p":288,"au":56,"te":232,"en":5,"opp":188,"lv":"Playoff","ev":"China Shanghai #2 Qualifier","d":"2026-11-15","tm":[{"n":19641,"m":"APEX","g":"jpg"},{"n":19666,"m":"Forever Knight","g":"png"}]}],"rec":{"wins":[{"n":10644,"m":"CyBugs","c":"us","s":"MI","g":"jpg","v":"113–0","sub":"12 events"},{"n":23562,"m":"Robo-Techs Hawaii","c":"us","s":"HI","g":"png","v":"85–0","sub":"9 events"},{"n":11418,"m":"Clipper RoBoats","c":"us","s":"IA","g":"jpg","v":"80–0","sub":"8 events"},{"n":22064,"m":"ThunderBots","c":"us","s":"IA","g":"jpg","v":"80–0","sub":"8 events"},{"n":6458,"m":"Burgbots","c":"us","s":"IA","g":"png","v":"80–0","sub":"8 events"}],"auto":[{"n":30030,"m":"Exodus","c":"us","s":"TX","g":"jpg","v":"57.9","sub":"CTX CARL League Meet 2"},{"n":18270,"m":"RoboPlayers","c":"us","s":"TX","g":"jpg","v":"50.4","sub":"NTX Fall Qualifier #4"},{"n":23918,"m":"SUPER SIGMA ROBOTICS","c":"us","s":"OR","g":"jpg","v":"50.0","sub":"Rose City Scrimmage"},{"n":25656,"m":"Pioneer Robotics","c":"us","s":"IA","g":"jpg","v":"49.0","sub":"Milkweed Pleasant Valley"},{"n":16655,"m":"Nutz 'n Voltz ","c":"us","s":"WA","g":"png","v":"47.8","sub":"Wu League Tournament"}],"avg":[{"n":19666,"m":"Forever Knight","c":"ch","s":"SH","g":"png","v":"239.0","sub":"China Shanghai #2 Qualifier"},{"n":36596,"m":"Horizon","c":"us","s":"OR","g":"jpg","v":"228.4","sub":"Silicon Forest League Meet 2"},{"n":28191,"m":"Gamma","c":"th","s":"50","g":"jpg","v":"219.7","sub":"Thailand Championship"},{"n":25631,"m":"Proxima Nova","c":"us","s":"OR","g":"jpg","v":"214.8","sub":"Silicon Forest League Scrimmage"},{"n":19641,"m":"APEX","c":"ch","s":"SH","g":"jpg","v":"214.5","sub":"China Shanghai #2 Qualifier"}]},"latest":[{"d":"21 Dec","e":"South League Meet 1","c":"il","n":15637,"m":"Fata Morgana","o":49.8},{"d":"21 Dec","e":"FUSALMO STEAM Maker Challenge, San Miguel","c":"sv","n":39707,"m":"ImaginerZ","o":14.8},{"d":"20 Dec","e":"China Changsha #2 Qualifier","c":"cn","n":37691,"m":"星萃 ASTRA","o":136.3},{"d":"20 Dec","e":"New Zealand Championship","c":"nz","n":11511,"m":"Referees","o":108.5},{"d":"20 Dec","e":"Ho Ho Hold My Robot","c":"ro","n":19084,"m":"Zenith","o":150.6},{"d":"20 Dec","e":"The Hive before Christmas","c":"ro","n":14270,"m":"Quantum Robotics","o":128.3},{"d":"20 Dec","e":"2. Piri Reis Turnuvası","c":"tr","n":25153,"m":"Cartesian Robotics","o":106.5}],"pulse":[["9 Dec",1],["10",6],["11",2],["12",116],["13",20],["15",1],["16",3],["19",43],["20",10],["21",2]],"winRate":[[2021,80],[2022,82.3],[2023,77.2],[2024,83.3],[2025,84.3],[2026,100]],"awards":[[2021,9],[2022,8],[2023,6],[2024,7],[2025,10],[2026,2]]}</script>
+<script type="application/json" id="data">{{DATA}}</script>
 
 <script>
 (() => {
@@ -1239,7 +1066,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
      size FIRST keeps -- fine at 32, and the only copy worth having. */
   /* Профиль команды живёт на самом сайте -- концепт на него и ведёт,
      вместо того чтобы заводить вторую такую же страницу рядом. */
-  const who = (n) => `/en/2026/teams/${n}`;
+  const who = (n) => `/en/${D.season}/teams/${n}`;
   const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
 
   const chip = (t) => `
@@ -1308,7 +1135,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       </td>`;
 
     count.textContent = list.length === D.top.length
-      ? `${D.top.length} teams` : `${list.length} of ${D.top.length}`;
+      ? `${D.top.length.toLocaleString('en-US')} teams` : `${list.length.toLocaleString('en-US')} of ${D.top.length.toLocaleString('en-US')}`;
 
     if (!list.length) {
       body.innerHTML = `<tr><td colspan="8" class="none">No team here matches &ldquo;${text}&rdquo;.</td></tr>`;
@@ -1356,7 +1183,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
             ${r.l ? `<i style="background:var(--crit);width:${(r.l / (r.w + r.l + r.t) * 100).toFixed(1)}%"></i>` : ''}
           </span>
         </td>
-        <td class="ev"><div class="n">${r.ev}</div><div class="d">${when(r.ed)} &middot; best match ${r.mx}</div></td>
+        <td class="ev"><div class="n">${r.ev}</div><div class="d">${when(r.ed)}${r.mx != null ? ` &middot; best match ${r.mx}` : ''}</div></td>
       </tr>`).join('');
   }
 
@@ -1372,11 +1199,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   });
 
   /* --- the two views ------------------------------------------------- */
-  const peakM = Math.max(...D.mt.map((m) => m.p)) || 1;
-  document.getElementById('ms').innerHTML = D.mt.map((m, i) => `
-    <div class="mrow${i === 0 ? ' first' : ''}">
+  const drawM = (rows, start) => { document.getElementById('ms').innerHTML = rows.map((m, i) => `
+    <div class="mrow${start + i === 0 ? ' first' : ''}">
       <div class="mtop">
-        <span class="pl">${i + 1}</span>
+        <span class="pl">${start + i + 1}</span>
         <div class="mscore">
           <span class="p">${m.p}</span>
           <span class="vs">vs ${m.opp}</span>
@@ -1402,37 +1228,86 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <span><i class="sw" style="background:var(--s-end)"></i>Endgame <b>${m.en}</b></span>
         </div>
       </div>
-    </div>`).join('');
+    </div>`).join(''); };
+  /* Альянсов десятки тысяч: страницы по десять приходят с сервера. */
+  const mpager = document.getElementById('mpager');
+  let mPage = 1;
+  const mPages = Math.max(1, Math.ceil(D.alliances / 10));
+  function paintMPager() {
+    mpager.hidden = mPages < 2;
+    document.getElementById('mpg-now').textContent = String(mPage);
+    document.getElementById('mpg-all').textContent = mPages.toLocaleString('en-US');
+    for (const b of mpager.querySelectorAll('button'))
+      b.disabled = (b.dataset.go === 'first' || b.dataset.go === 'prev') ? mPage === 1 : mPage === mPages;
+  }
+  mpager.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (!b || b.disabled) return;
+    const want = { first: 1, prev: mPage - 1, next: mPage + 1, last: mPages }[b.dataset.go];
+    mpager.setAttribute('aria-busy', 'true');
+    try {
+      const r = await fetch(`/api/concept/${D.season}/matches?page=${want}`).then((x) => x.json());
+      mPage = want; drawM(r.rows, (want - 1) * 10); paintMPager();
+      document.getElementById('board').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    } finally { mpager.removeAttribute('aria-busy'); }
+  });
+  drawM(D.mt, 0); paintMPager();
 
   const REC = [
-    { k: 'wins', h: 'Longest unbeaten run',  c: 'Most matches won without losing one.' },
-    { k: 'auto', h: 'Strongest autonomous',  c: 'Best auOPR at any event this season.' },
-    { k: 'avg',  h: 'Highest average score', c: 'Best npAVG across an event.' },
+    { k: 'wins', f: 'uw', e: 'uwe', h: 'Longest unbeaten run',  c: 'Most matches won at one event without losing one.' },
+    { k: 'auto', f: 'ba', e: 'bae', h: 'Strongest autonomous',  c: 'Best auOPR at any event this season.' },
+    { k: 'avg',  f: 'bv', e: 'bve', h: 'Highest average score', c: 'Best npAVG across an event.' },
   ];
-  const near = (t) => `
+  const near = (t, place) => `
     <li>
       <span class="crest"><img src="${logo(t.n, t.g)}" alt="" width="22" height="22" loading="lazy"></span>
-      <a class="nm-s" href="${who(t.n)}">${t.m}</a><span class="no">${t.n}</span><span class="v">${t.v}</span>
+      <a class="nm-s" href="${who(t.n)}">${place}. ${t.m}</a><span class="no">${t.n}</span><span class="v">${t.v}</span>
     </li>`;
-  document.getElementById('recs').innerHTML = REC.map(({ k, h, c }) => {
-    const [top, ...rest] = D.rec[k];
-    return `
-    <div class="rcard">
-      <h3>${h}</h3>
-      <p class="cap">${c}</p>
-      <div class="rec-hold">
-        <span class="crest"><img src="${logo(top.n, top.g)}" alt="" width="38" height="38" loading="lazy"></span>
-        <span><a class="nm" href="${who(top.n)}">${top.m}</a><span class="sb">${top.n} &middot; ${top.sub}</span></span>
-        <span class="v">${top.v}</span>
-      </div>
-      <ul class="rec-near">${rest.map(near).join('')}</ul>
-    </div>`;
-  }).join('');
+  /* Пока весь рейтинг не пришёл -- первые пять с сервера; потом весь список. */
+  let full = false;
+  const recPage = { wins: 1, auto: 1, avg: 1 };
+  const recList = ({ k, f, e }) => !full ? D.rec[k] : D.top
+    .filter((r) => r[f] != null && r[f] > 0)
+    .sort((x, y) => y[f] - x[f])
+    .map((r) => ({ n: r.n, m: r.m, g: r.lg, v: k === 'wins' ? String(r[f]) : r[f].toFixed(1), sub: r[e] ?? r.ev }));
+  function drawRec() {
+    document.getElementById('recs').innerHTML = REC.map((R) => {
+      const list = recList(R);
+      if (!list.length) return '';
+      const [top, ...rest] = list;
+      const pages = Math.max(1, Math.ceil(rest.length / 9)), pg = Math.min(recPage[R.k], pages);
+      const shown = rest.slice((pg - 1) * 9, pg * 9);
+      return `
+      <div class="rcard">
+        <h3>${R.h}</h3>
+        <p class="cap">${R.c}</p>
+        <div class="rec-hold">
+          <span class="crest"><img src="${logo(top.n, top.g)}" alt="" width="38" height="38" loading="lazy"></span>
+          <span><a class="nm" href="${who(top.n)}">${top.m}</a><span class="sb">${top.n} &middot; ${top.sub}</span></span>
+          <span class="v">${top.v}</span>
+        </div>
+        <ul class="rec-near">${shown.map((t, i) => near(t, (pg - 1) * 9 + i + 2)).join('')}</ul>
+        ${full && pages > 1 ? `<nav class="pager rpager" data-rec="${R.k}" aria-label="${R.h} pages">
+          <button type="button" data-go="prev" aria-label="Previous page" ${pg === 1 ? 'disabled' : ''}>&larr;</button>
+          <span class="pager-at"><b>${pg}</b> / ${pages.toLocaleString('en-US')}</span>
+          <button type="button" data-go="next" aria-label="Next page" ${pg === pages ? 'disabled' : ''}>&rarr;</button>
+        </nav>` : ''}
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('recs').addEventListener('click', (e) => {
+    const b = e.target.closest('.rpager button');
+    if (!b || b.disabled) return;
+    const k = b.closest('.rpager').dataset.rec;
+    recPage[k] += b.dataset.go === 'next' ? 1 : -1;
+    drawRec();
+  });
+  drawRec();
 
   const VIEW = {
-    teams:   { h: 'World rankings', n: 'Top 30 of 6,351' },
-    matches: { h: 'Highest scores', n: `Top ${D.mt.length} alliances of 37,494 scored` },
-    records: { h: 'Season records', n: 'Read from 6,351 teams and 37,494 alliance-matches' },
+    teams:   { h: 'World rankings', n: `${D.teams.toLocaleString('en-US')} teams` },
+    matches: { h: 'Highest scores', n: `${D.alliances.toLocaleString('en-US')} alliances scored` },
+    records: { h: 'Season records', n: `Read from ${D.teams.toLocaleString('en-US')} teams and ${D.alliances.toLocaleString('en-US')} alliance-matches` },
   };
   /* По id, а не по классу: такой же .tabs носит верхняя навигация,
      и querySelector брал её, из-за чего вкладки не переключались. */
@@ -1523,6 +1398,11 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   key = null;
   sortBy('np');
   edge();
+  fetch(`/api/concept/${D.season}/teams`).then((r) => r.json()).then((all) => {
+    if (!Array.isArray(all) || !all.length) return;
+    D.top = all; full = true;
+    draw(); drawRec(); edge();
+  }).catch(() => { /* остаётся первая порция с сервера */ });
 
   /* --- the rail: the weekend just gone ------------------------------ */
   document.getElementById('rail').innerHTML = D.latest.map((e) => `
@@ -1550,7 +1430,11 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     P.map((d, i) => `<span>${i % 3 === 0 ? d[0].split(' ')[0] : ''}</span>`).join('');
 
   /* --- the win-rate line -------------------------------------------- */
-  const W = D.winRate, X0 = 62, X1 = 600, Y = v => 108 - ((v - 70) / 30) * 90;
+  if (document.getElementById('line')) {
+  const W = D.winRate, X0 = 62, X1 = 600;
+  /* Нижний край шкалы -- от худшего сезона, а не 70% навсегда: у другого лидера доля может быть ниже. */
+  const LO = Math.min(70, Math.floor(Math.min(...W.map(d => d[1])) / 10) * 10), Y = v => 108 - ((v - LO) / (100 - LO)) * 90;
+  document.getElementById('ylab').innerHTML = [100, (100 + LO) / 2, LO].map((v, i) => `<text x="0" y="${22 + i * 45}">${+v.toFixed(0)}%</text>`).join('');
   const px = i => X0 + (X1 - X0) * (i / (W.length - 1));
   const line = document.getElementById('line');
   line.setAttribute('points', W.map((d, i) => `${px(i).toFixed(1)},${Y(d[1]).toFixed(1)}`).join(' '));
@@ -1564,11 +1448,14 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
        style="animation-delay:${calm ? 0 : 440 + i * 95}ms"></circle>`).join('') +
     `<text class="dot" x="${px(W.length - 1).toFixed(1)}" y="${(Y(100) - 14).toFixed(1)}" text-anchor="end"
        fill="#f4f6f6" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace"
-       style="animation-delay:${calm ? 0 : 940}ms">100%</text>`;
+       style="animation-delay:${calm ? 0 : 940}ms">${W[W.length - 1][1]}%</text>`;
 
   document.getElementById('xlab').innerHTML = W.map((d, i) =>
     `<text x="${px(i).toFixed(1)}" y="134" text-anchor="middle">${d[0]}</text>`).join('');
 
+  }
+
+  if (document.getElementById('bars')) {
   /* --- the awards bars ---------------------------------------------- */
   const A = D.awards, top = Math.max(...A.map(d => d[1]));
   const bw = 38, gap = 26, bx = i => 28 + i * (bw + gap);
@@ -1578,7 +1465,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
      recoloured -- a red bar beside green ones reads as a bad result, and two
      awards in December is not one. */
   document.getElementById('bars').innerHTML = A.map((d, i) => {
-    const h = (d[1] / top) * 92, last = i === A.length - 1;
+    const h = (d[1] / top) * 92, last = d[0] === D.season;
     return `<rect x="${bx(i)}" y="${(112 - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="3"
              fill="${last ? 'none' : '#00a888'}" stroke="${last ? '#00a888' : 'none'}" stroke-width="1.5"
              stroke-dasharray="${last ? '4 3' : ''}" opacity="${calm ? 1 : 0}">
@@ -1590,8 +1477,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
   document.getElementById('blab').innerHTML = A.map((d, i) =>
     `<text x="${bx(i) + bw / 2}" y="130" text-anchor="middle">${d[0]}</text>` +
-    (i === A.length - 1 ? `<text x="${bx(i) + bw / 2}" y="144" text-anchor="middle" font-size="10">so far</text>` : '')
+    (d[0] === D.season ? `<text x="${bx(i) + bw / 2}" y="144" text-anchor="middle" font-size="10">so far</text>` : '')
   ).join('');
+  }
 
   /* --- bars grow, numbers count: once, on load ---------------------- */
   requestAnimationFrame(() => {
@@ -1617,7 +1505,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   }));
 })();
 </script>
-<script type="importmap">
+<!--FIELD--><script type="importmap">
 {"imports":{
   "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
@@ -1733,6 +1621,6 @@ new IntersectionObserver((entries) => {
     else if (!e.isIntersecting && renderer) tearDown();
   }
 }, { rootMargin: '140px' }).observe(open);
-</script>
+</script><!--/FIELD-->
 </body>
 </html>

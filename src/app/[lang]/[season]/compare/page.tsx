@@ -1,5 +1,9 @@
 import { redirect } from 'next/navigation';
 
+
+// Фильтры в адресе (?tab=, ?region=...): общий кэш страницы их не видит,
+// поэтому она собирается на каждый заход. Скорость -- в кэше данных.
+export const dynamic = 'force-dynamic';
 /**
  * Compare and Predictions used to be two pages under one menu tab, flipped
  * between with a pill switcher. Telling them apart from the switcher alone

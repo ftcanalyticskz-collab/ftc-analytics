@@ -8,6 +8,10 @@ import { CountriesTabs } from '@/components/CountriesTabs';
 import { fmt } from '@/components/ui';
 import { SeasonSelect } from '@/components/shell/SeasonSelect';
 
+
+// Фильтры в адресе (?tab=, ?region=...): общий кэш страницы их не видит,
+// поэтому она собирается на каждый заход. Скорость -- в кэше данных.
+export const dynamic = 'force-dynamic';
 /** Считается из сезонного хранилища, которое обновляет только дневной скан. */
 export const revalidate = 300;
 export const metadata: Metadata = { title: 'Countries' };

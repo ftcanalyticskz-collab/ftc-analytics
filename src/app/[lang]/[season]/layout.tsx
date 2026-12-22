@@ -4,6 +4,17 @@ import { isKnownSeason } from '@/lib/seasons';
 import { Shell } from '@/components/shell/Shell';
 
 /**
+ * Пустой список -- не «ни одной страницы», а «собрать при первом заходе и
+ * держать в общем кэше». Без этой функции Next 15 считает любой адрес с
+ * [lang]/[season] динамическим и рисует его заново на каждый заход, даже
+ * /about без единого запроса к данным (проверено сборкой: dynamicRoutes был
+ * пуст, Cache-Control: no-store).
+ */
+export function generateStaticParams() {
+  return [];
+}
+
+/**
  * Сезонный слой.
  *
  * Сезон переехал из куки в адрес, и это не про красоту ссылок.

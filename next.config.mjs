@@ -27,7 +27,18 @@ const nextConfig = {
     // (`worldRankingsSnapshot.ts`), а не статичным импортом -- тот же случай,
     // что с логотипами выше, только читают его десятки разных страниц и
     // роутов, а не один.
-    '/**': ['./data/world-rankings/**'],
+    '/**': [
+      './data/world-rankings/**',
+      // Фото роботов ищутся по номеру команды на лету (`teamMedia.ts`) --
+      // путь собирается в рантайме, трасса его не видит.
+      './public/robots/**',
+      // Шаблон главной читается с диска при запросе (`conceptPage.ts`).
+      './src/concept/**',
+    ],
+  },
+  // Концепт стал главной страницей; старый адрес ведёт на неё.
+  async redirects() {
+    return [{ source: '/concept/:path*', destination: '/', permanent: false }];
   },
   experimental: {
     optimizePackageImports: ['framer-motion'],

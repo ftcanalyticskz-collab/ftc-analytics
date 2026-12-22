@@ -45,6 +45,10 @@ import { Badge, Empty, Panel, cx, fmt, recordText } from '@/components/ui';
 import type { MatchRecord } from '@/lib/types';
 import { placeLine } from '@/lib/regions';
 
+
+// Фильтры в адресе (?tab=, ?region=...): общий кэш страницы их не видит,
+// поэтому она собирается на каждый заход. Скорость -- в кэше данных.
+export const dynamic = 'force-dynamic';
 /**
  * Страница зависит только от адреса, поэтому её можно держать в кэше.
  *
