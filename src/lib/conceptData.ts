@@ -92,14 +92,13 @@ async function build(season: number): Promise<ConceptData> {
   if (!db) return blank;
   const q = <T = Row>(sql: string, ...args: unknown[]) => db.$queryRawUnsafe<T[]>(sql, ...args);
 
-  const [totals] = await q(
-    `SELECT COUNT(DISTINCT "teamNumber") FILTER (WHERE "npOpr" IS NOT NULL) teams,
-            COUNT(DISTINCT "eventCode") events, MAX("eventEnd") last
-       FROM season_team_stats WHERE season = $1`, season);
-  if (!totals || num(totals.teams) === 0) return blank;
-
-  // Лучшее выступление каждой команды по npOPR, и её сезон целиком рядом.
-  const top = await q(
+  /*
+   * Все запросы разом, а не по очереди: друг от друга они не зависят, а
+   * каждый ждёт удалённую базу 0,6-1,4 с. По очереди выходило ~6,5 с, разом --
+   * время самого долгого. Холодный первый заход этим и тормозил.
+   */
+  const topP = q(
+    // Лучшее выступление каждой команды по npOPR, и её сезон целиком рядом.
     `WITH best AS (
        SELECT DISTINCT ON ("teamNumber") * FROM season_team_stats
         WHERE season = $1 AND "npOpr" IS NOT NULL
@@ -109,16 +108,24 @@ async function build(season: number): Promise<ConceptData> {
          FROM season_team_stats WHERE season = $1 GROUP BY "teamNumber")
      SELECT b.*, a.w, a.l, a.t, a.e FROM best b JOIN agg a USING ("teamNumber")
       ORDER BY b."npOpr" DESC LIMIT 30`, season);
-
-
-  const matches = await getConceptMatches(season, 1);
+  // История лидера стартует, как только известен лидер, -- не ждёт остальных.
+  const historyP = topP.then((rows) => rows[0]
+    ? leaderHistory(db, num(rows[0].teamNumber), season, num(rows[0].w), num(rows[0].l), num(rows[0].t))
+    : { winRate: [], awards: [] });
 
   const recBy = (col: string) => q(
     `SELECT DISTINCT ON (s."teamNumber") s."teamNumber", s.name, s.country, s.state, s."eventName", s.${col} v
        FROM season_team_stats s WHERE season = $1 AND s.${col} IS NOT NULL
       ORDER BY s."teamNumber", s.${col} DESC`, season)
     .then((rows) => rows.sort((a, b) => num(b.v) - num(a.v)).slice(0, 5));
-  const [wins, auto, avg] = await Promise.all([
+
+  const [[totals], top, history, matches, wins, auto, avg, latest, pulse, countries, houston, progress] = await Promise.all([
+    q(`SELECT COUNT(DISTINCT "teamNumber") FILTER (WHERE "npOpr" IS NOT NULL) teams,
+              COUNT(DISTINCT "eventCode") events, MAX("eventEnd") last
+         FROM season_team_stats WHERE season = $1`, season),
+    topP,
+    historyP,
+    getConceptMatches(season, 1),
     // Больше всего побед на одном турнире без единого поражения.
     q(`SELECT DISTINCT ON ("teamNumber") "teamNumber", name, country, state, "eventName", wins v
          FROM season_team_stats WHERE season = $1 AND losses = 0 AND wins > 0
@@ -126,32 +133,24 @@ async function build(season: number): Promise<ConceptData> {
       .then((rows) => rows.sort((a, b) => num(b.v) - num(a.v)).slice(0, 5)),
     recBy('"autoOpr"'),
     recBy('"npAvg"'),
-  ]);
-
-  // Последние сыгранные турниры и лучший робот каждого.
-  const latest = await q(
-    `SELECT DISTINCT ON ("eventEnd", "eventCode") "eventEnd", "eventCode", "eventName", country, "teamNumber", name, "npOpr"
-       FROM season_team_stats WHERE season = $1 AND "eventEnd" IS NOT NULL AND "npOpr" IS NOT NULL
-      ORDER BY "eventEnd" DESC, "eventCode", "npOpr" DESC LIMIT 7`, season);
-
-  const pulse = await q(
-    `SELECT "eventEnd" d, COUNT(DISTINCT "eventCode") n FROM season_team_stats
-      WHERE season = $1 AND "eventEnd" IS NOT NULL GROUP BY "eventEnd" ORDER BY "eventEnd" DESC LIMIT 10`, season);
-
-  const countries = await q(
-    `SELECT country, COUNT(DISTINCT "teamNumber") n FROM season_team_stats
-      WHERE season = $1 AND country IS NOT NULL AND "npOpr" IS NOT NULL
-      GROUP BY country ORDER BY n DESC LIMIT 8`, season);
-
-  // Оба считаются через API FIRST и на холодную могут идти минуту: страница
-  // их не ждёт дольше восьми секунд. Места на Houston -- только у текущего
-  // сезона, у прошлых чемпионат уже сыгран.
-  const [houston, progress] = await Promise.all([
+    // Последние сыгранные турниры и лучший робот каждого.
+    q(`SELECT DISTINCT ON ("eventEnd", "eventCode") "eventEnd", "eventCode", "eventName", country, "teamNumber", name, "npOpr"
+         FROM season_team_stats WHERE season = $1 AND "eventEnd" IS NOT NULL AND "npOpr" IS NOT NULL
+        ORDER BY "eventEnd" DESC, "eventCode", "npOpr" DESC LIMIT 7`, season),
+    q(`SELECT "eventEnd" d, COUNT(DISTINCT "eventCode") n FROM season_team_stats
+        WHERE season = $1 AND "eventEnd" IS NOT NULL GROUP BY "eventEnd" ORDER BY "eventEnd" DESC LIMIT 10`, season),
+    q(`SELECT country, COUNT(DISTINCT "teamNumber") n FROM season_team_stats
+        WHERE season = $1 AND country IS NOT NULL AND "npOpr" IS NOT NULL
+        GROUP BY country ORDER BY n DESC LIMIT 8`, season),
+    // Эти два идут через API FIRST и на холодную могут считаться минуту.
+    // Страница ждёт их три секунды; досчитанное ляжет в кэш к следующему
+    // заходу. Места на Houston -- только у текущего сезона.
     season === CURRENT_SEASON
-      ? within(getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })))
+      ? within(getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })), 3000)
       : Promise.resolve(null),
-    within(scanProgress(season)),
+    within(scanProgress(season), 3000),
   ]);
+  if (!totals || num(totals.teams) === 0) return blank;
 
   const teamRows: ConceptTeam[] = top.map((r, i) => ({
     r: i + 1, n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null),
@@ -191,22 +190,22 @@ async function build(season: number): Promise<ConceptData> {
     countries: countries.map((c) => ({ name: COUNTRY_NAME[String(c.country)] ?? String(c.country), teams: num(c.n) })),
     leader: lead ? {
       photo: robotPhoto(lead.n), instagram: teamInstagram(lead.n),
-      ...(await leaderHistory(db, lead.n, season, lead)),
+      ...history,
     } : null,
   };
 }
 
 /** Доля побед и награды лидера по сезонам: прошлые -- из team_career_seasons, текущий -- из сезона. */
 async function leaderHistory(
-  db: NonNullable<Awaited<ReturnType<typeof liveDb>>>, team: number, season: number, lead: ConceptTeam,
+  db: NonNullable<Awaited<ReturnType<typeof liveDb>>>, team: number, season: number, w: number, l: number, t: number,
 ): Promise<{ winRate: [number, number][]; awards: [number, number][] }> {
   const past = await db.teamCareerSeason
     .findMany({ where: { teamNumber: team, season: { lt: season } }, orderBy: { season: 'asc' } })
     .catch(() => []);
   const played = past.filter((p) => p.wins + p.losses + p.ties > 0);
   const winRate: [number, number][] = played.map((p) => [p.season, Math.round((p.wins / (p.wins + p.losses + p.ties)) * 1000) / 10]);
-  const games = lead.w + lead.l + lead.t;
-  if (games > 0) winRate.push([season, Math.round((lead.w / games) * 1000) / 10]);
+  const games = w + l + t;
+  if (games > 0) winRate.push([season, Math.round((w / games) * 1000) / 10]);
   // Награды текущего сезона в этой таблице не хранятся -- показываем только прошлые.
   const awards: [number, number][] = past.filter((p) => p.events > 0).map((p) => [p.season, (p.awards as unknown[]).length]);
   return { winRate, awards };
