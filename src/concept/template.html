@@ -1776,6 +1776,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .q-wrap .rail-item.q-ri:hover { border-color: var(--line-2); }
 .q-ri .rail-ev { margin-top: 3px; align-items: center; } .q-ri .rail-ev .qf { margin: 0; }
 .q-ri .q-seats { display: inline-block; height: auto; margin-top: 6px; padding: 2px 8px; border-radius: 99px; background: rgba(240,197,82,.1); border: 1px solid rgba(240,197,82,.28); }
+/* Скрытые копии команд для окна счёта: display у .cc-rec .al иначе перебивает hidden */
+.al[hidden] { display: none !important; }
 </style>
 </head>
 <body>
