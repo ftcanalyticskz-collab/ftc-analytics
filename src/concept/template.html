@@ -1716,6 +1716,18 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .crh-ws ~ .crh-vs b { color: var(--ink); }
 .q-next li[hidden] { display: none; }
 .q-all { margin: 14px auto 0; display: flex; }
+
+/* Концепт: окошко контакта под иконкой */
+.ctp { position: fixed; z-index: 1000; width: 270px; padding: 14px; border: 1px solid var(--line-2); border-radius: 12px;
+  background: #15181a; box-shadow: 0 18px 50px rgba(0,0,0,.55); animation: ddin .16s ease-out both; }
+.ctp-k { margin: 0; font: 700 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.ctp-v { margin: 4px 0 12px; font-size: 15px; font-weight: 700; color: var(--ink); word-break: break-all; user-select: all; }
+.ctp-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ctp-b > * { display: grid; place-items: center; height: 36px; border-radius: 8px; font: 600 13px inherit; font-family: inherit; cursor: pointer; text-decoration: none; }
+.ctp-copy { border: 1px solid var(--line-2); background: var(--film-2); color: var(--ink); }
+.ctp-copy:hover { border-color: rgba(255,255,255,.25); } .ctp-copy.ok { color: #4cc38a; border-color: rgba(76,195,138,.45); }
+.ctp-go { background: var(--accent); color: #fff; } .ctp-go:hover { filter: brightness(1.1); }
+.ctp-b > *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -1758,7 +1770,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle>
       </svg>
     </a>
-    <a class="ico" href="https://mail.google.com/mail/?view=cm&amp;to=ftcanalytics.kz@gmail.com" target="_blank" rel="noopener" onclick="navigator.clipboard&amp;&amp;navigator.clipboard.writeText('ftcanalytics.kz@gmail.com')" aria-label="Email FTC Analytics (opens Gmail, copies the address)" title="ftcanalytics.kz@gmail.com">
+    <a class="ico" href="https://mail.google.com/mail/?view=cm&amp;to=ftcanalytics.kz@gmail.com" target="_blank" rel="noopener" onclick="if(!/[?&]concept/.test(location.search)&amp;&amp;navigator.clipboard)navigator.clipboard.writeText('ftcanalytics.kz@gmail.com')" aria-label="Email FTC Analytics (opens Gmail, copies the address)" title="ftcanalytics.kz@gmail.com">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <rect x="2.5" y="4.5" width="19" height="15" rx="3"></rect>
         <path d="M3 7l9 6 9-6"></path>
@@ -1940,6 +1952,47 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 </main>
 
 <!--SHARED--><script>
+  /* КОНЦЕПТ: Instagram и почта открывают окошко -- адрес, «Copy» и «Open», а не уводят сразу. */
+  if (new URLSearchParams(location.search).has('concept')) {
+    const CT = {
+      ig: { k: 'Instagram', v: '@ftcanalytics', copy: 'instagram.com/ftcanalytics', go: 'Open Instagram' },
+      ml: { k: 'Email', v: 'ftcanalytics.kz@gmail.com', copy: 'ftcanalytics.kz@gmail.com', go: 'Write in Gmail' },
+    };
+    let pop = null, from = null;
+    const shut = () => { pop?.remove(); pop = null; from?.setAttribute('aria-expanded', 'false'); from = null; };
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('header a.ico');
+      if (!a) { if (pop && !e.target.closest('.ctp')) shut(); return; }
+      const c = CT[/instagram/.test(a.href) ? 'ig' : /mail/.test(a.href) ? 'ml' : ''];
+      if (!c) return;
+      e.preventDefault();
+      if (from === a) { shut(); return; }
+      shut();
+      pop = document.createElement('div'); pop.className = 'ctp'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', c.k);
+      pop.innerHTML = `<p class="ctp-k">${c.k}</p><p class="ctp-v">${c.v}</p>
+        <div class="ctp-b"><button type="button" class="ctp-copy">Copy</button><a class="ctp-go" href="${a.href}" target="_blank" rel="noopener noreferrer">${c.go}</a></div>`;
+      document.body.appendChild(pop);
+      const r = a.getBoundingClientRect();
+      pop.style.top = `${r.bottom + 10}px`;
+      pop.style.left = `${Math.max(12, Math.min(innerWidth - pop.offsetWidth - 12, r.right - pop.offsetWidth))}px`;
+      from = a; a.setAttribute('aria-expanded', 'true');
+      pop.querySelector('.ctp-go').addEventListener('click', shut);
+      pop.querySelector('.ctp-copy').addEventListener('click', async (ev) => {
+        const b = ev.currentTarget;
+        try { await navigator.clipboard.writeText(c.copy); b.textContent = 'Copied'; b.classList.add('ok'); }
+        catch {
+          // Запасной путь, где Clipboard API запрещён: старое копирование выделения.
+          const t = document.createElement('textarea'); t.value = c.copy; t.style.cssText = 'position:fixed;opacity:0'; pop.appendChild(t); t.select();
+          const ok = document.execCommand('copy'); t.remove();
+          if (ok) { b.textContent = 'Copied'; b.classList.add('ok'); } else { b.textContent = 'Press Ctrl+C'; getSelection().selectAllChildren(pop.querySelector('.ctp-v')); }
+        }
+      });
+      pop.querySelector('.ctp-copy').focus();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop) { const f = from; shut(); f?.focus(); } });
+    addEventListener('scroll', shut, { passive: true }); addEventListener('resize', shut);
+  }
+
 /* Общее для всех страниц нового дизайна: меню сезонов и поиск в шапке. */
 {
   const season = +document.documentElement.dataset.season;
