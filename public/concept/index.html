@@ -191,6 +191,30 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
   box-shadow: var(--lift), 0 24px 60px rgba(0, 0, 0, .45);
   padding: 22px;
 }
+/* Their robot.
+ *
+ * The team's own photograph, taken at the FIT North Regional where it
+ * won, and the first picture on this page that is a competing robot.
+ * Until it arrived the card linked to their account instead, because a
+ * stock machine standing in for theirs would have been a lie about what
+ * the reader was looking at.
+ *
+ * It is cropped to a wide band rather than shown square: the robot sits
+ * low and centred in the frame, and the backdrop above it is a step and
+ * repeat, which is not what anyone came to see. No caption -- the card
+ * under it is the caption.
+ */
+.lead-shot {
+  margin: -22px -22px 18px; border-radius: 15px 15px 0 0; overflow: hidden;
+  background: var(--film-2); aspect-ratio: 16 / 10;
+}
+.lead-shot img {
+  width: 100%; height: 100%; display: block;
+  object-fit: cover; object-position: 50% 66%;
+  transition: transform .5s cubic-bezier(.2,.7,.3,1);
+}
+.lead-card:hover .lead-shot img { transform: scale(1.03); }
+
 .lead-top { display: flex; align-items: center; gap: 12px; }
 .lead-crest {
   width: 46px; height: 46px; flex: none; border-radius: 11px; overflow: hidden;
@@ -616,6 +640,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         </div>
 
         <div class="lead-card">
+          <div class="lead-shot">
+            <img src="robot-18270.jpg" alt="Team 18270's robot, number plate reading 18270, on the competition floor" width="1440" height="1440">
+          </div>
           <div class="lead-top">
             <span class="lead-crest"><img src="team-18270.jpg" alt="RoboPlayers team logo" width="46" height="46"></span>
             <div>
@@ -643,16 +670,16 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
           <p class="lead-foot">Best match 242 &middot; average 211 &middot; record <b style="color:var(--good)">5&ndash;0</b><br>NTX Fall Qualifier #4, 5 December 2026</p>
 
-          <!-- Their own account, so their own robot. This page has no
-               photograph of it and does not pretend to: the link is the
-               honest way to show a machine we were not given a picture of. -->
+          <!-- The card shows the robot now, so the link is what it should
+               always have been: a way to the team, not a stand-in for a
+               picture the page did not have. -->
           <a class="ig" href="https://www.instagram.com/18270_roboplayers/" target="_blank" rel="noopener noreferrer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect>
               <circle cx="12" cy="12" r="4.2"></circle>
               <circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle>
             </svg>
-            See their robot on Instagram
+            RoboPlayers on Instagram
             <span class="go" aria-hidden="true">&#8599;</span>
           </a>
         </div>
@@ -803,7 +830,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
   <section class="wrap foot">
     <p><b>Every figure on this page is real.</b> Teams, OPR, phase splits, records, events and country counts were read from the project&rsquo;s own database on 21 December 2026, which is filled from FIRST&rsquo;s official event records. Nothing is sampled, rounded for effect or invented.</p>
-    <p>Team 18270&rsquo;s emblem is the team&rsquo;s own, as FIRST publishes it. Behind the opening is FIRST&rsquo;s own model of the 2026-27 BioBuzz field &mdash; the field these teams are scored on, not a stand-in. No picture on this page is presented as a robot it is not: the one place to see team 18270&rsquo;s machine is their own account, and the page links to it rather than inventing one.</p>
+    <p>Team 18270&rsquo;s emblem is the team&rsquo;s own, as FIRST publishes it. The photograph of their robot is the team&rsquo;s own, taken at the FIT North Regional Championship and supplied by them. Behind the opening is FIRST&rsquo;s own model of the 2026-27 BioBuzz field &mdash; the field these teams are scored on, not a stand-in. No picture on this page is presented as a robot it is not.</p>
     <p>This is a design concept, not the running site. The three data colours were put through the design skill&rsquo;s palette checker against this exact canvas and pass every gate, colour-blind separation included.</p>
   </section>
 
