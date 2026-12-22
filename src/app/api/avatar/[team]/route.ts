@@ -127,6 +127,30 @@ async function communityPhoto(teamNumber: number): Promise<{ body: ArrayBuffer; 
   }
 }
 
+/*
+ * Аватарка с FTCScout (открытый проект, пользователь разрешил его данные):
+ * их REST отдаёт адрес аватарки команды, сама картинка -- на их CDN. Только
+ * если своего логотипа нет. Держится неделю, чтобы не нагружать их.
+ */
+async function ftcScoutAvatar(teamNumber: number): Promise<{ body: ArrayBuffer; type: string } | null> {
+  try {
+    const meta = await fetch(`https://api.ftcscout.org/rest/v1/teams/${teamNumber}`, {
+      headers: { Accept: 'application/json' }, next: { revalidate: DAY * 7 }, signal: AbortSignal.timeout(4000),
+    } as RequestInit);
+    if (!meta.ok) return null;
+    const url = ((await meta.json()) as { avatar?: string | null }).avatar;
+    // Только их CDN: адрес пришёл извне, на чужие хосты не ходим.
+    if (!url || !/^https:\/\/cdn\.ftcscout\.org\/avatars\/[\w.-]+\.(png|jpe?g|webp)$/i.test(url)) return null;
+    const img = await fetch(url, { next: { revalidate: DAY * 7 }, signal: AbortSignal.timeout(4000) } as RequestInit);
+    const type = img.headers.get('content-type') ?? '';
+    if (!img.ok || !type.startsWith('image/')) return null;
+    const body = await img.arrayBuffer();
+    return body.byteLength > 0 && body.byteLength < 2_000_000 && !isPlaceholder(body) ? { body, type } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ team: string }> },
@@ -154,6 +178,16 @@ export async function GET(
       headers: {
         'Content-Type': approved.type,
         'Cache-Control': `public, max-age=${DAY}, s-maxage=${DAY}, stale-while-revalidate=${DAY * 7}`,
+      },
+    });
+  }
+
+  const scout = await ftcScoutAvatar(teamNumber);
+  if (scout) {
+    return new Response(scout.body, {
+      headers: {
+        'Content-Type': scout.type,
+        'Cache-Control': `public, max-age=${DAY}, s-maxage=${DAY * 7}, stale-while-revalidate=${DAY * 30}`,
       },
     });
   }

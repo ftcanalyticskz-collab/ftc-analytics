@@ -270,12 +270,17 @@ ${shared}
   });
   // Карта и список подсвечивают друг друга; клик по стране на карте открывает её строку.
   const tip = document.getElementById('wtip'), box = document.querySelector('.wmap-box');
+  // Подсказка двигается раз в кадр и через transform: на каждое событие мыши
+  // с пересчётом left/top карта подлагивала при быстром движении.
+  let mx = 0, my = 0, raf = 0, boxR = null;
+  const moveTip = () => { raf = 0; boxR = boxR || box.getBoundingClientRect(); tip.style.transform = 'translate(' + (mx - boxR.left + 14) + 'px,' + (my - boxR.top + 14) + 'px)'; };
+  addEventListener('scroll', () => { boxR = null; }, { passive: true }); addEventListener('resize', () => { boxR = null; });
   const hl = (i, on) => { document.querySelectorAll('[data-i="' + i + '"]').forEach((el) => el.classList.toggle('hl', on)); };
   document.querySelectorAll('.wmap path.on').forEach((p) => {
     const i = p.dataset.i, row = document.getElementById('cy-' + i);
     p.addEventListener('pointerenter', () => { hl(i, true); tip.hidden = false;
       tip.innerHTML = row.querySelector('.cy-f').innerHTML + '<b>' + row.querySelector('.cy-n').textContent + '</b><span>' + row.querySelector('.cy-v b').textContent + ' teams</span>'; });
-    p.addEventListener('pointermove', (e) => { const r = box.getBoundingClientRect(); tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px'; });
+    p.addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; if (!raf) raf = requestAnimationFrame(moveTip); });
     p.addEventListener('pointerleave', () => { hl(i, false); tip.hidden = true; });
     p.addEventListener('click', () => { row.open = true; row.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   });

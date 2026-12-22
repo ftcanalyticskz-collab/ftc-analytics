@@ -971,10 +971,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .wmap { display: block; width: 100%; height: auto; overflow: hidden; }
 .wmap path { fill: rgba(255,255,255,.05); stroke: rgba(255,255,255,.07); stroke-width: .5; }
 .wmap path.on { fill: rgba(235,98,99,var(--a)); stroke: rgba(255,140,130,.5); cursor: pointer;
-  animation: lightup .8s ease both; animation-delay: calc(var(--d) + .3s); transition: fill .2s ease, filter .2s ease; }
-.wmap path.on.hl, .wmap path.on:hover { fill: #ff8a7a; filter: drop-shadow(0 0 6px rgba(255,110,100,.9)); }
+  animation: lightup .8s ease both; animation-delay: calc(var(--d) + .3s); }
+.wmap path.on.hl, .wmap path.on:hover { fill: #ff8a7a; stroke: #fff; stroke-width: 1; }
 @keyframes lightup { from { fill: rgba(255,255,255,.05); } }
-.wtip { position: absolute; z-index: 5; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+.wtip { position: absolute; left: 0; top: 0; will-change: transform; z-index: 5; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px;
   border: 1px solid var(--line-2); border-radius: 6px; background: rgba(12,13,14,.95); font-size: 13px; white-space: nowrap; }
 .wtip img { width: 20px; height: 14px; border-radius: 2px; }
 .wtip span { color: var(--faint); font-family: var(--mono); font-size: 11px; }
@@ -1372,24 +1372,25 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .ev2-o i { width: var(--w); background: var(--c); font: 700 9.5px/14px var(--mono); font-style: normal; color: #fff; text-align: center; overflow: hidden; }
 .ev2-t { width: 100%; border-collapse: collapse; }
 .ev2-t th { padding: 8px 10px; font: 700 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); text-align: left; border-top: 1px solid var(--line); }
-.ev2-t th.rh { color: #e86a6b; text-align: center; } .ev2-t th.bh { color: #6aa3ee; text-align: center; }
+.ev2-t th.rh { color: #ff6b75; text-align: center; } .ev2-t th.bh { color: #6fa4ff; text-align: center; }
 .ev2-t td { border-top: 1px solid var(--line); padding: 4px 8px; vertical-align: middle; }
 .ev2-t .mn { width: 70px; font: 700 13px var(--mono); white-space: nowrap; } .ev2-t .mn i { font-style: normal; color: var(--good); margin-left: 3px; }
 .ev2-t .rs { width: 110px; }
 .rs span { position: relative; display: block; padding: 1px 6px; font: 700 13px var(--mono); text-align: right; z-index: 0; }
 .rs span::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: var(--w); z-index: -1; border-radius: 2px; }
-.rs .r { color: #e86a6b; } .rs .r::before { background: rgba(201,68,70,.18); }
-.rs .b { color: #6aa3ee; } .rs .b::before { background: rgba(47,111,192,.2); }
+.rs .r { color: #ff6b75; } .rs .r::before { background: rgba(229,57,70,.22); }
+.rs .b { color: #6fa4ff; } .rs .b::before { background: rgba(45,108,223,.24); }
 .ev2-t .al { width: 40%; }
-.ev2-t .al.red { background: rgba(201,68,70,.07); } .ev2-t .al.blue { background: rgba(47,111,192,.07); }
-.ev2-t .al.red.ours { background: rgba(201,68,70,.55); } .ev2-t .al.blue.ours { background: rgba(47,111,192,.6); }
+.ev2-t .al.red { background: rgba(229,57,70,.06); } .ev2-t .al.blue { background: rgba(45,108,223,.07); }
+.ev2-t .al.red.ours { background: linear-gradient(180deg, #d83a47, #b92a37); } .ev2-t .al.blue.ours { background: linear-gradient(180deg, #2f6fe0, #2258c4); }
 .ev2-t .al { white-space: nowrap; }
 .ec { display: inline-flex; align-items: center; gap: 8px; width: calc(50% - 4px); min-width: 0; padding: 5px 8px; border-radius: 6px; vertical-align: middle; color: var(--ink); text-decoration: none; transition: background .2s ease; }
 .ec:hover { background: rgba(255,255,255,.08); }
 .ec img { width: 28px; height: 28px; border-radius: 6px; flex: none; background: #fff; object-fit: cover; }
 .ec span { min-width: 0; } .ec b { display: block; font: 700 13px var(--mono); }
 .ec small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ours .ec small { color: rgba(255,255,255,.85); }
+.ours .ec small { color: rgba(255,255,255,.9); }
+.ours .ec:hover { background: rgba(255,255,255,.14); }
 .ec.me b { text-decoration: underline; text-underline-offset: 3px; }
 /* ---- Played with / Seasons ---- */
 .two-c { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
