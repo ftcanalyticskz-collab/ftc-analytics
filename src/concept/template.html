@@ -1718,34 +1718,33 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .q-next li[hidden] { display: none; }
 .q-all { margin: 14px auto 0; display: flex; }
 
-/* Концепт: окно контакта по центру */
+/* Концепт: окно контакта по центру, в языке сайта: тонкие линии, моно-подпись, один акцент */
 .ctd { padding: 0; border: 0; background: transparent; max-width: calc(100vw - 32px); overflow: visible; }
-.ctd::backdrop { background: rgba(5,6,7,.62); backdrop-filter: blur(6px); }
-.ctd[open] .ctd-card { animation: ctdin .26s cubic-bezier(.2,.9,.25,1.15) both; }
-@keyframes ctdin { from { opacity: 0; transform: translateY(14px) scale(.96); } }
-.ctd-card { position: relative; width: 400px; max-width: 100%; padding: 30px 28px 26px; text-align: center; color: var(--ink);
-  border: 1px solid var(--line-2); border-radius: 20px; background: radial-gradient(120% 70% at 50% 0%, var(--glow, rgba(235,98,99,.16)), transparent 60%), #131618;
-  box-shadow: 0 30px 80px rgba(0,0,0,.6); }
-.ctd-card.c-ig { --glow: rgba(214,41,118,.22); --b1: #f58529; --b2: #dd2a7b; --b3: #8134af; }
-.ctd-card.c-ml { --glow: rgba(235,98,99,.2); --b1: #ea4335; --b2: #eb6263; --b3: #c5221f; }
-.ctd-x { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--film-1);
-  color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
-.ctd-x:hover { color: var(--ink); border-color: var(--line-2); }
-.ctd-ico { width: 64px; height: 64px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 18px;
-  background: linear-gradient(135deg, var(--b1), var(--b2) 55%, var(--b3)); box-shadow: 0 10px 30px var(--glow); }
-.ctd-ico svg { width: 32px; height: 32px; }
-.ctd-k { margin: 0; font: 700 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
-.ctd-card h3 { margin: 6px 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
-.ctd-p { margin: 0 0 20px; font-size: 13.5px; color: var(--muted); }
-.ctd-field { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--field, #111315); text-align: left; }
-.ctd-field span { flex: 1; min-width: 0; font: 600 14px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
-.ctd-copy { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-2);
-  background: var(--film-2); color: var(--ink); font: 600 13px inherit; font-family: inherit; cursor: pointer; transition: transform .12s ease, border-color .16s ease; }
-.ctd-copy svg { width: 15px; height: 15px; } .ctd-copy:hover { border-color: rgba(255,255,255,.28); } .ctd-copy:active { transform: scale(.96); }
-.ctd-copy.ok { color: #4cc38a; border-color: rgba(76,195,138,.5); background: rgba(76,195,138,.1); }
-.ctd-go { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; margin-top: 12px; border-radius: 12px; color: #fff; text-decoration: none;
-  font-weight: 700; font-size: 14.5px; background: linear-gradient(135deg, var(--b1), var(--b2) 55%, var(--b3)); transition: transform .12s ease, filter .16s ease; }
-.ctd-go svg { width: 16px; height: 16px; } .ctd-go:hover { filter: brightness(1.08); transform: translateY(-1px); } .ctd-go:active { transform: scale(.98); }
+.ctd::backdrop { background: rgba(5,6,7,.7); }
+.ctd[open] .ctd-card { animation: ctdin .2s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ctdin { from { opacity: 0; transform: translateY(8px); } }
+.ctd-card { position: relative; width: 380px; max-width: 100%; padding: 18px 18px 16px; color: var(--ink);
+  border: 1px solid var(--line-2); border-radius: 12px; background: #111315; box-shadow: 0 24px 64px rgba(0,0,0,.55); }
+.ctd-card::before, .ctd-card::after { content: ""; position: absolute; width: 10px; height: 10px; border: 1.5px solid var(--accent); pointer-events: none; }
+.ctd-card::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; }
+.ctd-card::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+.ctd-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: none;
+  color: var(--faint); font-size: 20px; line-height: 1; cursor: pointer; }
+.ctd-x:hover { color: var(--ink); border-color: var(--line); }
+.ctd-k { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ctd-ico { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--line-2); }
+.ctd-ico svg { width: 13px; height: 13px; stroke: var(--ink); }
+.ctd-ico svg circle[fill] { fill: var(--ink); }
+.ctd-field { display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--canvas); }
+.ctd-field span { flex: 1; min-width: 0; font: 500 15px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
+.ctd-copy { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line-2);
+  background: var(--film-2); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; transition: border-color .16s ease; }
+.ctd-copy svg { width: 14px; height: 14px; } .ctd-copy:hover { border-color: rgba(255,255,255,.28); } .ctd-copy:active { transform: translateY(1px); }
+.ctd-copy.ok { color: #4cc38a; border-color: rgba(76,195,138,.5); }
+.ctd-p { margin: 12px 0 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ctd-go { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--accent);
+  color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; background: rgba(235,98,99,.1); transition: background .16s ease; }
+.ctd-go svg { width: 14px; height: 14px; color: var(--accent); } .ctd-go:hover { background: rgba(235,98,99,.18); } .ctd-go:active { transform: translateY(1px); }
 .ctd-card button:focus-visible, .ctd-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .ctd[open] .ctd-card { animation: none; } }
 .dd-globe { width: 22px; height: 16px; flex: none; color: var(--accent); }
@@ -1771,7 +1770,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .q-table th, .q-table td { padding-left: 10px; padding-right: 10px; }
 .q-table td.num { width: 92px; }
 .q-wrap .rail-item.q-ri { padding: 10px 0; min-height: 0; height: auto; }
-.q-wrap .rail-list { display: grid; gap: 8px; }
+.q-wrap .rail-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.q-ri .rail-ev .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-wrap .rail-item.q-ri { display: block; height: auto; min-height: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--film-1); transition: border-color .16s ease; }
 .q-wrap .rail-item.q-ri:hover { border-color: var(--line-2); }
 .q-ri .rail-ev { margin-top: 3px; align-items: center; } .q-ri .rail-ev .qf { margin: 0; }
@@ -1807,6 +1807,264 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 @keyframes ccflash { 0%, 40% { box-shadow: 0 0 0 3px rgba(240,197,82,.75), 0 0 30px rgba(240,197,82,.35); } 100% { box-shadow: 0 0 0 3px rgba(240,197,82,0); } }
 @media (max-width: 700px) { .cc-list { grid-template-columns: 1fr; max-height: 70vh; overflow: auto; } .cc-ban a { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .cc-flash, .cc-list { animation: none; } }
+
+
+/* ===== КОНЦЕПТ: polish / typeset / distill ===== */
+/* Типографика: переносы заголовков ровные, абзацы без висячих слов, цифры одной ширины. */
+html.concept h1, html.concept h2, html.concept h3 { text-wrap: balance; }
+html.concept p { text-wrap: pretty; }
+html.concept .num b, html.concept .nums, html.concept td, html.concept .crh-v b, html.concept .q-big b { font-variant-numeric: tabular-nums; }
+/* Белый текст на красном: акцент под текстом темнее, контраст 5.2:1 вместо 3.25:1. */
+html.concept .lead-rank, html.concept .tp-pill.on { background: #c23b44; border-color: #c23b44; }
+/* Убрано декоративное: свечение и градиенты на карточках рекордов и полосе мест. */
+html.concept .crh, html.concept .crh-m { background: var(--film-1); }
+html.concept .crh::after { content: ""; position: absolute; left: 0; top: 0; width: 28px; height: 2px; background: #f0c552; }
+html.concept .crh-m::after { background: var(--accent); }
+html.concept .q-bar i { background: #f0c552; }
+html.concept .crh .cc-btn { margin-top: 4px; }
+/* Телефон */
+@media (max-width: 700px) {
+  html.concept .btabs { overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  html.concept .btabs::-webkit-scrollbar { display: none; }
+  html.concept .btabs button { flex: none; white-space: nowrap; }
+  html.concept .search { min-width: 44px; min-height: 44px; justify-content: center; }
+  html.concept .q-wrap .scroll { overflow: visible; }
+  html.concept .q-table, html.concept .q-table tbody { display: block; }
+  html.concept .q-table thead { display: none; }
+  html.concept .q-table tr { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "pl tm pt" "pl at at" "pl hw op";
+    gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); height: auto; }
+  html.concept .q-table td { padding: 0; border: 0; max-width: none; }
+  html.concept .q-table td.place { grid-area: pl; } html.concept .q-table td.team { grid-area: tm; }
+  html.concept .q-table td.q-at { grid-area: at; } html.concept .q-table td.q-how { grid-area: hw; }
+  html.concept .q-table td.num:nth-of-type(5) { grid-area: pt; width: auto; }
+  html.concept .q-table td.num:nth-of-type(6) { grid-area: op; width: auto; }
+  html.concept .q-table td.num .rule { display: none; }
+}
+/* Баннер концепта на профиле команды */
+.cc-ban-t { position: relative; }
+.cc-det { position: static; } .cc-det > summary { list-style: none; } .cc-det > summary::-webkit-details-marker { display: none; }
+.cc-det:not([open]) .cc-list { display: none; }
+.cc-list-s li { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "i b" "i d"; column-gap: 10px; row-gap: 2px; padding: 10px 12px; }
+.cc-ban .cc-list-s b { grid-area: b; padding: 0; background: none; color: var(--ink); font: 600 13.5px var(--sans); letter-spacing: normal; }
+.cc-list-s span { grid-area: d; font-size: 12px; color: var(--muted); }
+html.concept .crh-k::before { content: none; }
+/* ===== КОНЦЕПТ: шкала шрифтов (10 размеров) и скруглений (2/4/8/12/16). Сгенерировано из правил выше. ===== */
+html.concept body { font-size: 16px; }
+html.concept .brand { font-size: 16px; }
+html.concept .search { border-radius: 12px; }
+html.concept .pick > button { border-radius: 12px; }
+html.concept .pick > button img { border-radius: 8px; }
+html.concept .pick-list { border-radius: 12px; }
+html.concept .pick-list a { border-radius: 8px; }
+html.concept .pick-list .yr { font-size: 16px; }
+html.concept .pick-list .gm { font-size: 13px; }
+html.concept .ico { border-radius: 12px; }
+html.concept .eyebrow { font-size: 12px; }
+html.concept .lede { font-size: 16px; }
+html.concept .counter dd { font-size: 32px; }
+html.concept .counter small { font-size: 13px; }
+html.concept .lead-card { border-radius: 8px; }
+html.concept .lead-rank { font-size: 11px; }
+html.concept .lead-crest { border-radius: 12px; }
+html.concept .legend span { font-size: 13px; }
+html.concept .lead-stats dt { font-size: 11px; }
+html.concept .lead-stats dd { font-size: 20px; }
+html.concept .sec-head h2 { font-size: 24px; }
+html.concept .tick-head .sub { font-size: 12px; }
+html.concept .hold { font-size: 16px; border-radius: 12px; }
+html.concept .tick-note { font-size: 13px; }
+html.concept .dv-tag { font-size: 11px; }
+html.concept .dv-h h3 { font-size: 24px; }
+html.concept .dv-lab { font-size: 11px; }
+html.concept .dv li { border-radius: 4px; }
+html.concept .dv .cr { border-radius: 8px; }
+html.concept .dv .nm { font-size: 13px; }
+html.concept .dv .un { font-size: 11px; }
+html.concept .aw { font-size: 11px; }
+html.concept .un .aw { font-size: 11px; }
+html.concept thead th { font-size: 12px; }
+html.concept .num b { font-size: 14px; }
+html.concept .num.pale b { font-size: 13px; }
+html.concept .crest { border-radius: 8px; }
+html.concept .find { border-radius: 12px; }
+html.concept .find input { font-size: 13px; }
+html.concept .count { font-size: 13px; }
+html.concept .pager button { border-radius: 8px; }
+html.concept .btabs button { font-size: 16px; }
+html.concept .btabs button:focus-visible { border-radius: 8px; }
+html.concept .mrow { border-radius: 12px; }
+html.concept .mscore .p { font-size: 32px; }
+html.concept .mscore .by { border-radius: 4px; }
+html.concept .mteam .crest { border-radius: 8px; }
+html.concept .rcard > h3 { font-size: 16px; }
+html.concept .rcard > .cap { font-size: 13px; }
+html.concept .rec-hold .crest { border-radius: 8px; }
+html.concept .rec-hold .sb { font-size: 11px; }
+html.concept .rec-hold .v small { font-size: 11px; }
+html.concept .rec-near .crest { border-radius: 4px; }
+html.concept .rec-near .no { font-size: 11px; }
+html.concept .place { font-size: 16px; }
+html.concept .team .nm { font-size: 16px; }
+html.concept .loc { font-size: 13px; }
+html.concept .val b { font-size: 16px; }
+html.concept .ev .d { font-size: 12px; }
+html.concept .rail-head h3 { font-size: 16px; }
+html.concept .rail-head .live { font-size: 12px; }
+html.concept .rail-note { font-size: 13px; }
+html.concept .rail-when { font-size: 12px; }
+html.concept .rail-top .best { font-size: 11px; border-radius: 4px; }
+html.concept .pulse-peak { font-size: 11px; }
+html.concept .pulse-bars b { font-size: 11px; }
+html.concept .pulse-days span { font-size: 11px; }
+html.concept .panel { border-radius: 12px; }
+html.concept .panel h3 { font-size: 16px; }
+@media (max-width: 640px) { html.concept .lead-figure .v { font-size: 44px; } }
+html.concept .find-ic { font-size: 16px; }
+html.concept .find-pop { border-radius: 12px; }
+html.concept .find-pop kbd { font-size: 11px; }
+html.concept .find-h { font-size: 11px; }
+html.concept .find-o .crest { font-size: 11px; border-radius: 8px; }
+html.concept .find-o small { font-size: 11px; }
+html.concept .find-foot { font-size: 12px; }
+html.concept .wtip { border-radius: 8px; }
+html.concept .cy-find { border-radius: 12px; }
+html.concept .cy-h { font-size: 13px; }
+html.concept .cy { border-radius: 8px; }
+html.concept .cy-head { font-size: 11px; }
+html.concept .cy-n { font-size: 16px; }
+html.concept .cy-v, html.concept .cy-t { font-size: 13px; }
+html.concept .cy-v b, html.concept .cy-t b { font-size: 16px; }
+html.concept .cy-b img { border-radius: 4px; }
+html.concept .cy-list img { border-radius: 4px; }
+html.concept .cy-list .no, html.concept .cy-list .wr { font-size: 11px; }
+html.concept .mrow { border-radius: 8px; }
+html.concept .mt-score b { font-size: 32px; }
+html.concept .mt-t img { border-radius: 8px; }
+html.concept .mt-opp { font-size: 13px; }
+html.concept .mt-go { font-size: 13px; }
+html.concept .ms-side { border-radius: 8px; }
+html.concept .ms-lab { font-size: 11px; }
+html.concept .ms-who a { font-size: 13px; }
+html.concept .ms-who img { border-radius: 4px; }
+html.concept .ms-n dt { font-size: 11px; }
+html.concept .menu-b { border-radius: 12px; }
+html.concept .tp-back { font-size: 13px; }
+html.concept .tp-crest { border-radius: 12px; }
+html.concept .tp-rk b { font-size: 32px; }
+html.concept .tp-stats { border-radius: 8px; }
+html.concept .tp-st dt { font-size: 11px; }
+html.concept .tp-st dd { font-size: 32px; }
+html.concept .tp-ev { border-radius: 8px; }
+html.concept .tp-n { font-size: 16px; }
+html.concept .tp-c small { font-size: 11px; }
+html.concept .tp-res { border-radius: 4px; }
+html.concept .tp-ss { border-radius: 8px; }
+html.concept .tp-sr b { font-size: 20px; }
+@media (max-width: 560px) { html.concept .tp-rk b { font-size: 24px; } }
+html.concept .doc-s h2 { font-size: 20px; }
+html.concept .doc-s p, html.concept .doc-s li { font-size: 16px; }
+html.concept .tp-pill { font-size: 13px; border-radius: 16px; }
+html.concept .tp-rad { border-radius: 8px; }
+html.concept .tp-radar text { font-size: 11px; }
+html.concept .tp-m { border-radius: 8px; }
+html.concept .tp-ml { font-size: 11px; }
+html.concept .tp-mv { font-size: 32px; }
+html.concept .tp-mr { font-size: 13px; }
+html.concept .bn-all { border-radius: 12px; }
+html.concept .bn-r { font-size: 11px; }
+html.concept .bn-e { font-size: 12px; }
+html.concept .wt { border-radius: 8px; }
+html.concept .wt-v { font-size: 32px; }
+html.concept .aws { border-radius: 8px; }
+html.concept .aw1 { font-size: 13px; }
+html.concept .ev2-n { font-size: 16px; }
+html.concept .tag-up { font-size: 11px; }
+html.concept .ev2-o i { font-size: 11px; }
+html.concept .ec { border-radius: 8px; }
+html.concept .ec img { border-radius: 8px; }
+html.concept .lst { border-radius: 8px; }
+html.concept .lr img { border-radius: 8px; }
+html.concept .lr-n small { font-size: 12px; }
+html.concept .lr-c { font-size: 13px; }
+html.concept .fsel span { font-size: 11px; }
+html.concept .fnote { font-size: 13px; }
+html.concept .tp-info { font-size: 13px; }
+html.concept .tp-ml small { font-size: 11px; }
+html.concept .ms-rp b { font-size: 24px; }
+html.concept .ms-rp i { font-size: 12px; }
+html.concept .ms-parts span { font-size: 13px; }
+html.concept .rs span em { font-size: 11px; }
+html.concept .mx { border-radius: 12px; }
+html.concept .mx-ct b { font-size: 24px; }
+html.concept .mx-t tr.sm td { font-size: 13px; }
+html.concept .mx-rp b { border-radius: 4px; }
+html.concept .mx-rp i { border-radius: 4px; }
+html.concept .fbar .count { font-size: 13px; }
+html.concept .dd-list { border-radius: 12px; }
+html.concept .dd-list li { border-radius: 8px; }
+html.concept .concept .pulse-bars b { font-size: 11px; }
+html.concept .concept .pulse-days span { font-size: 11px; }
+html.concept .cc-rec { border-radius: 12px; }
+html.concept .cc-rec .al { border-radius: 8px; }
+html.concept .cc-rec .al a { font-size: 12px; }
+html.concept .cc-rec .al img { border-radius: 4px; }
+html.concept .cc-rec .sc b { font-size: 32px; }
+html.concept .cc-rec .sc s { font-size: 24px; }
+html.concept .cc-rec .ev { font-size: 12px; }
+html.concept .cm-al a img { border-radius: 4px; }
+html.concept .cm-al a b { font-size: 13px; }
+html.concept .cm-sc b { font-size: 24px; }
+html.concept .cm-sc small { font-size: 11px; }
+html.concept .mx-rpl, html.concept .ms-rp > span { font-size: 11px; }
+html.concept .cr-g small { font-size: 13px; }
+html.concept .crh-v b { font-size: 60px; }
+html.concept .crh-al img { border-radius: 8px; }
+html.concept .crh-who b { font-size: 16px; }
+html.concept .crh-vs { font-size: 13px; }
+html.concept .crh-split small { font-size: 11px; }
+html.concept .crh-split b { font-size: 16px; }
+html.concept .q-big b { font-size: 44px; }
+html.concept .q-big span { font-size: 16px; }
+html.concept .q-meta { font-size: 13px; }
+html.concept .q-note { font-size: 13px; }
+html.concept .q-ev { border-radius: 12px; }
+html.concept .q-ev li { border-radius: 8px; }
+html.concept .q-ev li img { border-radius: 8px; }
+html.concept .q-ev li a b { font-size: 13px; }
+html.concept .qa { font-size: 12px; }
+html.concept .qp small { font-size: 11px; }
+html.concept .q-ev li.open { font-size: 13px; }
+html.concept .q-ev li.open i { border-radius: 8px; }
+html.concept .q-pick b { font-size: 16px; }
+html.concept .crh-ws i { font-size: 11px; border-radius: 4px; }
+html.concept .ctd-card { border-radius: 16px; }
+html.concept .ctd-x { border-radius: 12px; }
+html.concept .ctd-ico { border-radius: 16px; }
+html.concept .ctd-k { font-size: 11px; }
+html.concept .ctd-card h3 { font-size: 24px; }
+html.concept .ctd-p { font-size: 13px; }
+html.concept .ctd-copy { border-radius: 8px; }
+html.concept .ctd-go { font-size: 14px; }
+html.concept .q-big b { font-size: 44px; }
+html.concept .q-evn b { font-size: 13px; }
+html.concept .q-aw { font-size: 12px; }
+html.concept .q-big .q-meta { font-size: 13px; }
+html.concept .q-wrap .rail-item.q-ri { border-radius: 12px; }
+html.concept .cc-chg { font-size: 13px; }
+html.concept .cc-chg span { border-radius: 8px; }
+html.concept .cc-chg em { font-size: 11px; }
+html.concept .cc-list i { font-size: 11px; border-radius: 4px; }
+html.concept .cc-ban .cc-list b { font-size: 13px; }
+html.concept .cc-tag { font-size: 11px; }
+html.concept .cc-flash { border-radius: 12px; }
+html.concept .q-big .q-meta b { font-size: 13px; }
+html.concept .ev2-o i { color: #08090a; font-weight: 700; }
+@media (max-width: 700px) { html.concept .ev2-t { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } }
+@media (max-width: 700px) {
+  html.concept .q-table td.num:nth-of-type(5) b::after { content: " pts"; font: 500 11px var(--mono); color: var(--faint); }
+  html.concept .q-table td.num:nth-of-type(6) b::after { content: " OPR"; font: 500 11px var(--mono); color: var(--faint); }
+}
+/* ===== /шкала ===== */
 </style>
 </head>
 <body>
@@ -2039,8 +2297,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     const GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';
     const CT = {
-      ig: { cls: 'c-ig', ico: IG, k: 'Instagram', h: 'Follow FTC Analytics', p: 'Season recaps, records and team stories.', v: '@ftcanalytics', copy: 'instagram.com/ftcanalytics', go: 'Open Instagram' },
-      ml: { cls: 'c-ml', ico: ML, k: 'Email', h: 'Write to FTC Analytics', p: 'Questions, corrections or a team logo to add.', v: 'ftcanalytics.kz@gmail.com', copy: 'ftcanalytics.kz@gmail.com', go: 'Write in Gmail' },
+      ig: { cls: 'c-ig', ico: IG, k: 'Instagram', h: '', p: 'Season recaps, records and team stories.', v: '@ftcanalytics', copy: 'instagram.com/ftcanalytics', go: 'Open Instagram' },
+      ml: { cls: 'c-ml', ico: ML, k: 'Email', h: '', p: 'Spotted a wrong number, or want your team logo added? Write to us.', v: 'ftcanalytics.kz@gmail.com', copy: 'ftcanalytics.kz@gmail.com', go: 'Write in Gmail' },
     };
     const dlg = document.createElement('dialog'); dlg.className = 'ctd'; document.body.appendChild(dlg);
     const copy = async (text) => {
@@ -2056,9 +2314,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       e.preventDefault();
       dlg.innerHTML = `<div class="ctd-card ${c.cls}">
         <button class="ctd-x" type="button" aria-label="Close">&times;</button>
-        <div class="ctd-ico">${c.ico}</div>
-        <p class="ctd-k">${c.k}</p><h3>${c.h}</h3><p class="ctd-p">${c.p}</p>
+        <p class="ctd-k"><span class="ctd-ico">${c.ico}</span>${c.k}</p>
         <div class="ctd-field"><span>${c.v}</span><button class="ctd-copy" type="button" aria-label="Copy ${c.k.toLowerCase()}">${CP}<b>Copy</b></button></div>
+        <p class="ctd-p">${c.p}</p>
         <a class="ctd-go" href="${a.href}" target="_blank" rel="noopener noreferrer">${c.go}${GO}</a>
       </div>`;
       dlg.setAttribute('aria-label', c.k);
@@ -2662,6 +2920,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   /* По id, а не по классу: такой же .tabs носит верхняя навигация,
      и querySelector брал её, из-за чего вкладки не переключались. */
   const tabs = document.getElementById('board-tabs');
+  const centerTab = (b, now) => { const t = tabs.getBoundingClientRect(), r = b.getBoundingClientRect();
+    tabs.scrollTo({ left: tabs.scrollLeft + r.left - t.left - (t.width - r.width) / 2, behavior: now || calm ? 'auto' : 'smooth' }); };
+  if (CONCEPT) addEventListener('load', () => setTimeout(() => { const b = tabs.querySelector('[aria-selected="true"]'); if (b) centerTab(b, true); }, 400));
   tabs.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
     if (!b || b.getAttribute('aria-selected') === 'true') return;
@@ -2677,6 +2938,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     if (b.dataset.tab === 'teams') edge();
     if (b.dataset.tab === 'records') recCount();
     qOpen();
+    // Только ряд вкладок, не страница: выбранная вкладка встаёт в середину ряда.
+    if (CONCEPT) centerTab(b);
   });
   /* КОНЦЕПТ: кто уже прошёл дальше. Те же билеты, что на Countries -> Tickets (getTickets).
      Worlds -- весь мир, фильтр страны сужает по стране турнира. Nationals -- регион FIRST
@@ -2989,12 +3252,16 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     ban.className = 'cc-ban';
     /* Что концепт меняет против живой главной. fresh -- сделано в последний заход. */
     const CHG = [
-      { fresh: 1, t: 'Qualified: Worlds tab', d: 'Every team with a Houston seat, as a ranking table, and the events still to play.', tab: 'worlds' },
-      { fresh: 1, t: 'Qualified: Nationals tab', d: 'Seats for the national championship of the country picked in the filter.', tab: 'nationals' },
-      { fresh: 1, t: 'Records: four headline records', d: 'Highest score without and with penalties, best robot, longest unbeaten run; boards grouped by phase and scoring.', tab: 'records' },
-      { fresh: 1, t: 'Instagram and email window', d: 'The two header buttons open a window with the address, Copy and Open.', sel: 'header a.ico' },
-      { t: 'Top Matches as a scoreboard', d: 'Red alliance left, blue right, score in the middle, winner bright; RP explained in the result.', tab: 'matches' },
-      { t: 'Top Teams table', d: 'The header stays on screen while scrolling; a click anywhere on a row opens the team.', tab: 'teams', sel: '#board thead' },
+      { fresh: 1, t: 'One type scale', d: 'Ten text sizes instead of 34, nothing under 11 px; corners on one 2/4/8/12/16 scale.', sel: '#board-h' },
+      { fresh: 1, t: 'Plain copy', d: 'Headings, notes and captions rewritten short and exact, with no filler.', sel: '.lede' },
+      { fresh: 1, t: 'Readable red labels', d: 'White on a deeper red: contrast 5.2:1, was 3.25:1 (#1 in world, season pill).', sel: '.lead-rank' },
+      { fresh: 1, t: 'No glow or gradients', d: 'Record cards and the seats bar lose the decorative glow; contact window redrawn in the site style.', tab: 'records' },
+      { fresh: 1, t: 'Phone fixes', d: 'Tabs scroll sideways, qualified teams read as cards, search is a full tap target.', tab: 'worlds' },
+      { t: 'Worlds and Nationals tabs', d: 'Teams that won a seat, as a ranking table, and the events still to play.', tab: 'worlds' },
+      { t: 'Records: four headline records', d: 'Highest score without and with penalties, best robot, longest unbeaten run.', tab: 'records' },
+      { t: 'Instagram and email window', d: 'The two header buttons open a window with the address, Copy and Open.', sel: 'header a.ico' },
+      { t: 'Top Matches as a scoreboard', d: 'Red alliance left, blue right, score in the middle, winner bright; RP explained.', tab: 'matches' },
+      { t: 'Top Teams table', d: 'The header stays on screen; a click anywhere on a row opens the team.', tab: 'teams', sel: '#board thead' },
       { t: 'Events a day', d: 'A number on every bar and every date.', sel: '#events' },
       { t: 'World record card', d: 'The best penalty-free match of the season at the top of the side column.', sel: '.cc-rec' },
     ];
