@@ -1,6 +1,6 @@
 import type { RegionStanding } from '@/lib/regionRank';
 import type { Dict } from '@/lib/i18n';
-import { fmt, pct } from './ui';
+import { fmt, topShare } from './ui';
 
 /**
  * The headline standing: one OPR figure and where it places the team.
@@ -85,7 +85,7 @@ export function TeamRankBlock({
                    * Одно число, три прочтения; осталось одно, и со словом,
                    * чтобы скобка не требовала догадки.
                    */}
-                  (top {pct(row.standing.rank / row.standing.total, 1)})
+                  (top {topShare(row.standing.rank, row.standing.total)})
                 </span>
               ) : null}
             </span>

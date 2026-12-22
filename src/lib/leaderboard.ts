@@ -1,4 +1,5 @@
 import { currentSeason } from './config';
+import { databaseLive } from './db';
 import { scanRegions, scanSeason, type ScanTeamRow } from './seasonScan';
 import { storedTeamRows, worldRanking } from './seasonStore';
 
@@ -59,6 +60,15 @@ export interface TeamRecordRow {
 
 export interface TeamRecordsPage {
   rows: TeamRecordRow[];
+  /**
+   * Пусто потому, что данные не прочитались, а не потому, что их нет.
+   *
+   * Без этого страница на любую пустоту отвечала «сезон только начался»: на
+   * живой базе с шестью тысячами команд это ложь, и видел её каждый, кто
+   * зашёл в ту секунду, когда база не ответила. Два состояния выглядели
+   * одинаково, а значат они противоположное.
+   */
+  unreachable: boolean;
   /** Сколько строк во всём рейтинге после фильтра по региону. */
   total: number;
   page: number;
@@ -137,7 +147,8 @@ export async function getTeamRecords({
    * Сначала то, что посчитал фоновый проход: только там есть весь мир.
    * Если региона в базе ещё нет -- считаем его на месте, как и раньше.
    */
-  const all = (await storedTeamRows(season, region)) ?? (await scanSeason(season, region)).teams;
+  const stored = await storedTeamRows(season, region);
+  const all = stored ?? (await scanSeason(season, region)).teams;
 
   /**
    * Фильтр по типу турнира приходит списком кодов.
@@ -215,6 +226,9 @@ export async function getTeamRecords({
 
   return {
     rows: rows.slice(skip, skip + PAGE_SIZE),
+    // База спрашивается только когда показывать нечего: в обычном случае
+    // ответ уже есть, и лишняя проверка живости ничего не решает.
+    unreachable: rows.length === 0 && !(await databaseLive()),
     total: rows.length,
     page: current,
     pageSize: PAGE_SIZE,

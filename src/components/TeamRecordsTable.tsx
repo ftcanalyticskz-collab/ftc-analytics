@@ -6,7 +6,7 @@ import { countryCode, stateCode } from '@/lib/flags';
 import { Flag } from './Flag';
 import { TeamAvatar } from './TeamAvatar';
 import { CsvExportButton } from './CsvExportButton';
-import { Empty, Panel, cx, fmt, pct } from './ui';
+import { Empty, Panel, cx, fmt, topShare } from './ui';
 import { eliteGlow, isEliteRank, type EliteHistory } from '@/lib/eliteTeams';
 import { NationalsMark, WorldsMark } from './TeamMarks';
 
@@ -331,7 +331,7 @@ export function TeamRecordsTable({
                     <span className="text-muted">
                       <span className="font-semibold text-ink">{row.worldRank}</span>
                       {row.rankedTeams ? (
-                        <span className="ml-1 text-dim">({pct(row.worldRank / row.rankedTeams, 1)})</span>
+                        <span className="ml-1 text-dim">(top {topShare(row.worldRank, row.rankedTeams)})</span>
                       ) : null}
                     </span>
                   ) : (

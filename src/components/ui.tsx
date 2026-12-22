@@ -240,6 +240,24 @@ export function pct(value: number | null | undefined, digits = 0): string {
   return `${(value * 100).toFixed(digits)}%`;
 }
 
+/**
+ * Доля сверху, которая не схлопывается в ноль.
+ *
+ * Место в мире делится на число команд и печаталось с одним знаком после
+ * запятой. На шести тысячах команд это значит, что весь первый экран таблицы
+ * -- и профиль чемпиона мира -- показывали «0.0%»: колонка из нулей, по
+ * которой ни одну строку не отличить от соседней. Ниже процента знаков
+ * берётся столько, чтобы осталась одна значащая цифра (0.02%, 0.2%), выше --
+ * как раньше.
+ */
+export function topShare(rank: number | null | undefined, total: number | null | undefined): string {
+  if (rank == null || total == null || !Number.isFinite(rank) || !Number.isFinite(total) || total <= 0) return '--';
+  const share = (rank / total) * 100;
+  if (share >= 10) return `${share.toFixed(0)}%`;
+  if (share >= 1) return `${share.toFixed(1)}%`;
+  return `${Number(share.toPrecision(1))}%`;
+}
+
 export function recordText(record: { wins: number; losses: number; ties: number }): string {
   return `${record.wins}-${record.losses}-${record.ties}`;
 }

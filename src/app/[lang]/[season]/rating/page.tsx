@@ -151,13 +151,23 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
           <Tabs tabs={tabs} active={tab} accent="crimson" size="lg" />
 
           {records.rows.length === 0 && region === 'All' ? (
+            /**
+             * Пусто бывает по двум разным причинам, и говорить о них одно и
+             * то же нельзя: «сезон только начался» на живой базе с шестью
+             * тысячами команд -- неправда, и слышал её каждый, кто зашёл в ту
+             * секунду, когда база не ответила.
+             */
             <EmptyState
-              icon="🌐"
-              title={t.teams.emptyTitle}
-              hint={fill(t.teams.emptyHint, { season: seasonLabel(season) })}
+              icon={records.unreachable ? '⚠️' : '🌐'}
+              title={records.unreachable ? t.teams.downTitle : t.teams.emptyTitle}
+              hint={
+                records.unreachable
+                  ? t.teams.downHint
+                  : fill(t.teams.emptyHint, { season: seasonLabel(season) })
+              }
               className="py-20 sm:py-28"
               action={
-                eliteHistory.previousSeason !== season ? (
+                !records.unreachable && eliteHistory.previousSeason !== season ? (
                   <EmptyAction href={`/${lang}/${eliteHistory.previousSeason}/rating`}>
                     {fill(t.teams.emptyAction, { season: seasonLabel(eliteHistory.previousSeason) })}
                   </EmptyAction>

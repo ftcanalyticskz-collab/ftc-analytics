@@ -182,6 +182,9 @@ interface Dict {
     topNote: string;
     emptyTitle: string;
     emptyHint: string;
+    /** Таблица пуста потому, что база не ответила -- а не потому, что сезон молодой. */
+    downTitle: string;
+    downHint: string;
     emptyAction: string;
     colRank: string;
     colEvent: string;
@@ -1391,6 +1394,8 @@ const en: Dict = {
     topNote: 'Every team’s best event of the season, ranked by the analytics provider. Positions move as more matches are played.',
     emptyTitle: 'World rankings aren’t out yet',
     emptyHint: 'The {season} season has only just begun — OPR rankings appear once enough matches are played. Open a past season, or search any team from the bar above.',
+    downTitle: 'We couldn’t reach the rankings',
+    downHint: 'The data is there; we just couldn’t read it this time. Reload in a moment, or search any team from the bar above.',
     emptyAction: 'View {season} rankings',
     colRank: 'Rank at event',
     colEvent: 'Event',
