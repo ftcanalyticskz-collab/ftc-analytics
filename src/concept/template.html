@@ -1649,7 +1649,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .cr-g { display: flex; align-items: baseline; gap: 12px; margin: 30px 0 14px; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .cr-g small { font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--faint); }
 .cr-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
-.crh-row { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 18px; }
+.crh-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.crh-vs b.pen { color: #f0c552; } .crh.wait { opacity: .5; min-height: 200px; }
 .crh { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: 12px;
   background: radial-gradient(120% 90% at 0% 0%, rgba(240,197,82,.10), transparent 60%), var(--film-1); overflow: hidden; }
 .crh-m { background: radial-gradient(120% 90% at 0% 0%, rgba(229,72,77,.16), transparent 60%), var(--film-1); }
@@ -1708,7 +1709,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .q-next span { grid-area: d; font: 500 11px var(--mono); color: var(--faint); } .q-next em { grid-area: s; font: 700 11px var(--mono); font-style: normal; color: var(--muted); }
 .q-pick, .q-load { display: grid; gap: 6px; place-items: center; text-align: center; padding: 56px 20px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--muted); }
 .q-pick b { font-size: 17px; color: var(--ink); }
-@media (max-width: 1040px) { .crh-row, .cr-row { grid-template-columns: 1fr 1fr; } .crh-m { grid-column: 1 / -1; } .q-next { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1040px) { .cr-row { grid-template-columns: 1fr 1fr; } .q-next { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .crh-row, .cr-row, .q-evs, .q-next { grid-template-columns: 1fr; } .crh-v b { font-size: 44px; } .qa { display: none; }
   .q-ev li { grid-template-columns: 20px 26px minmax(0, 1fr) 48px; } }
 .crh-ws { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1728,6 +1729,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .ctp-copy:hover { border-color: rgba(255,255,255,.25); } .ctp-copy.ok { color: #4cc38a; border-color: rgba(76,195,138,.45); }
 .ctp-go { background: var(--accent); color: #fff; } .ctp-go:hover { filter: brightness(1.1); }
 .ctp-b > *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dd-globe { width: 22px; height: 16px; flex: none; color: var(--accent); }
 </style>
 </head>
 <body>
@@ -2140,6 +2142,15 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   const D = JSON.parse(document.getElementById('data').textContent);
   const CONCEPT = new URLSearchParams(location.search).has('concept');
   let M0 = null; // первый матч текущего фильтра: рекорд счёта в концепте рекордов
+  let MT = null;  // рекорд счёта с пенальти; грузится отдельно (сортировка по totalPoints)
+  const loadMT = () => CONCEPT && fetch(`/api/concept/${D.season}/matches?page=1&by=total${F.co ? '&country=' + encodeURIComponent(F.co) : ''}`)
+    .then((x) => x.json()).then((r) => { MT = r.rows?.[0] || null; drawRec(); }).catch(() => {});
+  /* Окно счёта берёт команды из .al.red / .al.blue того, откуда его открыли: даём их скрыто. */
+  const alHidden = (m) => {
+    const red = m.side === 'blue' ? m.o?.tm || [] : m.tm || [], blue = m.side === 'blue' ? m.tm || [] : m.o?.tm || [];
+    const ec = (t) => `<a class="ec" href="${who(t.n)}" title="${at(t.m)}"><img src="${logo(t.n, t.g)}" alt="" width="28" height="28" loading="lazy"><span><b>${t.n}</b><small>${at(t.m)}</small></span></a>`;
+    return `<div class="al red" hidden>${red.map(ec).join('')}</div><div class="al blue" hidden>${blue.map(ec).join('')}</div>`;
+  };
   window.__top = D.top;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -2482,15 +2493,19 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const best = D.top.filter(inScope).reduce((a, r) => (r.np != null && (!a || r.np > a.np) ? r : a), null);
     const runs = recList(REC[0]) || [], run = runs[0], run2 = runs.find((t) => (t.raw ?? +t.v) < (run?.raw ?? +run?.v));
     const crest = (n, g, s = 30) => `<img src="${logo(n, g)}" alt="" width="${s}" height="${s}" loading="lazy">`;
-    const score = m ? `
+    const scoreCard = (m, k, val, note) => m ? `
       <article class="crh crh-m" data-ec="${at(m.ec)}" data-key="${at(m.key)}" data-title="${at(`${m.no ?? m.lv} · ${m.ev}`)}">
-        <p class="crh-k">Highest alliance score</p>
-        <p class="crh-v"><b data-to="${m.tot ?? m.p}" data-dp="0">${m.tot ?? m.p}</b><small>pts</small></p>
+        <p class="crh-k">${k}</p>
+        <p class="crh-v"><b data-to="${val(m)}" data-dp="0">${val(m)}</b><small>pts</small></p>
         <div class="crh-al">${(m.tm || []).map((t) => `<a href="${who(t.n)}">${crest(t.n, t.g, 26)}<span><b>${at(t.m)}</b><em>${t.n}</em></span></a>`).join('')}</div>
-        <p class="crh-vs">beat <b>${o ? (o.tot ?? o.p) : '&ndash;'}</b> ${o ? `&middot; ${(o.tm || []).map((t) => at(t.m)).join(' &amp; ')}` : ''}</p>
+        <p class="crh-vs">${note(m)}</p>
         <p class="crh-at">${at(m.ev)} &middot; ${m.no ?? m.lv} &middot; ${when(m.d)}</p>
-        <button class="cc-btn mx-open" type="button">Score breakdown</button>
+        <button class="cc-btn mx-open" type="button">Score breakdown</button>${alHidden(m)}
       </article>` : '';
+    const vs = (x) => (x.o ? `&middot; vs ${(x.o.tm || []).map((t) => at(t.m)).join(' &amp; ')}` : '');
+    const score = scoreCard(m, 'Highest score, no penalties', (x) => x.p, (x) => `beat <b>${x.o ? x.o.p : '&ndash;'}</b> ${vs(x)}`);
+    const scoreT = scoreCard(MT, 'Highest score with penalties', (x) => x.tot ?? x.p,
+      (x) => `${x.p} scored + <b class="pen">${x.fo ?? 0}</b> from fouls ${vs(x)}`);
     const robot = best ? `
       <article class="crh">
         <p class="crh-k">Best robot</p>
@@ -2508,7 +2523,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         ${run2 ? `<p class="crh-vs">next best <b>${run2.v}</b> &middot; ${at(run2.m)}</p>` : ''}
         <p class="crh-at">at ${at(run.sub || '')}</p>
       </article>` : '';
-    return `<div class="crh-row">${score}${robot}${streak}</div>`;
+    return `<div class="crh-row">${score}${scoreT || '<article class="crh wait"><p class="crh-k">Highest score with penalties</p><p class="crh-at">Counting&hellip;</p></article>'}${robot}${streak}</div>`;
   }
   function recCard(R) {
     {
@@ -2740,8 +2755,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       if (my !== mSeq) return;
       mPage = 1; mPages = Math.max(1, Math.ceil(r.total / 10)); drawM(r.rows, 0); paintMPager();
       document.getElementById('ms').style.opacity = '';
-      if (CONCEPT) {
-    document.querySelectorAll('#t-worlds, #t-nationals').forEach((b) => { b.hidden = false; }); drawRec(); qOpen(); }
+      if (CONCEPT) { drawRec(); qOpen(); MT = null; loadMT(); }
     } catch { /* остаётся прежний список */ }
   }
   /* Свой выпадающий список поверх <select>: стандартный не умеет картинки.
@@ -2753,7 +2767,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
     list.className = 'dd-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
     sel.after(btn, list);
-    const img = (v) => { const u = icon(v); return u ? `<img src="${u}" alt="" width="22" height="16" onerror="this.style.visibility='hidden'">` : '<i class="dd-ph"></i>'; };
+    const img = (v) => { const u = icon(v);
+      if (u === 'globe') return '<svg class="dd-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>';
+      return u ? `<img src="${u}" alt="" width="22" height="16" onerror="this.style.visibility='hidden'">` : '<i class="dd-ph"></i>'; };
     const sync = () => {
       const o = sel.options[sel.selectedIndex];
       btn.innerHTML = `${img(sel.value)}<b>${o ? at(o.text) : ''}</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
@@ -2785,7 +2801,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   }
   const SLOGO = new Map((D.seasons || []).map((x) => [String(x.y), x.l]));
   dd(fSeason, (v) => SLOGO.get(v));
-  const ddCountry = dd(fCountry, (v) => (FLAG.get(v) ? `/flags/${FLAG.get(v)}-40.png` : ''));
+  const ddCountry = dd(fCountry, (v) => (!v ? 'globe' : FLAG.get(v) ? `/flags/${FLAG.get(v)}-40.png` : ''));
   const ddState = dd(fState, (v) => (v && F.co === 'USA' ? `/flags/us-${v.toLowerCase()}-40.png` : ''));
   if (full) fillFilters();
 
@@ -2844,6 +2860,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   /* ===== КОНЦЕПТ: /rating?concept -- новые идеи поверх настоящей главной.
      Обычная главная без ?concept не меняется. ===== */
   if (CONCEPT) {
+    document.querySelectorAll('#t-worlds, #t-nationals').forEach((b) => { b.hidden = false; });
+    setTimeout(loadMT, 0);
     document.documentElement.classList.add('concept');
     const ban = document.createElement('div');
     ban.className = 'cc-ban';
@@ -2872,7 +2890,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <div class="sc"><b>${rs}</b><i>:</i><s>${bs ?? '&ndash;'}</s></div>
         <div class="al b">${blue.map(t).join('')}</div>
         <p class="ev">${at(r.ev || '')} &middot; ${at(r.no || '')}</p>
-        <button class="cc-btn mx-open" type="button">Score breakdown</button>`;
+        <button class="cc-btn mx-open" type="button">Score breakdown</button>${alHidden(r)}`;
       aside.prepend(card);
     }
   }

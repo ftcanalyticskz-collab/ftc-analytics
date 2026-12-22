@@ -11,7 +11,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ season: 
   // Страна из фильтра: буквы, пробелы, точки и дефисы, не длиннее 60 -- в запрос идёт параметром.
   const raw = (new URL(req.url).searchParams.get('country') ?? '').trim();
   const country = /^[\p{L} .'-]{1,60}$/u.test(raw) ? raw : '';
-  return Response.json(await getConceptMatches(year, page, country), {
+  const by = new URL(req.url).searchParams.get('by') === 'total' ? 'tot' : 'np';
+  return Response.json(await getConceptMatches(year, page, country, by), {
     headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' },
   });
 }
