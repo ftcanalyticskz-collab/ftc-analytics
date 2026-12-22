@@ -102,7 +102,10 @@ body > * { position: relative; z-index: 1; }
 }
 .brand span { color: var(--dim); font-weight: 500; }
 
-/* Шапка стала тесной, когда в неё добавились сезон и два адреса:
+/* Всё в шапке одной высоты -- 44px. Поиск был 44, вкладки 45, сезон и
+   иконки 38, и строка читалась как три разные полки.
+
+   Шапка стала тесной, когда в неё добавились сезон и два адреса:
    поиск сжимался до трёх строк. Ниже 160px он не сжимается и
    переносить текст ему нечем, а на узком экране он уходит совсем. */
 .search {
@@ -122,11 +125,17 @@ body > * { position: relative; z-index: 1; }
 }
 
 .tabs { display: flex; gap: 2px; margin-left: auto; }
+/* Полоса доски раньше носила этот же класс и, стоя ниже в файле,
+   вешала на шапку свою нижнюю рамку и margin-bottom: 26px -- из-за чего
+   вкладки шапки одни стояли от самого верха, а не по центру. Теперь она
+   .btabs, и разводить их правилами больше не нужно. Это третий раз, когда
+   общий класс ломал эти две полосы: первый -- querySelector брал шапку
+   вместо доски, второй -- .rec у карточки рекорда и ячейки таблицы. */
 /* Ссылки, а не кнопки: кнопка без обработчика только выглядела кнопкой,
    а по ней кликали. Inline-flex -- чтобы у ссылки работала высота в 44px. */
 .tab {
   position: relative; display: inline-flex; align-items: center;
-  padding: 7px 12px; min-height: 44px;
+  padding: 0 12px; height: 44px;
   border: 0; background: none; color: var(--dim); text-decoration: none;
   font: inherit; font-size: 14px; font-weight: 600;
   border-radius: 8px; cursor: pointer;
@@ -137,23 +146,56 @@ body > * { position: relative; z-index: 1; }
 /* Сезон и два адреса. Иконки без подписи несут aria-label: по картинке
    конверта читатель с экранной читалкой адрес не узнает. */
 .pick { position: relative; display: inline-flex; align-items: center; }
-.pick select {
-  appearance: none; min-height: 38px; padding: 0 30px 0 12px;
-  border: 1px solid var(--line); border-radius: 9px; background: var(--film-1);
+.pick > button {
+  display: inline-flex; align-items: center; gap: 9px;
+  min-height: 44px; padding: 0 11px 0 9px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--film-1);
   color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
   transition: background .16s ease, color .16s ease, border-color .16s ease;
 }
-.pick select:hover { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
-.pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pick::after {
-  content: ""; position: absolute; right: 12px; pointer-events: none;
-  width: 7px; height: 7px; border-right: 1.6px solid var(--faint); border-bottom: 1.6px solid var(--faint);
-  transform: translateY(-2px) rotate(45deg);
+.pick > button:hover { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
+.pick > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick > button img { border-radius: 6px; flex: none; }
+.pick .chev { width: 14px; height: 14px; color: var(--faint); transition: transform .2s ease; }
+.pick > button[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+.pick-list {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+  /* 330px -- ширина, на которой самая длинная пара («2024-25» и «Into The
+     Deep») стоит в одну строку. На 268 обе ломались пополам. */
+  min-width: 330px; margin: 0; padding: 6px; list-style: none;
+  border: 1px solid var(--line-2); border-radius: 13px;
+  /* Почти непрозрачный: сквозь .97 просвечивала карточка лидера, и цифры
+     рейтинга читались поверх названий сезонов. */
+  background: #101213; backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: var(--lift), 0 24px 60px rgba(0, 0, 0, .55);
+  max-height: 70vh; overflow: auto; scrollbar-width: none;
+  animation: drop .18s cubic-bezier(.2,.7,.3,1);
 }
+.pick-list::-webkit-scrollbar { width: 0; }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+.pick-list a {
+  display: flex; align-items: center; gap: 13px;
+  min-height: 52px; padding: 7px 11px; border-radius: 9px;
+  text-decoration: none; color: var(--dim);
+  transition: background .14s ease, color .14s ease;
+}
+.pick-list a:hover { background: var(--film-2); color: var(--ink); }
+.pick-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pick-list img { border-radius: 8px; flex: none; border: 1px solid var(--line); }
+/* Год крупно -- его и ищут; название игры подпись под ним. */
+.pick-list .yr { font-size: 17px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.pick-list .gm { font-size: 12.5px; color: var(--faint); margin-left: auto; white-space: nowrap; flex: none; }
+/* Место под галочку занято всегда -- иначе выбранная строка на 17px
+   длиннее остальных, и весь столбец названий дёргается. */
+.pick-list .tick { width: 17px; height: 17px; flex: none; margin-left: 10px; color: var(--accent); opacity: 0; }
+.pick-list [aria-checked="true"] { color: var(--ink); background: var(--film-2); }
+.pick-list [aria-checked="true"] .tick { opacity: 1; }
+
 .ico {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 38px; height: 38px; flex: none;
-  border: 1px solid var(--line); border-radius: 9px; background: var(--film-1);
+  width: 44px; height: 44px; flex: none;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--film-1);
   color: var(--dim); transition: background .16s ease, color .16s ease, border-color .16s ease;
 }
 .ico:hover { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
@@ -531,21 +573,21 @@ a.nm:focus-visible, a.nm-s:focus-visible { outline: 2px solid var(--accent); out
  * put behind the other two: advancement for this season has not been
  * awarded yet, and a tab that opens on nothing is worse than no tab.
  */
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 26px; }
-.tabs button {
+.btabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 26px; }
+.btabs button {
   display: inline-flex; align-items: center; gap: 9px;
   min-height: 46px; padding: 0 16px; margin-bottom: -1px;
   border: 0; border-bottom: 2px solid transparent; background: none;
   color: var(--dim); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
   transition: color .16s ease, border-color .16s ease;
 }
-.tabs button:hover { color: var(--ink); }
-.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.btabs button:hover { color: var(--ink); }
+.btabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 
-.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
-.tabs svg { width: 16px; height: 16px; flex: none; color: var(--faint); }
-.tabs button[aria-selected="true"] svg { color: var(--accent); }
-@media (max-width: 560px) { .tabs button { padding: 0 11px; font-size: 14px; } .tabs svg { display: none; } }
+.btabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
+.btabs svg { width: 16px; height: 16px; flex: none; color: var(--faint); }
+.btabs button[aria-selected="true"] svg { color: var(--accent); }
+@media (max-width: 560px) { .btabs button { padding: 0 11px; font-size: 14px; } .btabs svg { display: none; } }
 
 /* Матч -- это счёт и те, кто его взял.
  *
@@ -806,19 +848,82 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <!-- Сезон, и два адреса, по которым сайту пишут. Селектор ведёт на
          сам сайт: у концепта данные только за 2026, и делать вид, что
          он умеет больше, незачем. -->
-    <label class="pick">
-      <span class="sr">Season</span>
-      <select id="season">
-        <option value="2026" selected>2026-27 &middot; BioBuzz</option>
-        <option value="2025">2025-26 &middot; Decode</option>
-        <option value="2024">2024-25 &middot; Into The Deep</option>
-        <option value="2023">2023-24 &middot; Centerstage</option>
-        <option value="2022">2022-23 &middot; Power Play</option>
-        <option value="2021">2021-22 &middot; Freight Frenzy</option>
-        <option value="2020">2020-21 &middot; Ultimate Goal</option>
-        <option value="2019">2019-20 &middot; Skystone</option>
-      </select>
-    </label>
+    <!-- Свой список, а не <select>: системный выпадающий рисуется
+         средствами ОС -- белый на белом, своим шрифтом, и логотип сезона
+         в него не положить. -->
+    <div class="pick">
+      <button type="button" id="pick-b" aria-haspopup="true" aria-expanded="false" aria-label="Season">
+        <img src="/seasons/2026.png" alt="" width="22" height="22">
+        <span>2026-27</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </button>
+      <ul class="pick-list" id="pick-l" role="menu" hidden>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="true" href="/en/2026/rating">
+            <img src="/seasons/2026.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2026-27</span>
+            <span class="gm">BioBuzz</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="false" href="/en/2025/rating">
+            <img src="/seasons/2025.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2025-26</span>
+            <span class="gm">Decode</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="false" href="/en/2024/rating">
+            <img src="/seasons/2024.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2024-25</span>
+            <span class="gm">Into The Deep</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="false" href="/en/2023/rating">
+            <img src="/seasons/2023.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2023-24</span>
+            <span class="gm">Centerstage</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="false" href="/en/2022/rating">
+            <img src="/seasons/2022.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2022-23</span>
+            <span class="gm">Power Play</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="false" href="/en/2021/rating">
+            <img src="/seasons/2021.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2021-22</span>
+            <span class="gm">Freight Frenzy</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="false" href="/en/2020/rating">
+            <img src="/seasons/2020.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2020-21</span>
+            <span class="gm">Ultimate Goal</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+        <li role="none">
+          <a role="menuitemradio" aria-checked="false" href="/en/2019/rating">
+            <img src="/seasons/2019.png" alt="" width="34" height="34" loading="lazy">
+            <span class="yr">2019-20</span>
+            <span class="gm">Skystone</span>
+            <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+          </a>
+        </li>
+      </ul>
+    </div>
 
     <a class="ico" href="https://www.instagram.com/ftcanalytics/" target="_blank" rel="noopener noreferrer" aria-label="FTC Analytics on Instagram">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -937,7 +1042,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   </section>
 
   <section class="wrap sec" id="board">
-    <div class="tabs" id="board-tabs" role="tablist" aria-label="What to rank">
+    <div class="btabs" id="board-tabs" role="tablist" aria-label="What to rank">
       <button type="button" role="tab" id="t-teams" aria-selected="true" aria-controls="p-teams" data-tab="teams">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
@@ -1345,9 +1450,24 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     next.focus(); next.click(); e.preventDefault();
   });
 
-  /* Другой сезон -- это сам сайт: у концепта данные только за 2026. */
-  document.getElementById('season').addEventListener('change', (e) => {
-    location.href = `/en/${e.target.value}/rating`;
+  /* Список сезонов. Закрывается по клику мимо, по Escape и по уходу
+     фокуса -- открытое меню, которое не закрывается, ловушка. */
+  const pickB = document.getElementById('pick-b'), pickL = document.getElementById('pick-l');
+  const shut = () => { pickL.hidden = true; pickB.setAttribute('aria-expanded', 'false'); };
+  pickB.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = pickL.hidden;
+    pickL.hidden = !open;
+    pickB.setAttribute('aria-expanded', String(open));
+    if (open) pickL.querySelector('[aria-checked="true"]')?.focus();
+  });
+  document.addEventListener('click', (e) => { if (!pickL.hidden && !pickL.contains(e.target)) shut(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pickL.hidden) { shut(); pickB.focus(); } });
+  pickL.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const all = [...pickL.querySelectorAll('a')];
+    const next = all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length];
+    next.focus(); e.preventDefault();
   });
 
   /* Навигация отмечает тот раздел, который сейчас на экране. */

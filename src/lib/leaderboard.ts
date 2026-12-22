@@ -34,6 +34,16 @@ export interface TeamRecordRow {
   npOpr: number | null;
   autoOpr: number | null;
   dcOpr: number | null;
+  /**
+   * Ручное управление и финал матча по отдельности.
+   *
+   * `dcOpr` складывает их в одно число, и до сих пор этого хватало. Новой
+   * странице рейтинга нужны три фазы врозь -- полоса под каждой командой
+   * показывает, из чего её OPR сложился, а слитая пара этого не говорит.
+   * В `season_team_stats` они и так лежат раздельно.
+   */
+  teleOpr: number | null;
+  endgameOpr: number | null;
   /** Сколько набирал соперник при этой команде. Меньше -- лучше. */
   dpr: number | null;
   /** Вклад в разрыв по счёту: `totalOpr - dpr`. */
@@ -211,6 +221,8 @@ export async function getTeamRecords({
       npOpr: row.npOpr,
       autoOpr: row.autoOpr,
       dcOpr: row.dcOpr,
+      teleOpr: row.teleOpr,
+      endgameOpr: row.endgameOpr,
       dpr: row.dpr,
       ccwm: row.ccwm,
       epa: row.epa,
