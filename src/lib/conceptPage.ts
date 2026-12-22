@@ -117,39 +117,37 @@ function leadCard(D: ConceptData): string {
     ? `<img src="${D.leader.photo}" alt="Team ${t.n}'s robot" width="1440" height="1440">`
     // Фото нет -- крупно эмблема команды, а не чужой робот.
     : `<img src="${logo(t.n, t.lg)}" alt="${esc(t.m)} team logo" width="240" height="240" style="object-fit:contain;padding:18%;background:rgba(255,255,255,.04)">`;
+  const igIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect><circle cx="12" cy="12" r="4.2"></circle><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle></svg>';
   const ig = D.leader?.instagram
-    ? `<a class="ig" href="${esc(D.leader.instagram)}" target="_blank" rel="noopener noreferrer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect><circle cx="12" cy="12" r="4.2"></circle><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle></svg>
-        ${esc(t.m)} on Instagram<span class="go" aria-hidden="true">&#8599;</span></a>`
-    : `<a class="ig" href="/en/${D.season}/teams/${t.n}">${esc(t.m)}&rsquo;s season<span class="go" aria-hidden="true">&rarr;</span></a>`;
-  const foot = [t.mx != null ? `Best match ${t.mx}` : '', t.avg != null ? `average ${t.avg}` : '', `record <b style="color:var(--good)">${record}</b>`]
-    .filter(Boolean).join(' &middot; ');
-  return `<div class="lead-card">
-          <div class="lead-head">
-            <div>
-              <div class="lead-top">
-                <span class="lead-crest"><img src="${logo(t.n, t.lg)}" alt="${esc(t.m)} team logo" width="46" height="46"></span>
-                <p class="lead-rank">#1 in world</p>
-              </div>
-              <div class="lead-name">${esc(t.m)}</div>
-              <div class="lead-no">Team ${t.n}${where ? ` &middot; ${esc(where)}` : ''}</div>
+    ? `<a class="ig" href="${esc(D.leader.instagram)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t.m)} on Instagram">${igIcon}</a>`
+    : '';
+  const stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  const stats = [stat('Record', `<b style="color:var(--good)">${record}</b>`),
+    t.mx != null ? stat('Best match', String(t.mx)) : '', t.avg != null ? stat('Average', String(t.avg)) : ''].join('');
+  // Карточка вокруг фото робота: фото сверху во всю ширину, под ним цифры.
+  return `<article class="lead-card">
+          <div class="lead-shot">${shot}<span class="lead-rank">#1 in world</span>${ig}</div>
+          <div class="lead-body">
+            <div class="lead-top">
+              <span class="lead-crest"><img src="${logo(t.n, t.lg)}" alt="${esc(t.m)} team logo" width="46" height="46"></span>
+              <div><a class="lead-name" href="/en/${D.season}/teams/${t.n}">${esc(t.m)}</a>
+              <div class="lead-no">${t.n}${where ? ` &middot; ${esc(where)}` : ''}</div></div>
             </div>
-            <div class="lead-shot">${shot}</div>
+            <div class="lead-figure"><span class="v" data-count="${t.np}" data-dec="1">${t.np.toFixed(1)}</span><span class="k">npOPR</span></div>
+            <div class="stack" role="img" aria-label="Penalty-free OPR by phase: autonomous ${t.au}, driver-controlled ${t.te}, endgame ${t.en}">
+              <i class="grow" style="background:var(--s-auto)" data-w="${pct(t.au)}"></i>
+              <i class="grow" style="background:var(--s-tele)" data-w="${pct(t.te)}"></i>
+              <i class="grow" style="background:var(--s-end)" data-w="${pct(t.en)}"></i>
+            </div>
+            <div class="legend">
+              <span><i class="sw" style="background:var(--s-auto)"></i>Auto <b>${t.au}</b></span>
+              <span><i class="sw" style="background:var(--s-tele)"></i>TeleOp <b>${t.te}</b></span>
+              <span><i class="sw" style="background:var(--s-end)"></i>Endgame <b>${t.en}</b></span>
+            </div>
+            <dl class="lead-stats">${stats}</dl>
+            <p class="lead-foot">${esc(t.ev)}${t.ed ? ` &middot; ${esc(longDate(t.ed))}` : ''}</p>
           </div>
-          <div class="lead-figure"><span class="v" data-count="${t.np}" data-dec="1">${t.np.toFixed(1)}</span><span class="k">npOPR</span></div>
-          <div class="stack" role="img" aria-label="Penalty-free OPR by phase: autonomous ${t.au}, driver-controlled ${t.te}, endgame ${t.en}">
-            <i class="grow" style="background:var(--s-auto)" data-w="${pct(t.au)}"></i>
-            <i class="grow" style="background:var(--s-tele)" data-w="${pct(t.te)}"></i>
-            <i class="grow" style="background:var(--s-end)" data-w="${pct(t.en)}"></i>
-          </div>
-          <div class="legend">
-            <span><i class="sw" style="background:var(--s-auto)"></i>Auto <b>${t.au}</b></span>
-            <span><i class="sw" style="background:var(--s-tele)"></i>TeleOp <b>${t.te}</b></span>
-            <span><i class="sw" style="background:var(--s-end)"></i>Endgame <b>${t.en}</b></span>
-          </div>
-          <p class="lead-foot">${foot}<br>${esc(t.ev)}${t.ed ? `, ${esc(longDate(t.ed))}` : ''}</p>
-          ${ig}
-        </div>`;
+        </article>`;
 }
 
 function countryRows(D: ConceptData): string {
