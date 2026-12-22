@@ -134,6 +134,13 @@ export function middleware(request: NextRequest): NextResponse {
     return NextResponse.redirect(url);
   }
 
+  // Концепт страницы турниров: старая страница на этом адресе -- React, рядом с ней route.ts не положить.
+  if (/^\/[a-z]{2}\/\d{4}\/events$/.test(path) && request.nextUrl.searchParams.has('concept')) {
+    const url = request.nextUrl.clone();
+    url.pathname = `${path}-concept`;
+    return NextResponse.rewrite(url);
+  }
+
   const response = NextResponse.next({ request: { headers: request.headers } });
 
   /**

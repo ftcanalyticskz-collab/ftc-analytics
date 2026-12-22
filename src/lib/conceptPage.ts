@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { loadSeasonEvents } from './eventList';
+import { eventTypeLabel } from './eventTypes';
+import { countryCode } from './flags';
 import { getConceptCountries, getConceptData, getConceptTeam, type ConceptData } from './conceptData';
 import { SEASONS, seasonInfo } from './seasons';
 
@@ -186,6 +189,58 @@ function leadCard(D: ConceptData): string {
 }
 
 
+
+/**
+ * Турниры сезона (концепт): календарь по неделям, фильтры и пять вкладок. Весь сезон
+ * уходит в страницу одним списком, поэтому фильтры отвечают сразу, без запросов.
+ */
+export async function renderEvents(season: number): Promise<string> {
+  load();
+  const info = seasonInfo(season);
+  const list = await loadSeasonEvents(season).catch(() => null);
+  const fill: Record<string, string> = {
+    TITLE: esc(`FTC Analytics — ${info.game} ${info.years} events`),
+    DESC: esc(`Every FIRST Tech Challenge event of the ${info.years} season: live, upcoming and finished, by country, region and type.`),
+    PICK: pick(season, 'events'), SEASON: String(season),
+  };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  const head = t.slice(0, t.indexOf('<main id="main">')).replace(/(<a class="tab" href="[^"]*#events")/, '$1 aria-current="page"');
+  const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
+  const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
+  const rows = (list ?? []).map((e) => ({ k: e.code, n: e.name, t: e.type ? eventTypeLabel(e.type) : '', ch: /championship/i.test(e.type ?? ''),
+    a: e.start, b: e.end, ci: e.city, s: e.state, co: e.country, c: countryCode(e.country)?.toLowerCase() ?? null, v: e.activity }));
+  const where = new Set(rows.map((r) => r.co).filter(Boolean)).size;
+  const tab = (k: string, label: string) => `<button type="button" role="tab" data-v="${k}" aria-selected="false" aria-controls="ev-list" tabindex="-1"><b>0</b><span>${label}</span></button>`;
+  const sel = (id: string, label: string) => `<label class="fsel"><span>${label}</span><select id="${id}" aria-label="${label}"></select></label>`;
+  const body = rows.length ? `
+    <section class="wrap evp">
+      <h1>Events</h1>
+      <p class="lede">${n0(rows.length)} events in ${where} countries on the ${esc(info.years)} calendar.</p>
+      <div class="fbar" role="group" aria-label="Filters">
+        ${sel('ev-season', 'Season')}${sel('ev-co', 'Country')}${sel('ev-st', 'State or region')}${sel('ev-ty', 'Event type')}
+        <label class="fsel" for="ev-q"><span>Event</span><span class="fsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+          <input id="ev-q" type="search" placeholder="Name, code or city" autocomplete="off"></span></label>
+      </div>
+      <div class="ev-cal"><div class="ev-weeks" id="ev-weeks" role="group" aria-label="Events by week. Pick a week to show only its events."></div><div class="ev-months" id="ev-months" aria-hidden="true"></div></div>
+      <div class="ev-tabs" id="ev-tabs" role="tablist" aria-label="Which events">${tab('all', 'All events')}${tab('completed', 'Finished')}${tab('live', 'Live now')}${tab('upcoming', 'Upcoming')}${tab('ch', 'Championships')}</div>
+      <div id="ev-list" role="tabpanel">
+        <div class="sec-head"><h2 id="ev-h"></h2><span class="rule"></span><button class="fclear" id="ev-clear" type="button" hidden>Clear filters</button><span class="note" id="ev-n" aria-live="polite"></span></div>
+        <div class="ev-head" aria-hidden="true"><span>Date</span><span>Event</span><span>Type</span><span>Location</span><span>Status</span></div>
+        <div class="ev-rows" id="ev-rows"></div>
+        <nav class="pager" id="ev-pager" aria-label="Event pages">
+          <button type="button" data-go="first" aria-label="First page">&laquo;</button><button type="button" data-go="prev" aria-label="Previous page">&larr;</button>
+          <span class="pager-at">Page <b id="ev-pg">1</b> / <span id="ev-pgs">1</span></span>
+          <button type="button" data-go="next" aria-label="Next page">&rarr;</button><button type="button" data-go="last" aria-label="Last page">&raquo;</button>
+        </nav>
+      </div>
+      <script type="application/json" id="ev-data">${JSON.stringify({ season, rows, seasons: SEASONS.map((x) => ({ y: x.season, t: `${x.years} ${x.game}`, l: x.logo })) }).replace(/</g, '\\u003c')}</script>
+    </section>` : `<section class="wrap evp"><h1>Events</h1><p class="lede">${list ? 'FIRST has not published events for this season.' : 'The FIRST event list is not answering. Reload the page in a minute.'}</p></section>`;
+  return `${head}<main id="main">${body}${footer}</main>
+${shared}
+${rows.length ? '<script type="module" src="/ui3/events.js"></script>' : ''}
+</body>
+</html>`;
+}
 
 /**
  * Страница Countries в том же дизайне: шапка, поиск и меню сезонов -- из
@@ -534,14 +589,29 @@ ${shared}
 </body>
 </html>`;
   if (!concept) return page;
-  // Поле BioBuzz -- поле сезона 2026-27: каркасом на фоне шапки профиля, только в этом сезоне.
-  const field = season === 2026 ? (t.match(/<!--FIELD-->[\s\S]*?<!--\/FIELD-->/)?.[0] ?? '') : '';
+  // Плей-офф в базе лежит отдельно от квалификации: рекорд и процент побед концепт считает по обоим.
+  const po = P.events.flatMap((e) => e.matches).filter((m) => m.no.startsWith('P') && m.res);
+  const won = (x: string) => po.filter((m) => m.res === x).length;
+  const [pw, pl, pt2] = [won('W'), won('L'), won('T')];
+  const wlt = (w: number, l: number, ti: number) => `${w}&ndash;${l}${ti ? `&ndash;${ti}` : ''}`;
+  const all = r ? games + po.length : 0;
+  const both = r && games ? [
+    stat('Record', `<span style="color:${r.l + pl === 0 ? 'var(--good)' : 'var(--ink)'}">${wlt(r.w + pw, r.l + pl, r.t + pt2)}</span>`, `${wlt(r.w, r.l, r.t)} qual, ${po.length ? wlt(pw, pl, pt2) : 'no'} playoff`),
+    stat('Win rate', `${Math.round(((r.w + pw) / all) * 100)}%`, `of ${all} matches`)] : null;
+  const run = P.events.filter((e) => e.matches.length).map((e) => ({ name: e.name, np: e.np,
+    ms: e.matches.map((m) => ({ no: m.no, side: m.side, p: m.tot, o: m.opp, r: m.res, ec: m.ec, key: m.key })) }));
+  const seasonRun = run.length ? `<section class="wrap tp-sec" id="s3-sec">
+      <div class="sec-head"><h2>Match by match</h2><span class="rule"></span><span class="note">Final scores. Pick a bar for the breakdown.</span></div>
+      <div class="s3" id="s3"></div>
+      <p class="s3-key"><span><i style="background:#eb6263"></i>Played on red</span><span><i style="background:#4b8df0"></i>Played on blue</span><span><i style="background:#7a4041"></i><i style="background:#2c4a78"></i>Lost</span><span><i style="background:#4a4f57"></i>Opponent</span></p>
+      <script type="application/json" id="s3-data">${JSON.stringify(run).replace(/</g, '\\u003c')}</script>
+    </section>
+    ` : '';
   // Концепт: тот же профиль, честный пустой сезон и плашка; вид -- правила html.concept в шаблоне.
   return page
-    .replace('<section class="tp-o">', `<section class="tp-o">${field ? '<canvas id="field" aria-hidden="true"></canvas>' : ''}`)
-    .replace('</body>', `${field}</body>`)
-    .replace('<html lang="en"', '<html lang="en" class="concept"')
-    .replace('<main id="main">', `<main id="main"><div class="cc-ban"><b>CONCEPT</b> Team page on the new front-page system. <a href="/en/${season}/teams/${team}">Open the current page</a></div>`)
+    .replace(both ? stat('Record', `<span style="color:${r!.l === 0 && games ? 'var(--good)' : 'var(--ink)'}">${wlt(r!.w, r!.l, r!.t)}</span>`, 'qualification') : '\0', both?.[0] ?? '')
+    .replace(both ? stat('Win rate', `${Math.round((r!.w / games) * 100)}%`, `of ${games} qualification`) : '\0', both?.[1] ?? '')
+    .replace(/(<section class="wrap tp-sec">\s*<div class="sec-head"><h2>Events this season)/, (m) => seasonRun + m)
     .replace('<p class="le-h">No scored match yet</p>', '<p class="le-h">No match data yet</p>')
     .replace(`${esc(P.m)} has not played a scored match this season.`, `FIRST lists ${P.apiEvents.length || P.events.length} events for ${esc(P.m)} this season; results are not loaded yet.`)
     .replace('Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.', 'Match results are not loaded yet. Events and awards below come from FIRST.');

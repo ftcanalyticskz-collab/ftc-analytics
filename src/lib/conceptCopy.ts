@@ -33,6 +33,8 @@ const RATING: Pair[] = [
   ['the total counts every place the national championship holds.', 'the total is every place at the national championship.'],
   ['</svg>Qualified: Worlds', '</svg>Worlds'],
   ['</svg>Qualified: Nationals', '</svg>Nationals'],
+  ['<div><dt>Record</dt>', '<div><dt>Qual record</dt>'],
+  ['role="button">Record<span', 'role="button">Qual record<span'],
   ['Events that will hand out the remaining seats, soonest first.', 'Events still to award seats, soonest first.'],
   ["n: `Read from ${D.teams.toLocaleString('en-US')} teams and ${D.alliances.toLocaleString('en-US')} alliance-matches`", "n: `${D.teams.toLocaleString('en-US')} teams \u00b7 ${D.alliances.toLocaleString('en-US')} alliance scores`"],
   ["'Season bests, with the teams closest behind.'", "'The leaders, with the teams closest behind.'"],
@@ -54,9 +56,38 @@ function swap(html: string, pairs: Pair[]): string {
   return html;
 }
 
-export function conceptify(html: string, page: 'rating' | 'team'): string {
-  let out = html.replace(/<html([^>]*)>/, (m, a: string) => (/class=/.test(a) ? m.replace(/class="/, 'class="concept ') : `<html${a} class="concept">`));
+type Page = 'rating' | 'team' | 'countries' | 'events';
+
+const HEAD = `<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/ui3/concept.css">
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+</head>`;
+const NOTE: Record<Exclude<Page, 'rating'>, string> = {
+  team: 'Match by match in 3D, and a record that counts playoffs.',
+  countries: 'A 3D globe and a flat map, both in flag colours.',
+  events: 'The new events page.',
+};
+
+export function conceptify(html: string, page: Page): string {
+  let out = html
+    .replace(/<html([^>]*)>/, `<html$1 class="concept" data-page="${page}">`)
+    .replace('</head>', HEAD)
+    // 3D-поля в концепте нет: на его месте карта мира.
+    .replace(/<!--FIELD-->[\s\S]*?<!--\/FIELD-->/, '')
+    .replace('<canvas id="field" aria-hidden="true"></canvas>', '<div class="hero3" id="hero3"></div>')
+    .replace(/<p class="eyebrow">[\s\S]*?<\/p>/, '')
+    .replace(/(href="\/en\/\d+)\/rating#events"/g, '$1/events"')
+    .replace('</body>', '<script type="module" src="/ui3/main.js"></script></body>');
+  // Поиск стоит после разделов: порядок в разметке тот же, что на экране.
+  const find = out.match(/ {4}<div class="search" id="hfind"[\s\S]*?(?= {4}<button class="menu-b")/)?.[0];
+  if (find) out = out.replace(find, '').replace(/(<nav class="tabs" id="menu-p"[\s\S]*?<\/nav>)/, (nav) => `${nav}\n<div class="bar-r">${find}`)
+    .replace(/<\/div>\s*<\/header>/, '</div></div></header>');
+  if (page !== 'rating') {
+    out = out.replace('<main id="main">', `<main id="main"><div class="cc-ban"><b>Concept</b> ${NOTE[page]} <a class="cc-live" href="?">Open the current page</a></div>`);
+  }
   out = swap(out, COMMON);
-  out = swap(out, page === 'rating' ? RATING : TEAM);
+  if (page === 'rating') out = swap(out, RATING);
+  if (page === 'team') out = swap(out, TEAM);
   return out;
 }

@@ -51,7 +51,7 @@ export interface ConceptData {
   rec: { wins: ConceptRecord[]; auto: ConceptRecord[]; avg: ConceptRecord[] };
   latest: { d: string; e: string; c: string | null; n: number; m: string; o: number }[];
   pulse: [string, number][];
-  countries: { name: string; teams: number }[];
+  countries: { name: string; teams: number; c: string | null }[];
   leader: {
     photo: string | null; instagram: string | null;
     winRate: [number, number][]; awards: [number, number][];
@@ -177,7 +177,7 @@ async function build(season: number): Promise<ConceptData> {
         WHERE season = $1 AND "eventEnd" IS NOT NULL GROUP BY "eventEnd" ORDER BY "eventEnd" DESC LIMIT 10`, season),
     q(`SELECT country, COUNT(DISTINCT "teamNumber") n FROM season_team_stats
         WHERE season = $1 AND country IS NOT NULL AND "npOpr" IS NOT NULL
-        GROUP BY country ORDER BY n DESC LIMIT 8`, season),
+        GROUP BY country ORDER BY n DESC`, season),
     // Эти два идут через API FIRST и на холодную могут считаться минуту.
     // Страница ждёт их три секунды; досчитанное ляжет в кэш к следующему
     // заходу. Места на Houston -- только у текущего сезона.
@@ -223,7 +223,7 @@ async function build(season: number): Promise<ConceptData> {
       const sameMonth = i > 0 && String(all[i - 1].d).split('-')[1] === mo;
       return [sameMonth ? String(+d) : `${+d} ${MON[+mo - 1]}`, num(p.n)];
     }),
-    countries: countries.map((c) => ({ name: COUNTRY_NAME[String(c.country)] ?? String(c.country), teams: num(c.n) })),
+    countries: countries.map((c) => ({ name: COUNTRY_NAME[String(c.country)] ?? String(c.country), teams: num(c.n), c: flag(String(c.country)) })),
     leader: lead ? {
       photo: robotPhoto(lead.n), instagram: teamInstagram(lead.n),
       ...history,
