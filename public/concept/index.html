@@ -132,15 +132,39 @@ body > * { position: relative; z-index: 1; }
 /* ==================================================================== *
  * The opening
  * ==================================================================== */
-.open { position: relative; padding: 72px 0 60px; border-bottom: 1px solid var(--line); overflow: hidden; }
-/* One soft bloom, where the eye is meant to land. The only light on the page. */
+.open { position: relative; padding: 72px 0 34px; border-bottom: 1px solid var(--line); overflow: hidden; }
+/* The actual BioBuzz field behind the opening.
+ *
+ * Not a stock robot and not a texture: this is the project's own 3D model
+ * of the 2026-27 field, the one every team on this page is scored on. It
+ * is the page's single effect. It eases into place once on load and then
+ * rests -- a field turning forever behind a table of numbers is a thing to
+ * read past, not a thing to read, and anything still moving after five
+ * seconds would owe the reader a pause button.
+ *
+ * A scrim runs over it so the type keeps its contrast, and the renderer is
+ * torn down when the section leaves the screen.
+ */
+#field {
+  position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%;
+  display: block; pointer-events: none; opacity: 0;
+  transition: opacity 1.1s ease;
+}
+#field.on { opacity: .92; }
+.open::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--canvas) 0%, rgba(8,9,10,.9) 26%, rgba(8,9,10,.42) 52%, rgba(8,9,10,.12) 100%),
+    linear-gradient(0deg, var(--canvas) 0%, rgba(8,9,10,.1) 46%, rgba(8,9,10,.5) 100%);
+}
+/* One soft bloom over the photograph, where the eye is meant to land. */
 .open::after {
-  content: ""; position: absolute; z-index: 0;
+  content: ""; position: absolute; z-index: 2;
   right: -6%; top: -34%; width: 720px; height: 720px;
   background: radial-gradient(circle, rgba(235,98,99,.10) 0%, rgba(235,98,99,.034) 38%, transparent 68%);
   pointer-events: none;
 }
-.open > .wrap { position: relative; z-index: 1; }
+.open > .wrap { position: relative; z-index: 3; }
 
 .eyebrow {
   display: inline-flex; align-items: center; gap: 9px; margin: 0;
@@ -153,7 +177,34 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
 
 .open-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,400px); gap: 56px; align-items: end; }
 
-.lead-card { border: 1px solid var(--line); border-radius: 16px; background: var(--film-1); box-shadow: var(--lift); padding: 22px; }
+/* Over a photograph a translucent film is not enough: the card is given a
+   near-opaque ground of its own, and blurs what is behind it, so the
+   figures never sit on a bright part of the picture. */
+.lead-card {
+  position: relative; z-index: 1;
+  border: 1px solid var(--line-2); border-radius: 16px;
+  background: rgba(14, 16, 17, .82);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: var(--lift), 0 24px 60px rgba(0, 0, 0, .45);
+  padding: 22px;
+}
+.lead-top { display: flex; align-items: center; gap: 12px; }
+.lead-crest {
+  width: 46px; height: 46px; flex: none; border-radius: 11px; overflow: hidden;
+  border: 1px solid var(--line-2); background: var(--film-2);
+}
+.lead-crest img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.ig {
+  display: inline-flex; align-items: center; gap: 7px; margin-top: 12px;
+  min-height: 44px; padding: 0 12px 0 11px;
+  border: 1px solid var(--line-2); border-radius: 10px; background: var(--film-2);
+  color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.ig:hover { background: var(--film-3); color: var(--ink); border-color: rgba(255,255,255,.2); }
+.ig svg { width: 15px; height: 15px; flex: none; }
+.ig .go { margin-left: 2px; color: var(--faint); }
 .lead-rank { margin: 0; display: inline-flex; align-items: center; gap: 7px;
   font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; color: var(--accent); }
 .lead-name { margin-top: 13px; font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
@@ -196,6 +247,66 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
 .sec-head .rule { flex: 1; height: 1px; background: var(--line); }
 .sec-head .note { font-size: 13px; color: var(--faint); white-space: nowrap; }
 
+
+/* ==================================================================== *
+ * Houston, the season before.
+ *
+ * The eighteen teams that took a division's Inspire Award or won its
+ * final at the FIRST Championship in Houston, from FIRST's own award
+ * records. Each is shown by its own emblem -- there are no photographs
+ * of these teams here, and a stock picture standing in for one would be
+ * a lie about who is in the frame.
+ *
+ * It runs, so it needs a pause: anything moving for longer than a few
+ * seconds owes the reader a way to stop it. It also stops on hover, on
+ * focus, and under reduced motion.
+ * ==================================================================== */
+.ticker { position: relative; z-index: 3; margin-top: 46px;
+  border-top: 1px solid var(--line); padding-top: 16px; }
+.tick-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.tick-head h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+.tick-head .sub { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+.tick-head .sp { flex: 1; }
+.hold {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 11px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--film-1);
+  color: var(--dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.hold:hover { background: var(--film-3); color: var(--ink); border-color: var(--line-2); }
+
+.tick-win { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.tick-run { display: flex; gap: 10px; width: max-content; animation: roll 62s linear infinite; }
+.tick-win:hover .tick-run, .tick-win:focus-within .tick-run, .ticker[data-hold] .tick-run { animation-play-state: paused; }
+@keyframes roll { to { transform: translateX(-50%); } }
+
+.chip { display: flex; align-items: center; gap: 10px; flex: none;
+  padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 11px;
+  background: rgba(14,16,17,.72); backdrop-filter: blur(10px);
+  transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.chip:hover { border-color: var(--line-2); background: rgba(20,23,24,.9); transform: translateY(-2px); }
+.chip .cr { width: 32px; height: 32px; flex: none; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--film-2); }
+.chip .cr img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.chip .cr.mono { display: grid; place-items: center; font-family: var(--mono); font-size: 10px;
+  font-weight: 700; color: var(--faint); }
+.chip .nm { font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.chip .un { display: flex; align-items: center; gap: 5px; margin-top: 2px;
+  font-family: var(--mono); font-size: 11px; color: var(--faint); white-space: nowrap; }
+.chip .un img { width: 14px; height: auto; border-radius: 2px; display: block; }
+.chip .aw { margin-left: 2px; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.chip .aw.i { color: #f0d08a; background: rgba(240,208,138,.1); }
+.chip .aw.w { color: var(--accent); background: rgba(235,98,99,.11); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tick-run { animation: none; }
+  .tick-win { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+}
+@media (max-width: 700px) { .ticker { margin-top: 40px; } .tick-head .sub { display: none; } }
+
 /* ==================================================================== *
  * The table: rows on the canvas, not in a box.
  * ==================================================================== */
@@ -210,6 +321,48 @@ thead th.r { text-align: right; }
 tbody td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tbody tr { transition: background .16s ease; }
 tbody tr:hover { background: var(--film-1); }
+
+/* Sortable columns.
+ *
+ * Both of the sites this borrows from -- a ranking site and a Dota statistics
+ * site -- put every measure in its own sortable column rather than asking the
+ * reader to take one ordering on trust. The rank number stays the world rank
+ * whatever the sort, so a team that leads the autonomous column is still shown
+ * as fourteenth in the world, which is what it is. */
+thead th.s { cursor: pointer; user-select: none; transition: color .15s ease; }
+thead th.s:hover { color: var(--muted); }
+thead th.s:focus-visible { color: var(--ink); }
+thead th .ar { display: inline-block; width: 9px; margin-left: 3px; opacity: 0; transition: opacity .15s ease; }
+thead th[aria-sort] { color: var(--ink); }
+thead th[aria-sort] .ar { opacity: 1; }
+
+/* The number and its bar in one cell, as a ranking site draws it: the bar is
+   read against the column's own best, so columns never imply each other. */
+.num { text-align: right; width: 86px; white-space: nowrap; }
+.num b { font-family: var(--mono); font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.num .rule { margin-top: 5px; height: 2px; border-radius: 2px; background: var(--film-2); overflow: hidden; }
+.num .rule i { display: block; height: 100%; width: 0; border-radius: 2px; }
+.num.lead b { color: var(--ink); }
+.num.pale b { color: var(--muted); font-size: 13.5px; }
+
+.crest { width: 30px; height: 30px; flex: none; border-radius: 7px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--film-2); }
+.crest img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.crest.mono { display: grid; place-items: center; font-family: var(--mono); font-size: 11px;
+  font-weight: 700; color: var(--faint); }
+.team-cell { display: flex; align-items: center; gap: 11px; }
+
+.tools { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.find { flex: 1; max-width: 300px; display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--film-1); transition: border-color .16s ease, background .16s ease; }
+.find:focus-within { border-color: var(--line-2); background: var(--film-2); }
+.find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink);
+  font: inherit; font-size: 13.5px; outline: none; }
+.find input::placeholder { color: var(--faint); }
+.find svg { width: 14px; height: 14px; flex: none; color: var(--faint); }
+.count { font-family: var(--mono); font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+.none { padding: 26px 12px; color: var(--dim); font-size: 14px; }
 
 .place { width: 1%; white-space: nowrap; padding-left: 4px;
   font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--faint); }
@@ -373,6 +526,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 <main id="main">
 
   <section class="open">
+    <canvas id="field" aria-hidden="true"></canvas>
     <div class="wrap">
       <div class="open-grid" data-enter>
         <div>
@@ -400,8 +554,13 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         </div>
 
         <div class="lead-card">
-          <p class="lead-rank">First in the world</p>
-          <div class="lead-name">RoboPlayers</div>
+          <div class="lead-top">
+            <span class="lead-crest"><img src="team-18270.jpg" alt="RoboPlayers team logo" width="46" height="46"></span>
+            <div>
+              <p class="lead-rank">First in the world</p>
+              <div class="lead-name">RoboPlayers</div>
+            </div>
+          </div>
           <div class="lead-no">Team 18270 &middot; Irving, Texas</div>
 
           <div class="lead-figure">
@@ -421,6 +580,31 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           </div>
 
           <p class="lead-foot">Best match 242 &middot; average 211 &middot; record <b style="color:var(--good)">5&ndash;0</b><br>NTX Fall Qualifier #4, 5 December 2026</p>
+
+          <!-- Their own account, so their own robot. This page has no
+               photograph of it and does not pretend to: the link is the
+               honest way to show a machine we were not given a picture of. -->
+          <a class="ig" href="https://www.instagram.com/18270_roboplayers/" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect>
+              <circle cx="12" cy="12" r="4.2"></circle>
+              <circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle>
+            </svg>
+            See their robot on Instagram
+            <span class="go" aria-hidden="true">&#8599;</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="ticker" id="tick">
+        <div class="tick-head">
+          <h2>Houston, the season before</h2>
+          <span class="sub">DECODE &middot; FIRST Championship &middot; April 2026</span>
+          <span class="sp"></span>
+          <button class="hold" id="hold" type="button" aria-pressed="false">Pause</button>
+        </div>
+        <div class="tick-win">
+          <ul class="tick-run" id="tickrun"></ul>
         </div>
       </div>
     </div>
@@ -430,23 +614,34 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     <div class="sec-head">
       <h2>World rankings</h2>
       <span class="rule"></span>
-      <span class="note">1&ndash;12 of 6,351</span>
+      <span class="note">Top 30 of 6,351</span>
     </div>
     <div class="with-rail">
     <div class="scroll">
+      <div class="tools">
+        <label class="find">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path>
+          </svg>
+          <input id="find" type="search" placeholder="Filter by team, number or state" aria-label="Filter the table">
+        </label>
+        <span class="count" id="count"></span>
+      </div>
       <table>
         <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">
-          The twelve highest penalty-free OPR figures of the 2026-27 BioBuzz season, with each team&rsquo;s phase split, record and the event the figure comes from.
+          The thirty highest penalty-free OPR figures of the 2026-27 BioBuzz season, with each team&rsquo;s phase split, best match, record and the event the figure comes from. Every measure column can be sorted.
         </caption>
         <thead>
-          <tr>
+          <tr id="head">
             <th>#</th>
             <th>Team</th>
-            <th class="r">npOPR</th>
-            <th>Auto &middot; Driver &middot; End</th>
-            <th class="r">Record</th>
+            <th class="r s" data-k="np" aria-sort="descending" tabindex="0" role="button">npOPR<span class="ar">&#9660;</span></th>
+            <th class="r s" data-k="au" tabindex="0" role="button">Auto<span class="ar">&#9660;</span></th>
+            <th class="r s" data-k="te" tabindex="0" role="button">Driver<span class="ar">&#9660;</span></th>
+            <th class="r s" data-k="en" tabindex="0" role="button">End<span class="ar">&#9660;</span></th>
+            <th class="r s" data-k="mx" tabindex="0" role="button">Best<span class="ar">&#9660;</span></th>
+            <th class="r s" data-k="wr" tabindex="0" role="button">Record<span class="ar">&#9660;</span></th>
             <th>Best event</th>
-            <th class="r">Top</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -533,27 +728,15 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
   <section class="wrap foot">
     <p><b>Every figure on this page is real.</b> Teams, OPR, phase splits, records, events and country counts were read from the project&rsquo;s own database on 21 December 2026, which is filled from FIRST&rsquo;s official event records. Nothing is sampled, rounded for effect or invented.</p>
+    <p>Team 18270&rsquo;s emblem is the team&rsquo;s own, as FIRST publishes it. Behind the opening is FIRST&rsquo;s own model of the 2026-27 BioBuzz field &mdash; the field these teams are scored on, not a stand-in. No picture on this page is presented as a robot it is not: the one place to see team 18270&rsquo;s machine is their own account, and the page links to it rather than inventing one.</p>
     <p>This is a design concept, not the running site. The three data colours were put through the design skill&rsquo;s palette checker against this exact canvas and pass every gate, colour-blind separation included.</p>
   </section>
 
 </main>
 
 <script type="application/json" id="data">
-{
- "top": [
-  {"p":1,"n":18270,"m":"RoboPlayers","c":"USA","s":"TX","o":189.4,"a":50.4,"t":132.8,"e":6.3,"w":5,"l":0,"d":0,"ev":"NTX Fall Qualifier #4","dt":"5 Dec 2026"},
-  {"p":2,"n":30030,"m":"Exodus","c":"USA","s":"TX","o":183.6,"a":53.7,"t":124.5,"e":5.4,"w":10,"l":0,"d":0,"ev":"CTX CARL League Meet 1","dt":"22 Nov 2026"},
-  {"p":3,"n":14906,"m":"Leviathan Robotics","c":"USA","s":"OK","o":172.4,"a":41.4,"t":127.7,"e":3.3,"w":10,"l":0,"d":0,"ev":"Herrington League Meet 3","dt":"5 Dec 2026"},
-  {"p":4,"n":36596,"m":"Horizon","c":"USA","s":"OR","o":171.2,"a":40.1,"t":124.8,"e":6.3,"w":9,"l":1,"d":0,"ev":"Silicon Forest League Meet 2","dt":"12 Dec 2026"},
-  {"p":5,"n":16010,"m":"Astra Machina","c":"USA","s":"NE","o":168.9,"a":41.8,"t":123.8,"e":3.3,"w":5,"l":0,"d":0,"ev":"Creighton Prep Scrimmage","dt":"12 Dec 2026"},
-  {"p":6,"n":23849,"m":"Droid Force","c":"USA","s":"WA","o":164.7,"a":36.3,"t":122.4,"e":5.9,"w":15,"l":0,"d":0,"ev":"Hawking League Tournament","dt":"13 Dec 2026"},
-  {"p":7,"n":28191,"m":"Gamma","c":"Thailand","s":"50","o":164.5,"a":32.1,"t":125.7,"e":6.7,"w":6,"l":0,"d":0,"ev":"Thailand Championship","dt":"11 Dec 2026"},
-  {"p":8,"n":19666,"m":"Forever Knight","c":"China","s":"SH","o":162.8,"a":28.5,"t":129.0,"e":5.2,"w":6,"l":0,"d":0,"ev":"China Shanghai #2 Qualifier","dt":"15 Nov 2026"},
-  {"p":9,"n":19564,"m":"ITKAN Solar","c":"USA","s":"TX","o":152.6,"a":39.0,"t":110.6,"e":3.0,"w":10,"l":0,"d":0,"ev":"NTX I-League Meet #2","dt":"5 Dec 2026"},
-  {"p":10,"n":7759,"m":"Autonomous Prime","c":"USA","s":"WA","o":152.0,"a":38.8,"t":109.9,"e":3.4,"w":10,"l":0,"d":0,"ev":"Bardeen League Meet 2","dt":"21 Nov 2026"},
-  {"p":11,"n":10435,"m":"Circuit Breakers","c":"USA","s":"IA","o":151.5,"a":38.5,"t":108.3,"e":4.7,"w":10,"l":0,"d":0,"ev":"Sunflower Malvern","dt":"19 Dec 2026"},
-  {"p":12,"n":21229,"m":"Quality Control","c":"USA","s":"WA","o":151.1,"a":41.8,"t":103.8,"e":5.5,"w":10,"l":0,"d":0,"ev":"Salk League Meet 1","dt":"31 Oct 2026"}
- ],
+{ "hou": [{"n": 7477, "m": "Super 7", "d": "Edison", "k": "Inspire", "c": "us", "s": "FL", "g": true}, {"n": 19066, "m": "AiCitizens", "d": "Edison", "k": "Alliance captain", "c": "ro", "s": "VN", "g": true}, {"n": 11329, "m": "I.C.E. Robotics", "d": "Edison", "k": "Alliance partner", "c": "us", "s": "IN", "g": true}, {"n": 8565, "m": "TechnicBots", "d": "Franklin", "k": "Inspire", "c": "us", "s": "TX", "g": true}, {"n": 30110, "m": "Coyote", "d": "Franklin", "k": "Alliance captain", "c": "us", "s": "CA", "g": true}, {"n": 18221, "m": "Meta^Infinity", "d": "Franklin", "k": "Alliance partner", "c": "us", "s": "IL", "g": true}, {"n": 6417, "m": "Blu Cru", "d": "Goodall", "k": "Inspire", "c": "us", "s": "MD", "g": false}, {"n": 18270, "m": "RoboPlayers", "d": "Goodall", "k": "Alliance captain", "c": "us", "s": "TX", "g": true}, {"n": 20265, "m": "Heart of RoBots", "d": "Goodall", "k": "Alliance partner", "c": "ro", "s": "BZ", "g": true}, {"n": 9848, "m": "GearView", "d": "Jackson", "k": "Inspire", "c": "us", "s": "NJ", "g": true}, {"n": 11260, "m": "Up-A-Creek Robotics", "d": "Jackson", "k": "Alliance captain", "c": "us", "s": "CO", "g": true}, {"n": 19564, "m": "ITKAN Solar", "d": "Jackson", "k": "Alliance partner", "c": "us", "s": "TX", "g": true}, {"n": 14423, "m": "RoboCorns", "d": "Lovelace", "k": "Inspire", "c": "us", "s": "PA", "g": false}, {"n": 30030, "m": "Exodus", "d": "Lovelace", "k": "Alliance captain", "c": "us", "s": "TX", "g": true}, {"n": 21087, "m": "Velocity", "d": "Lovelace", "k": "Alliance partner", "c": "ro", "s": "BR", "g": true}, {"n": 17792, "m": "Amigos Droids", "d": "Ross", "k": "Inspire", "c": "br", "s": "MG", "g": true}, {"n": 14270, "m": "Quantum Robotics", "d": "Ross", "k": "Alliance captain", "c": "ro", "s": "B", "g": true}, {"n": 3565, "m": "Ghost Robotics", "d": "Ross", "k": "Alliance partner", "c": "us", "s": "MA", "g": true}],
+ "top": [{"r": 1, "n": 18270, "m": "RoboPlayers", "c": "us", "s": "TX", "ct": "Irving", "np": 189.4, "au": 50.4, "te": 132.8, "en": 6.3, "mx": 242, "ev": "NTX Fall Qualifier #4", "ed": "2026-12-05", "w": 11, "l": 0, "t": 0, "e": 2}, {"r": 2, "n": 30030, "m": "Exodus", "c": "us", "s": "TX", "ct": "Austin", "np": 183.6, "au": 53.7, "te": 124.5, "en": 5.4, "mx": 225, "ev": "CTX CARL League Meet 1", "ed": "2026-11-22", "w": 20, "l": 0, "t": 0, "e": 2}, {"r": 3, "n": 14906, "m": "Leviathan Robotics", "c": "us", "s": "OK", "ct": "Tulsa", "np": 172.4, "au": 41.4, "te": 127.7, "en": 3.3, "mx": 258, "ev": "Herrington League Meet 3", "ed": "2026-12-05", "w": 35, "l": 0, "t": 0, "e": 4}, {"r": 4, "n": 36596, "m": "Horizon", "c": "us", "s": "OR", "ct": "Portland", "np": 171.2, "au": 40.1, "te": 124.8, "en": 6.3, "mx": 354, "ev": "Silicon Forest League Meet 2", "ed": "2026-12-12", "w": 18, "l": 2, "t": 0, "e": 2}, {"r": 5, "n": 16010, "m": "Astra Machina", "c": "us", "s": "NE", "ct": "Omaha", "np": 168.9, "au": 41.8, "te": 123.8, "en": 3.3, "mx": 207, "ev": "Creighton Prep Scrimmage", "ed": "2026-12-12", "w": 20, "l": 1, "t": 1, "e": 4}, {"r": 6, "n": 23849, "m": "Droid Force", "c": "us", "s": "WA", "ct": "Kirkland", "np": 164.7, "au": 36.3, "te": 122.4, "en": 5.9, "mx": 222, "ev": "Hawking League Tournament", "ed": "2026-12-13", "w": 38, "l": 2, "t": 0, "e": 4}, {"r": 7, "n": 28191, "m": "Gamma", "c": "th", "s": "50", "ct": "Muang", "np": 164.5, "au": 32.1, "te": 125.7, "en": 6.7, "mx": 285, "ev": "Thailand Championship", "ed": "2026-12-11", "w": 6, "l": 0, "t": 0, "e": 1}, {"r": 8, "n": 19666, "m": "Forever Knight", "c": "cn", "s": "SH", "ct": "Shanghai", "np": 162.8, "au": 28.5, "te": 129, "en": 5.2, "mx": 286, "ev": "China Shanghai #2 Qualifier", "ed": "2026-11-15", "w": 12, "l": 0, "t": 0, "e": 2}, {"r": 9, "n": 19564, "m": "ITKAN Solar", "c": "us", "s": "TX", "ct": "Plano", "np": 152.6, "au": 39, "te": 110.6, "en": 3, "mx": 238, "ev": "NTX I-League Meet #2", "ed": "2026-12-05", "w": 20, "l": 0, "t": 0, "e": 2}, {"r": 10, "n": 7759, "m": "Autonomous Prime", "c": "us", "s": "WA", "ct": "Duvall", "np": 152, "au": 38.8, "te": 109.9, "en": 3.4, "mx": 253, "ev": "Bardeen League Meet 2", "ed": "2026-11-21", "w": 35, "l": 0, "t": 0, "e": 3}, {"r": 11, "n": 10435, "m": "Circuit Breakers", "c": "us", "s": "IA", "ct": "Waukee", "np": 151.5, "au": 38.5, "te": 108.3, "en": 4.7, "mx": 201, "ev": "Sunflower Malvern", "ed": "2026-12-19", "w": 70, "l": 0, "t": 0, "e": 7}, {"r": 12, "n": 21229, "m": "Quality Control", "c": "us", "s": "WA", "ct": "Bellevue", "np": 151.1, "au": 41.8, "te": 103.8, "en": 5.5, "mx": 190, "ev": "Salk League Meet 1", "ed": "2026-10-31", "w": 35, "l": 0, "t": 0, "e": 3}, {"r": 13, "n": 19084, "m": "Zenith", "c": "ro", "s": "B", "ct": "Bucharest", "np": 150.6, "au": 34.1, "te": 112.8, "en": 3.7, "mx": 283, "ev": "Ho Ho Hold My Robot", "ed": "2026-12-20", "w": 30, "l": 0, "t": 0, "e": 4}, {"r": 14, "n": 18438, "m": "Wolfpack Machina ", "c": "us", "s": "MA", "ct": "Beverly", "np": 150.3, "au": 33, "te": 113.3, "en": 4, "mx": 219, "ev": "WNEU Qualifier 1", "ed": "2026-12-13", "w": 6, "l": 0, "t": 0, "e": 1}, {"r": 15, "n": 19091, "m": "The Resistance", "c": "ro", "s": "SB", "ct": "Medias", "np": 149.1, "au": 34.9, "te": 108.3, "en": 5.8, "mx": 213, "ev": "LegacyX League Meet", "ed": "2026-12-19", "w": 30, "l": 0, "t": 0, "e": 3}, {"r": 16, "n": 24070, "m": "TERBO FORGE", "c": "th", "s": "52", "ct": "Muang", "np": 149, "au": 45, "te": 99.7, "en": 4.2, "mx": 285, "ev": "Thailand Championship", "ed": "2026-12-11", "w": 6, "l": 0, "t": 0, "e": 1}, {"r": 17, "n": 4410, "m": "ARC Lightning", "c": "us", "s": "MA", "ct": "Andover", "np": 148.9, "au": 42.8, "te": 99.8, "en": 6.3, "mx": 259, "ev": "Ryken RoboBowl Qualifier", "ed": "2026-12-20", "w": 6, "l": 0, "t": 0, "e": 1}, {"r": 18, "n": 25631, "m": "Proxima Nova", "c": "us", "s": "OR", "ct": "Lake Oswego", "np": 146.6, "au": 35, "te": 108.7, "en": 2.9, "mx": 354, "ev": "Silicon Forest League Meet 2", "ed": "2026-12-12", "w": 20, "l": 5, "t": 0, "e": 3}, {"r": 19, "n": 23918, "m": "SUPER SIGMA ROBOTICS", "c": "us", "s": "OR", "ct": "Portland", "np": 142.8, "au": 50, "te": 88.8, "en": 4, "mx": 219, "ev": "Rose City League Meet 2", "ed": "2026-12-19", "w": 20, "l": 4, "t": 0, "e": 3}, {"r": 20, "n": 10084, "m": "Team Calamari", "c": "us", "s": "OH", "ct": "Columbus", "np": 140.8, "au": 40.7, "te": 95.6, "en": 4.5, "mx": 186, "ev": "Central Ohio League Meet 3", "ed": "2026-12-05", "w": 52, "l": 0, "t": 0, "e": 5}, {"r": 21, "n": 10653, "m": "Dragatrons", "c": "us", "s": "MI", "ct": "Saginaw", "np": 140.7, "au": 35, "te": 100.6, "en": 5.1, "mx": 206, "ev": "Midland Qualifier", "ed": "2026-11-21", "w": 18, "l": 0, "t": 0, "e": 3}, {"r": 22, "n": 10016, "m": "Clarkston RoboWolves", "c": "us", "s": "MI", "ct": "Clarkston", "np": 140.4, "au": 41.1, "te": 94.6, "en": 4.8, "mx": 204, "ev": "OCCRA League Tournamet", "ed": "2026-12-05", "w": 81, "l": 1, "t": 1, "e": 9}, {"r": 23, "n": 35577, "m": "GSR - Ghost Simon Riley Robotics", "c": "uz", "s": "TO", "ct": "Tashkent", "np": 137.6, "au": 28.8, "te": 103.4, "en": 5.4, "mx": 187, "ev": "Tashkent Uchqun FIRST Regional", "ed": "2026-12-20", "w": 13, "l": 9, "t": 0, "e": 4}, {"r": 24, "n": 37691, "m": "星萃 ASTRA", "c": "cn", "s": "SH", "ct": "MINHANG", "np": 136.3, "au": 29.3, "te": 103.3, "en": 3.8, "mx": 245, "ev": "China Changsha #2 Qualifier", "ed": "2026-12-20", "w": 13, "l": 5, "t": 0, "e": 3}, {"r": 25, "n": 19705, "m": "WXYZ", "c": "cn", "s": "BJ", "ct": "Beijing", "np": 135, "au": 32.8, "te": 96.7, "en": 5.6, "mx": 236, "ev": "China Shanghai #2 Qualifier", "ed": "2026-11-15", "w": 7, "l": 5, "t": 0, "e": 2}, {"r": 26, "n": 10644, "m": "CyBugs", "c": "us", "s": "MI", "ct": "Saline", "np": 134.2, "au": 33, "te": 98.3, "en": 2.9, "mx": 180, "ev": "South Central League Tournament", "ed": "2026-12-05", "w": 113, "l": 0, "t": 0, "e": 12}, {"r": 27, "n": 21062, "m": "QUANT", "c": "kz", "s": "AST", "ct": "Astana", "np": 133.7, "au": 27.5, "te": 101, "en": 5.2, "mx": 174, "ev": "Aktobe Palantyr FIRST Regional", "ed": "2026-12-12", "w": 21, "l": 6, "t": 0, "e": 5}, {"r": 28, "n": 26949, "m": "Royal Society of Robotics", "c": "us", "s": "OK", "ct": "Norman", "np": 133.3, "au": 38.8, "te": 88.9, "en": 5.5, "mx": 251, "ev": "Black Friday Scrimmage", "ed": "2026-11-27", "w": 34, "l": 1, "t": 0, "e": 4}, {"r": 29, "n": 21171, "m": "ITKAN Lunar", "c": "us", "s": "TX", "ct": "Plano", "np": 132.6, "au": 38.7, "te": 88.2, "en": 5.8, "mx": 202, "ev": "NTX I-League Meet #2", "ed": "2026-12-05", "w": 18, "l": 2, "t": 0, "e": 2}, {"r": 30, "n": 13415, "m": "Electric Storm", "c": "us", "s": "IA", "ct": "Center Point", "np": 132.6, "au": 27.7, "te": 101.5, "en": 3.5, "mx": 203, "ev": "Lavender Belle Plaine", "ed": "2026-12-19", "w": 70, "l": 0, "t": 0, "e": 7}],
  "latest": [
   {"d":"21 Dec","e":"South League Meet 1","c":"il","n":15637,"m":"Fata Morgana","o":49.8},
   {"d":"21 Dec","e":"FUSALMO STEAM Maker Challenge, San Miguel","c":"sv","n":39707,"m":"ImaginerZ","o":14.8},
@@ -576,45 +759,123 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
   /* Flags come from the running site's own set; a country with no file keeps
      its name only, rather than showing a broken box. */
-  const ISO = { USA: 'us', Thailand: 'th', China: 'cn' };
+  /* --- the Houston ticker ------------------------------------------ */
+  const chip = (t) => `
+    <li class="chip">
+      ${t.g ? `<span class="cr"><img src="/team-logos/${t.n}.jpg" alt="" width="32" height="32" loading="lazy"></span>`
+            : `<span class="cr mono">${String(t.n).slice(0, 3)}</span>`}
+      <span>
+        <span class="nm">${t.m}</span>
+        <span class="un">
+          ${t.c ? `<img src="/flags/${t.c}-40.png" alt="" width="14" height="10" loading="lazy">` : ''}
+          ${t.n} &middot; ${t.d}
+        </span>
+      </span>
+      <span class="aw ${t.k === 'Inspire' ? 'i' : 'w'}">${t.k}</span>
+    </li>`;
 
-  const hi = D.top[0].o, lo = D.top[D.top.length - 1].o;
+  /* The strip is written twice, so the loop meets itself with no gap. The
+     copy is hidden from a screen reader, which would otherwise read every
+     team's name a second time. */
+  document.getElementById('tickrun').innerHTML =
+    D.hou.map(chip).join('') +
+    `<li aria-hidden="true" style="display:contents">${D.hou.map(chip).join('')}</li>`;
 
-  document.getElementById('rows').innerHTML = D.top.map((r, i) => {
-    const total = r.a + r.t + r.e;
-    const share = 0.1 + 0.9 * ((r.o - lo) / (hi - lo));
-    const played = r.w + r.l + r.d || 1;
-    const iso = ISO[r.c];
-    const flag = iso ? `<img src="/flags/${iso}-40.png" alt="${r.c}" width="19" height="13" loading="lazy">` : '';
-    return `
-      <tr data-row style="animation-delay:${calm ? 0 : 110 + i * 34}ms">
-        <td class="place${i === 0 ? ' top' : ''}">${r.p}</td>
+  const tick = document.getElementById('tick'), hold = document.getElementById('hold');
+  hold.addEventListener('click', () => {
+    const held = tick.hasAttribute('data-hold');
+    tick.toggleAttribute('data-hold', !held);
+    hold.setAttribute('aria-pressed', String(!held));
+    hold.textContent = held ? 'Pause' : 'Play';
+  });
+
+  /* --- the table ----------------------------------------------------- */
+  const body = document.getElementById('rows');
+  const head = document.getElementById('head');
+  const find = document.getElementById('find');
+  const count = document.getElementById('count');
+  let key = 'np', desc = true, q = '';
+
+  const wr = (r) => (r.w + r.l + r.t) ? r.w / (r.w + r.l + r.t) : 0;
+  const get = (r, k) => (k === 'wr' ? wr(r) : r[k]);
+
+  function draw() {
+    const text = q.trim().toLowerCase();
+    const list = D.top
+      .filter((r) => !text || `${r.m} ${r.n} ${r.s} ${r.ct}`.toLowerCase().includes(text))
+      .sort((x, y) => (desc ? 1 : -1) * (get(y, key) - get(x, key)));
+
+    /* Each bar is read against the best in its own column, so a 6-point
+       endgame fills its bar as far as a 50-point autonomous fills its own.
+       Comparing the two would be comparing different things. */
+    const peak = {};
+    for (const k of ['np', 'au', 'te', 'en', 'mx']) peak[k] = Math.max(...D.top.map((r) => r[k])) || 1;
+    const cell = (r, k, hue, pale) => `
+      <td class="num${k === key ? ' lead' : ''}${pale ? ' pale' : ''}">
+        <b>${k === 'mx' ? r[k] : r[k].toFixed(1)}</b>
+        <div class="rule"><i style="width:${(r[k] / peak[k] * 100).toFixed(1)}%;background:${hue}"></i></div>
+      </td>`;
+
+    count.textContent = list.length === D.top.length
+      ? `${D.top.length} teams` : `${list.length} of ${D.top.length}`;
+
+    if (!list.length) {
+      body.innerHTML = `<tr><td colspan="9" class="none">No team here matches &ldquo;${text}&rdquo;.</td></tr>`;
+      return;
+    }
+
+    body.innerHTML = list.map((r, i) => `
+      <tr data-row style="animation-delay:${calm ? 0 : 90 + i * 22}ms">
+        <td class="place${r.r === 1 ? ' top' : ''}">${r.r}</td>
         <td class="team">
-          <div class="nm">${r.m}</div>
-          <div class="no"><span class="loc">${flag}${r.n} &middot; ${r.s}</span></div>
-        </td>
-        <td class="val${i === 0 ? ' lead' : ''}">
-          <b>${r.o.toFixed(1)}</b>
-          <div class="rule"><i class="grow" data-w="${(share * 100).toFixed(1)}"></i></div>
-        </td>
-        <td>
-          <span class="mini" role="img" aria-label="Autonomous ${r.a}, driver-controlled ${r.t}, endgame ${r.e}">
-            <i class="grow" style="background:var(--s-auto)" data-w="${(r.a / total * 100).toFixed(1)}"></i>
-            <i class="grow" style="background:var(--s-tele)" data-w="${(r.t / total * 100).toFixed(1)}"></i>
-            <i class="grow" style="background:var(--s-end)"  data-w="${(r.e / total * 100).toFixed(1)}"></i>
+          <span class="team-cell">
+            ${r.lg ? `<span class="crest"><img src="/team-logos/${r.n}.jpg" alt="" width="30" height="30" loading="lazy"></span>`
+                   : `<span class="crest mono">${String(r.n).slice(0, 3)}</span>`}
+            <span>
+              <span class="nm" style="display:block">${r.m}</span>
+              <span class="loc">
+                <img src="/flags/${r.c}-40.png" alt="${r.c}" width="17" height="12" loading="lazy">
+                ${r.c === 'us' && r.s ? `<img src="/flags/us-${r.s.toLowerCase()}-40.png" alt="" width="17" height="12" loading="lazy" onerror="this.remove()">` : ''}
+                ${r.n}${r.s ? ' &middot; ' + r.s : ''}
+              </span>
+            </span>
           </span>
         </td>
+        ${cell(r, 'np', 'var(--accent)')}
+        ${cell(r, 'au', 'var(--s-auto)', true)}
+        ${cell(r, 'te', 'var(--s-tele)', true)}
+        ${cell(r, 'en', 'var(--s-end)', true)}
+        ${cell(r, 'mx', 'var(--line-2)', true)}
         <td class="rec">
-          <b style="color:${r.l === 0 ? 'var(--good)' : 'var(--ink)'}">${r.w}&ndash;${r.l}</b>
+          <b style="color:${r.l === 0 ? 'var(--good)' : 'var(--ink)'}">${r.w}&ndash;${r.l}${r.t ? '&ndash;' + r.t : ''}</b>
           <span class="bar">
-            <i style="background:var(--good)" class="grow" data-w="${(r.w / played * 100).toFixed(1)}"></i>
-            ${r.l ? `<i style="background:var(--crit)" class="grow" data-w="${(r.l / played * 100).toFixed(1)}"></i>` : ''}
+            <i style="background:var(--good);width:${(wr(r) * 100).toFixed(1)}%"></i>
+            ${r.l ? `<i style="background:var(--crit);width:${(r.l / (r.w + r.l + r.t) * 100).toFixed(1)}%"></i>` : ''}
           </span>
         </td>
-        <td class="ev"><div class="n">${r.ev}</div><div class="d">${r.dt}</div></td>
-        <td class="share">${(r.p / 6351 * 100).toPrecision(1)}%</td>
-      </tr>`;
-  }).join('');
+        <td class="ev"><div class="n">${r.ev}</div><div class="d">${r.ed}</div></td>
+      </tr>`).join('');
+  }
+
+  function sortBy(k) {
+    /* A first click on a new column sorts it high to low, which is what a
+       reader wants of a score; clicking the column again turns it over. */
+    if (k === key) desc = !desc; else { key = k; desc = true; }
+    for (const th of head.querySelectorAll('th.s')) {
+      if (th.dataset.k === key) { th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+        th.querySelector('.ar').textContent = desc ? '\u25BC' : '\u25B2'; }
+      else th.removeAttribute('aria-sort');
+    }
+    draw();
+  }
+  for (const th of head.querySelectorAll('th.s')) {
+    th.addEventListener('click', () => sortBy(th.dataset.k));
+    th.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sortBy(th.dataset.k); }
+    });
+  }
+  find.addEventListener('input', () => { q = find.value; draw(); });
+  draw();
 
   /* --- the rail: the weekend just gone ------------------------------ */
   document.getElementById('rail').innerHTML = D.latest.map((e) => `
@@ -707,6 +968,123 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
   }));
 })();
+</script>
+<script type="importmap">
+{"imports":{
+  "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+/* The field, once.
+ *
+ * One WebGL context, mounted when the opening is on screen and torn down
+ * when it leaves. If anything here fails -- no WebGL, a blocked CDN, a
+ * model that will not load -- the canvas simply never fades in and the
+ * page is the page it was without it. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const canvas = document.getElementById('field');
+const open = document.querySelector('.open');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let renderer, scene, camera, model, raf, settled = false;
+
+function build() {
+  renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.55;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
+
+  /* Lit from above and from the two alliance sides, which is both how a
+     competition hall is lit and what keeps the red and blue structures
+     telling themselves apart in a near-black frame. */
+  scene.add(new THREE.HemisphereLight(0xcfe2ea, 0x070a0c, 1.7));
+  const key = new THREE.DirectionalLight(0xffffff, 3.1); key.position.set(4, 7, 3); scene.add(key);
+  const red = new THREE.DirectionalLight(0xeb6263, 1.5); red.position.set(-6, 2, -2); scene.add(red);
+  const blue = new THREE.DirectionalLight(0x338ced, 1.4); blue.position.set(6, 2, -3); scene.add(blue);
+
+  size();
+  new GLTFLoader().load('/biobuzz/field-web-branded.glb', (gltf) => {
+    model = gltf.scene;
+
+    // Sit it on the origin at a known size, whatever units the file uses.
+    const box = new THREE.Box3().setFromObject(model);
+    const span = box.getSize(new THREE.Vector3());
+    const mid = box.getCenter(new THREE.Vector3());
+    const k = 7.4 / Math.max(span.x, span.y, span.z);
+    model.scale.setScalar(k);
+    model.position.set(-mid.x * k, -mid.y * k, -mid.z * k);
+
+    const pivot = new THREE.Group();
+    pivot.add(model);
+    pivot.rotation.x = 0.26;
+    scene.add(pivot);
+    model = pivot;
+
+    camera.position.set(0, 1.7, 7.6);
+    camera.lookAt(-2.15, -0.1, 0);
+
+    canvas.classList.add('on');
+    start();
+  }, undefined, () => {});
+}
+
+function size() {
+  if (!renderer) return;
+  const w = open.clientWidth, h = open.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+
+/* The entrance: a slow quarter turn into place, then still. */
+function start() {
+  const from = -0.95, to = -0.34, ms = 2200, t0 = performance.now();
+  if (calm) { model.rotation.y = to; settled = true; renderer.render(scene, camera); return; }
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    const e = 1 - Math.pow(1 - k, 3);
+    model.rotation.y = from + (to - from) * e;
+    renderer.render(scene, camera);
+    if (k < 1) raf = requestAnimationFrame(step); else settled = true;
+  };
+  raf = requestAnimationFrame(step);
+}
+
+function tearDown() {
+  cancelAnimationFrame(raf);
+  if (!renderer) return;
+  scene.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) [].concat(o.material).forEach((m) => {
+      Object.values(m).forEach((v) => v && v.isTexture && v.dispose());
+      m.dispose();
+    });
+  });
+  renderer.dispose();
+  renderer = scene = camera = model = null;
+  settled = false;
+  canvas.classList.remove('on');
+}
+
+addEventListener('resize', () => {
+  size();
+  if (renderer && settled) renderer.render(scene, camera);
+});
+
+/* Mounted only while the opening is on screen. */
+new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (e.isIntersecting && !renderer) { try { build(); } catch { tearDown(); } }
+    else if (!e.isIntersecting && renderer) tearDown();
+  }
+}, { rootMargin: '140px' }).observe(open);
 </script>
 </body>
 </html>
