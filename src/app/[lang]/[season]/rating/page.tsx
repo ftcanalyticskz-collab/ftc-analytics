@@ -281,7 +281,11 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
       <PageHeader eyebrow={<SeasonSelect season={season} label={t.nav.season} variant="inline" />} title={t.nav.rating} subtitle={t.tickets.subtitle} />
 
       <div className="space-y-4">
-        <Panel bodyClassName="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* Та же панель инструментов, что и на вкладке Top Teams: Panel здесь
+            рисовал карточку вокруг двух выпадающих списков, и выбор региона
+            выглядел содержимым страницы, а не её фильтром. */}
+        <div className="border-b border-hairline pb-3">
+          <div className="flex max-w-full flex-wrap items-center gap-x-5 gap-y-2.5">
           <RegionCascade
             groups={groupRegions(regions)}
             region={region}
@@ -292,7 +296,8 @@ export default async function RatingPage({ params, searchParams }: PageProps) {
             counts={regionCounts}
             locale={locale}
           />
-        </Panel>
+          </div>
+        </div>
 
         <Tabs tabs={tabs} active={tab} accent="crimson" size="lg" />
 

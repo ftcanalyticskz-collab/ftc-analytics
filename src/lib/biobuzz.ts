@@ -124,9 +124,10 @@ export const SCORING: ScoreRow[] = [
 /**
  * Table 10-2 and 10-3: ranking points and the thresholds that earn them.
  *
- * Championship thresholds are published as TBA in this revision and are said to
- * be announced in Team Updates, so they are marked as announced later rather
- * than filled with the figure for other events.
+ * Checked against the manual at version TU14: Regional Championships and every
+ * other event share 16 / 4 / 7, and only the FIRST Championship column is still
+ * TBA, to be announced in Team Updates. Premier Events set their own, which is
+ * why the wording below says "at most events" rather than naming a rule.
  */
 export const RANKING_POINTS: { label: string; rp: number; earned: string }[] = [
   { label: 'WIN', rp: 3, earned: 'More match points than your opponent.' },

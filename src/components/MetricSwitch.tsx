@@ -76,53 +76,47 @@ export function MetricSwitch({
   }
 
   return (
-    <div className={cx('flex min-w-0 flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-3', pending && 'opacity-60')}>
-      <Group label={label}>
+    <div className={cx('flex min-w-0 items-center gap-2', pending && 'opacity-60')}>
+      {/* Подпись -- только на широком экране.
+          На телефоне «Ranked by» занимало больше места, чем сами пилюли, и
+          ряд не помещался в строку. Что означает выбор, видно по кнопкам. */}
+      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
+
+      {/**
+       * Метрика и порядок -- одна полоса, а не две рамки рядом.
+       *
+       * Было: пилюли в своей рамке, а «Best» -- отдельной кнопкой другой
+       * высоты и другой формы в полутора сантиметрах правее. Два контрола
+       * об одном и том же (чем ранжировать и каким концом), нарисованные
+       * двумя разными системами. Теперь это один сегментированный
+       * переключатель: метрики, волосяная черта, и за ней порядок.
+       */}
+      <div
+        role="group"
+        aria-label={label}
+        className="scroll-thin flex min-w-0 w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-hairline bg-panel2 p-0.5"
+      >
         {METRICS.map((metric) => (
           <Pill key={metric.id} active={metric.id === sort} onClick={() => pick(metric.id)}>
             {metric.label}
           </Pill>
         ))}
-      </Group>
 
-      {/**
-       * Которым концом ранжировать -- одна кнопка, а не пара.
-       *
-       * Было: подпись «Order» и две пилюли, Best и Worst, в собственной
-       * рамке -- три элемента и столько же места, сколько у всех четырёх
-       * метрик вместе, ради выбора из двух состояний, одно из которых и так
-       * видно по таблице. Теперь кнопка называет текущий порядок и
-       * переключает его: читается как состояние, а не как ещё один фильтр.
-       */}
-      <button
-        type="button"
-        onClick={() => setDesc(!desc)}
-        aria-label={orderLabel}
-        className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-hairline px-2.5 text-[13.5px] font-semibold text-muted transition hover:border-crimson/40 hover:text-ink active:scale-[0.97]"
-      >
-        <span aria-hidden className="text-[11px] text-dim">
-          {desc ? '\u2193' : '\u2191'}
-        </span>
-        {desc ? bestLabel : worstLabel}
-      </button>
-    </div>
-  );
-}
+        <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-hairline" />
 
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      {/* Подпись -- только на широком экране.
-          На телефоне «Ranked by» и «Order» занимали больше места, чем сами
-          пилюли, и ряд не помещался в строку. Что означает выбор, видно по
-          самим кнопкам. */}
-      <span className="hidden shrink-0 text-[13px] text-dim sm:block">{label}</span>
-      <div
-        role="group"
-        aria-label={label}
-        className="scroll-thin flex min-w-0 w-fit max-w-full gap-0.5 overflow-x-auto rounded-xl border border-hairline bg-panel2 p-0.5"
-      >
-        {children}
+        {/* Порядок -- одна кнопка-состояние, а не пара Best/Worst: выбор из
+            двух, одно из которых и так видно по таблице. */}
+        <button
+          type="button"
+          onClick={() => setDesc(!desc)}
+          aria-label={orderLabel}
+          className="flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] font-bold text-muted transition hover:bg-panel hover:text-ink active:scale-[0.96] sm:px-3 sm:py-1.5 sm:text-[14px]"
+        >
+          <span aria-hidden className="text-[11px] text-dim">
+            {desc ? '\u2193' : '\u2191'}
+          </span>
+          {desc ? bestLabel : worstLabel}
+        </button>
       </div>
     </div>
   );

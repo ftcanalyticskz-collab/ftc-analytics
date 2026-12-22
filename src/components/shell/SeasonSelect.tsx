@@ -138,13 +138,25 @@ export function SeasonSelect({
                   className={cx(
                     // The artwork names the game; the year is what people scan
                     // for, so it gets the size and nothing competes with it.
-                    'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition',
-                    active ? 'bg-ink/10' : 'hover:bg-panel2',
+                    'flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition',
+                    active ? 'bg-crimson/10' : 'hover:bg-panel2',
                   )}
                 >
-                  <SeasonLogo logo={entry.logo} game={entry.game} />
-                  <span className={cx('nums text-[17px] font-semibold', active ? 'text-dim' : 'text-ink')}>
-                    {entry.season}
+                  <SeasonLogo logo={entry.logo} game={entry.game} size="lg" />
+                  {/**
+                   * Тот же год, что и на кнопке.
+                   *
+                   * Кнопка называла сезон «2026-27», а список под ней -- «2026»:
+                   * два имени одного и того же в десяти пикселях друг от друга,
+                   * и выбранная строка не совпадала с тем, что выбрано.
+                   */}
+                  <span className={cx('nums flex-1 text-[17px] font-semibold', active ? 'text-crimsonText' : 'text-ink')}>
+                    {entry.years}
+                  </span>
+                  {/* Галочка у выбранного: раньше его отличал только фон, и
+                      на светлой теме он почти не читался. */}
+                  <span aria-hidden className={cx('shrink-0 text-[13px]', active ? 'text-crimsonText' : 'text-transparent')}>
+                    {'\u2713'}
                   </span>
                 </button>
               </li>
@@ -157,17 +169,26 @@ export function SeasonSelect({
 }
 
 /**
- * The artwork, on nothing.
+ * The artwork, in a tile of its own.
  *
- * The white around each logo was keyed out of the files themselves, so no tile
- * is needed behind them. Still a fixed box with the image contained inside:
- * the logos are different shapes -- a tall shield, a wide wordmark -- and
- * stretching them to a common size would distort every one of them.
+ * The white around each logo was keyed out of the files themselves, so the
+ * image needs no plate. The tile is for the row, not the logo: these are a
+ * tall shield, a wide wordmark and a thin strip, and contained in a bare box
+ * each one ends up a different size, so a column of them read as ragged
+ * rather than as a list. A square with a hairline gives every row the same
+ * anchor whatever shape sits inside it, and `object-contain` still keeps
+ * every logo in its own proportions.
  */
-function SeasonLogo({ logo, game }: { logo: string; game: string }) {
+function SeasonLogo({ logo, game, size = 'sm' }: { logo: string; game: string; size?: 'sm' | 'lg' }) {
+  const big = size === 'lg';
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center">
-      <img src={logo} alt="" title={game} width={32} height={32} className="max-h-full max-w-full object-contain" />
+    <span
+      className={cx(
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-hairline bg-panel2',
+        big ? 'h-9 w-9 p-1' : 'h-7 w-7 p-0.5',
+      )}
+    >
+      <img src={logo} alt="" title={game} width={36} height={36} className="max-h-full max-w-full object-contain" />
     </span>
   );
 }

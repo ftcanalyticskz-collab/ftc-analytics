@@ -156,7 +156,7 @@ async function walk(
    * `await` внутри, пятнадцать турниров Казахстана читались по очереди, и
    * страница собиралась пятнадцать секунд вместо полутора.
    */
-  const [reports, pages, siblingPages] = await Promise.all([
+  const [reports, pages, siblingPages, parentPages] = await Promise.all([
     Promise.all(ordered.map((event) => slotsOf(season, event, admin.events))),
     Promise.all(
       ordered.map((event) =>
@@ -169,6 +169,22 @@ async function walk(
         return Promise.all(siblings.map((sibling) => getEventPage(season, sibling.code).catch(() => null))).then(
           (list) => list.filter((p): p is EventPage => p !== null),
         );
+      }),
+    ),
+    /**
+     * Родитель читается ради одних наград.
+     *
+     * Результатов у него нет -- они лежат по дивизионам, и потому в счёт
+     * очков он не идёт. Но Inspire и Winning Alliance FIRST вешает на
+     * чемпионат целиком: у `USMINWCMP` их 38, у обоих его дивизионов ноль.
+     * Пока сюда смотрел только выбранный дивизион, Мичиган уезжал в Хьюстон
+     * без единой награды в строке, хотя выиграл их все.
+     */
+    Promise.all(
+      ordered.map((event) => {
+        const parent = parentOf.get(event.code);
+        if (!parent || parent.code === event.code || event.activity !== 'completed') return null;
+        return getEventPage(season, parent.code).catch(() => null);
       }),
     ),
   ]);
@@ -237,7 +253,8 @@ async function walk(
     );
     /** Несколько наград одной команде -- через запятую, человеку без команды -- мимо. */
     const awardsByTeam = new Map<number, string[]>();
-    for (const p of allPages) {
+    for (const p of [...allPages, parentPages[index]]) {
+      if (!p) continue;
       for (const award of p.awards) {
         if (typeof award.teamNumber !== 'number' || award.person) continue;
         const list = awardsByTeam.get(award.teamNumber);
