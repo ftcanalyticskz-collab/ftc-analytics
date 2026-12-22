@@ -422,10 +422,12 @@ h1 { margin: 20px 0 0; font-size: clamp(38px, 6vw, 66px); font-weight: 800; lett
 .hold:active { transform: scale(.95); }
 .tick-note { margin: 8px 0 16px; font-size: 12.5px; color: var(--faint); }
 .tick-note .g { color: #f0c552; font-weight: 700; }
-.dvs-win { overflow: hidden; margin: -6px 0; padding: 6px 0; touch-action: pan-y; cursor: grab;
+.dvs-win { overflow: hidden; margin: -6px 0; padding: 6px 0; touch-action: pan-y; cursor: grab; user-select: none;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
 .dvs-win.drag { cursor: grabbing; }
+.dvs-win.drag a { pointer-events: none; }
+.dvs-win img { -webkit-user-drag: none; }
 .dvs { display: flex; gap: 14px; width: max-content; will-change: transform; }
 .dv { --c: var(--line-2); position: relative; flex: none; width: 300px; display: flex; flex-direction: column; gap: 10px;
   padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 4px;
@@ -706,19 +708,53 @@ a.nm:focus-visible, a.nm-s:focus-visible { outline: 2px solid var(--accent); out
 
 /* Рекорд -- это держатель и те, кто рядом: одно число без второго не читается. */
 .recs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
-.rcard { border: 1px solid var(--line); border-radius: 14px; background: var(--film-1); padding: 20px; }
-.rcard > h3 { font-size: 15px; font-weight: 700; margin: 0; }
-.rcard > .cap { font-size: 13px; color: var(--dim); margin: 5px 0 16px; }
-.rec-hold { display: flex; align-items: center; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
-.rec-hold .crest { width: 38px; height: 38px; border-radius: 9px; }
-.rec-hold .nm { font-size: 16px; font-weight: 700; display: block; }
-.rec-hold .sb { font-family: var(--mono); font-size: 11px; color: var(--faint); display: block; margin-top: 3px; }
-.rec-hold .v { margin-left: auto; font-size: 26px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.rec-near { list-style: none; margin: 13px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
-.rec-near li { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); }
+.recs { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: stretch; }
+.rcard { --c: var(--line-2); position: relative; display: flex; flex-direction: column; padding: 18px;
+  border: 1px solid var(--line); border-radius: 4px; background: linear-gradient(180deg, rgba(20,22,24,.96), rgba(11,12,13,.96));
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .25s ease; }
+.rcard:hover { transform: translateY(-3px); border-color: var(--line-2); }
+.rcard::before { content: ""; position: absolute; inset: -1px; pointer-events: none; background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 12px 1.5px, linear-gradient(var(--c), var(--c)) 0 0 / 1.5px 12px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 12px 1.5px, linear-gradient(var(--c), var(--c)) 100% 0 / 1.5px 12px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 12px 1.5px, linear-gradient(var(--c), var(--c)) 0 100% / 1.5px 12px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 12px 1.5px, linear-gradient(var(--c), var(--c)) 100% 100% / 1.5px 12px;
+  background-repeat: no-repeat; transition: inset .3s ease; }
+.rcard:hover::before { inset: -5px; --c: var(--accent); }
+.rcard .dv-tag { margin-bottom: 10px; }
+.rcard > h3 { font-size: 17px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+.rcard > .cap { font-size: 12.5px; color: var(--dim); margin: 4px 0 14px; }
+.rcard.wait { opacity: .55; min-height: 200px; }
+.rec-hold { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 12px;
+  margin: 0 -6px; border-radius: 4px; background: linear-gradient(90deg, rgba(235,98,99,.14), rgba(235,98,99,0) 70%);
+  border-left: 2px solid var(--accent); }
+.rec-hold .crest { width: 44px; height: 44px; border-radius: 9px; }
+.rec-hold .who { min-width: 0; }
+.rec-hold .nm { font-size: 16px; font-weight: 800; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec-hold .sb { font-family: var(--mono); font-size: 10.5px; color: var(--faint); display: block; margin-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec-hold .v { text-align: right; line-height: 1; }
+.rec-hold .v b { display: block; font-size: 32px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.rec-hold .v small { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.rec-near { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.rec-near li { position: relative; display: grid; grid-template-columns: 26px 22px minmax(0, 1fr) auto auto; align-items: center; gap: 8px;
+  padding: 5px 6px; font-size: 13px; color: var(--muted); border-radius: 3px; }
+.rec-near li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); border-radius: 3px;
+  background: linear-gradient(90deg, rgba(255,255,255,.035), rgba(255,255,255,.075)); transform-origin: left; z-index: -1; }
+.recs.go .rec-near li::before { animation: grow .7s cubic-bezier(.2,.8,.2,1) both; }
+.recs.go .rec-near li:nth-child(2)::before { animation-delay: .04s } .recs.go .rec-near li:nth-child(3)::before { animation-delay: .08s }
+.recs.go .rec-near li:nth-child(4)::before { animation-delay: .12s } .recs.go .rec-near li:nth-child(5)::before { animation-delay: .16s }
+.recs.go .rec-near li:nth-child(6)::before { animation-delay: .2s } .recs.go .rec-near li:nth-child(7)::before { animation-delay: .24s }
+.recs.go .rec-near li:nth-child(8)::before { animation-delay: .28s } .recs.go .rec-near li:nth-child(9)::before { animation-delay: .32s }
+.recs.paged .rec-near li::before { animation: none; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rec-near li:hover { color: var(--ink); }
+.rec-near .rk { font-family: var(--mono); font-size: 11px; color: var(--faint); text-align: right; }
 .rec-near .crest { width: 22px; height: 22px; border-radius: 5px; }
-.rec-near .no { font-family: var(--mono); font-size: 11px; color: var(--faint); }
-.rec-near .v { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+.rec-near .nm-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
+.rec-near .nm-s:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rec-near .no { font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+.rec-near .v { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .recs .rec-near li::before { animation: none !important; } }
 
 
 
@@ -885,6 +921,51 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 @media (max-width: 360px) {
   .wrap { width: min(1180px, 100% - 20px); }
 }
+
+/* Поиск: окно поверх страницы. Въезд -- масштаб и размытие, строка-скан
+   бежит под полем, пока идёт запрос; результаты въезжают по очереди. */
+.find { width: min(640px, calc(100vw - 24px)); max-height: none; margin: 12vh auto auto; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; }
+.find::backdrop { background: rgba(4,5,6,.62); backdrop-filter: blur(6px); }
+.find[open] .find-box { animation: findin .32s cubic-bezier(.2,.9,.25,1) both; }
+.find[open]::backdrop { animation: fade .25s ease both; }
+@keyframes findin { from { opacity: 0; transform: translateY(-14px) scale(.97); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fade { from { opacity: 0; } }
+.find-box { --c: var(--accent); position: relative; border: 1px solid var(--line-2); border-radius: 6px;
+  background: linear-gradient(180deg, rgba(22,24,26,.98), rgba(12,13,14,.98)); box-shadow: 0 30px 80px -20px rgba(0,0,0,.9); }
+.find-box::before { content: ""; position: absolute; inset: -1px; pointer-events: none; background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 14px 1.5px, linear-gradient(var(--c), var(--c)) 0 0 / 1.5px 14px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 14px 1.5px, linear-gradient(var(--c), var(--c)) 100% 0 / 1.5px 14px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 14px 1.5px, linear-gradient(var(--c), var(--c)) 0 100% / 1.5px 14px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 14px 1.5px, linear-gradient(var(--c), var(--c)) 100% 100% / 1.5px 14px;
+  background-repeat: no-repeat; }
+.find-in { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.find-ic { font-size: 18px; color: var(--accent); }
+.find-in input { flex: 1; min-width: 0; height: 32px; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; }
+.find-in input::-webkit-search-cancel-button { display: none; }
+.find kbd { font-family: var(--mono); font-size: 10.5px; color: var(--faint); border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; }
+.find-scan { height: 1px; margin-top: -1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%;
+  background-repeat: no-repeat; opacity: 0; }
+.find.busy .find-scan { opacity: 1; animation: scan .9s linear infinite; }
+@keyframes scan { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.find-r { max-height: min(56vh, 460px); overflow-y: auto; padding: 6px; }
+.find-h { margin: 10px 10px 4px; font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.find-o { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 4px;
+  color: var(--muted); text-decoration: none; position: relative; animation: rowin .36s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 28ms); }
+.find-o[aria-selected="true"] { background: linear-gradient(90deg, rgba(235,98,99,.16), rgba(235,98,99,.02)); color: var(--ink); }
+.find-o[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--accent); }
+.find-o .crest { width: 30px; height: 30px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); background: var(--film-2);
+  display: grid; place-items: center; font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.find-o .crest img { width: 100%; height: 100%; object-fit: cover; }
+.find-o b { display: block; font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.find-o small { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.find-o .rk { font-family: var(--mono); font-size: 11px; text-align: right; color: var(--faint); }
+.find-o .rk em { display: block; font-style: normal; font-size: 13px; font-weight: 700; color: var(--ink); }
+.find-o mark { background: none; color: var(--accent); }
+.find-empty { padding: 22px 12px; text-align: center; font-size: 13px; color: var(--faint); }
+.find-foot { display: flex; gap: 14px; margin: 0; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--faint); }
+.find-foot kbd { margin-right: 3px; }
+.find-foot #find-n { margin-left: auto; font-family: var(--mono); }
+@media (prefers-reduced-motion: reduce) { .find[open] .find-box, .find-o, .find.busy .find-scan { animation: none; } }
 </style>
 </head>
 <body>
@@ -892,7 +973,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 <header class="bar">
   <div class="wrap bar-in">
     <a class="brand" href="#main">FTC <span>Analytics</span></a>
-    <button class="search" type="button" aria-label="Search teams and events">
+    <button class="search" id="find-open" type="button" aria-label="Search teams and events" aria-haspopup="dialog">
       Search teams, events…
       <kbd aria-hidden="true">Ctrl K</kbd>
     </button>
@@ -925,6 +1006,16 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     </a>
   </div>
 </header>
+<dialog class="find" id="find" aria-label="Search teams and events">
+  <div class="find-box">
+    <label class="find-in"><span class="find-ic" aria-hidden="true">&#8981;</span>
+      <input id="find-q" type="search" placeholder="Team name, number, city, country or event" autocomplete="off" spellcheck="false" aria-controls="find-r">
+      <kbd>Esc</kbd></label>
+    <div class="find-scan" aria-hidden="true"></div>
+    <div id="find-r" class="find-r" role="listbox" aria-label="Results"></div>
+    <p class="find-foot"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> move</span><span><kbd>Enter</kbd> open</span><span id="find-n"></span></p>
+  </div>
+</dialog>
 
 <main id="main">
 
@@ -1126,7 +1217,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const champs = win.length && win.every((t) => t.w);
     return `
     <article class="dv${champs || insp.some((t) => t.w) ? ' gold' : ''}">
-      <div class="dv-tag"><span>Div <b>${String(x + 1).padStart(2, '0')}</b> / ${String(divs.length).padStart(2, '0')}</span><span>Houston &middot; 2026</span></div>
+      <div class="dv-tag"><span>Division <b>${x + 1}</b> of ${divs.length}</span><span>Houston &middot; 2026</span></div>
       <div class="dv-h" style="--i:${i++}"><h3>${d}<small>Division</small></h3></div>
       <p class="dv-lab">Inspire Award</p>
       <ol>${insp.map((t, k) => `
@@ -1147,24 +1238,44 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { tickEl.classList.add('in'); o.disconnect(); } }, { threshold: .25 }).observe(tickEl);
   // Плавный ход: скорость тянется к цели, поэтому при наведении лента
   // тормозит за полсекунды, а не встаёт рывком. Можно тянуть мышью/пальцем.
-  let dvHeld = calm, dvOver = false, x = 0, v = 0, drag = null, last = performance.now();
+  let dvHeld = calm, dvOver = false, x = 0, v = 0, drag = null, moved = false, last = performance.now();
   const dvShow = () => { dvPlay.setAttribute('aria-pressed', String(dvHeld)); dvPlay.setAttribute('aria-label', dvHeld ? 'Play the carousel' : 'Pause the carousel'); dvPlay.innerHTML = dvHeld ? '&#9654;' : '&#10074;&#10074;'; };
   dvShow();
+  // Ход сам по себе; под курсором -- медленнее, но не стоит. Тянется мышью и
+  // пальцем в обе стороны, брошенная катится по инерции и возвращается к ходу.
+  const AUTO = 0.045;
   const frame = (now) => {
     const dt = Math.min(64, now - last); last = now;
     const half = dvs.scrollWidth / 2;
-    if (!drag) { v += ((dvHeld || dvOver ? 0 : 0.045) - v) * Math.min(1, dt / 220); x -= v * dt; }
+    if (!drag) { v += ((dvHeld ? 0 : dvOver ? AUTO * 0.3 : AUTO) - v) * Math.min(1, dt / 700); x -= v * dt; }
     if (half) x = ((x % half) - half) % half;
     dvs.style.transform = `translate3d(${x}px,0,0)`;
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  ['pointerenter', 'focusin'].forEach((e) => dvWin.addEventListener(e, () => { dvOver = true; }));
-  ['pointerleave', 'focusout'].forEach((e) => dvWin.addEventListener(e, () => { dvOver = false; }));
-  dvWin.addEventListener('pointerdown', (e) => { if (e.target.closest('a')) return; drag = { sx: e.clientX, x0: x }; dvWin.setPointerCapture(e.pointerId); dvWin.classList.add('drag'); });
-  dvWin.addEventListener('pointermove', (e) => { if (drag) x = drag.x0 + (e.clientX - drag.sx); });
-  const end = () => { drag = null; dvWin.classList.remove('drag'); };
+  dvWin.addEventListener('pointerenter', () => { dvOver = true; });
+  dvWin.addEventListener('pointerleave', () => { dvOver = false; });
+  dvWin.addEventListener('dragstart', (e) => e.preventDefault());
+  dvWin.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { px: e.clientX, pt: performance.now(), sx: e.clientX, id: e.pointerId }; moved = false; v = 0;
+  });
+  dvWin.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.px, now = performance.now();
+    if (!moved && Math.abs(e.clientX - drag.sx) > 5) { moved = true; dvWin.setPointerCapture(drag.id); dvWin.classList.add('drag'); }
+    if (!moved) return;
+    x += dx; v = v * 0.6 + (-dx / Math.max(1, now - drag.pt)) * 0.4;
+    drag.px = e.clientX; drag.pt = now;
+  });
+  const end = () => { if (!drag) return; drag = null; dvWin.classList.remove('drag'); v = Math.max(-3, Math.min(3, v)); };
   dvWin.addEventListener('pointerup', end); dvWin.addEventListener('pointercancel', end);
+  // После перетаскивания отпускание мыши -- не клик по команде.
+  dvWin.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+  dvWin.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault(); x -= e.deltaX; v = 0;
+  }, { passive: false });
   dvPlay.addEventListener('click', () => { dvHeld = !dvHeld; dvShow(); });
 
   /* --- the table ----------------------------------------------------- */
@@ -1323,46 +1434,62 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   });
   drawM(D.mt, 0); paintMPager();
 
+  /* Рекорды сезона. Первые три сервер присылает сразу (D.rec), остальные
+     считаются из полного списка, когда он придёт. te/en -- фазы на лучшем
+     для команды событии, а не максимум за сезон: так и подписано. */
   const REC = [
-    { k: 'wins', f: 'uw', e: 'uwe', h: 'Longest unbeaten run',  c: 'Most matches won at one event without losing one.' },
-    { k: 'auto', f: 'ba', e: 'bae', h: 'Strongest autonomous',  c: 'Best auOPR at any event this season.' },
-    { k: 'avg',  f: 'bv', e: 'bve', h: 'Highest average score', c: 'Best npAVG across an event.' },
+    { k: 'wins', f: 'uw', e: 'uwe', u: 'wins',  h: 'Longest unbeaten run',  c: 'Most matches won at one event without losing one.', int: true },
+    { k: 'mx',   f: 'mx', u: 'pts', sub: 'best alliance score this season',             h: 'Highest match score',   c: 'Best penalty-free alliance score a team played in.', int: true },
+    { k: 'avg',  f: 'bv', e: 'bve', u: 'pts',   h: 'Highest average score', c: 'Best npAVG across one event.' },
+    { k: 'auto', f: 'ba', e: 'bae', u: 'OPR',   h: 'Strongest autonomous',  c: 'Best auOPR at any event this season.' },
+    { k: 'te',   f: 'te', u: 'OPR',             h: 'Strongest TeleOp',      c: 'Driver-controlled OPR at the team\u2019s best event.' },
+    { k: 'en',   f: 'en', u: 'OPR',             h: 'Strongest endgame',     c: 'Endgame OPR at the team\u2019s best event.' },
   ];
-  const near = (t, place) => `
-    <li>
-      <span class="crest"><img src="${logo(t.n, t.g)}" alt="" width="22" height="22" loading="lazy"></span>
-      <a class="nm-s" href="${who(t.n)}">${place}. ${t.m}</a><span class="no">${t.n}</span><span class="v">${t.v}</span>
-    </li>`;
-  /* Пока весь рейтинг не пришёл -- первые пять с сервера; потом весь список. */
+  const fmt = (R, v) => R.int ? String(Math.round(v)) : v.toFixed(1);
   let full = false;
-  const recPage = { wins: 1, auto: 1, avg: 1 };
-  const recList = ({ k, f, e }) => !full ? D.rec[k] : D.top
-    .filter((r) => r[f] != null && r[f] > 0)
-    .sort((x, y) => y[f] - x[f])
-    .map((r) => ({ n: r.n, m: r.m, g: r.lg, v: k === 'wins' ? String(r[f]) : r[f].toFixed(1), sub: r[e] ?? r.ev }));
+  const recPage = Object.fromEntries(REC.map((R) => [R.k, 1]));
+  const recList = (R) => {
+    if (!full) return D.rec[R.k] ?? null;
+    const rows = D.top.filter((r) => r[R.f] != null && r[R.f] > 0).sort((x, y) => y[R.f] - x[R.f]);
+    let rank = 0;
+    return rows.map((r, i) => {
+      if (i === 0 || r[R.f] !== rows[i - 1][R.f]) rank = i + 1;
+      return { n: r.n, m: r.m, g: r.lg, raw: r[R.f], v: fmt(R, r[R.f]), sub: R.sub ?? ((R.e && r[R.e]) || r.ev), rk: rank,
+        tie: (i > 0 && r[R.f] === rows[i - 1][R.f]) || (i + 1 < rows.length && r[R.f] === rows[i + 1][R.f]) };
+    });
+  };
+  const near = (t, top) => `
+    <li style="--w:${Math.max(4, (t.raw ?? +t.v) / (top.raw ?? +top.v) * 100)}%">
+      <span class="rk">${t.tie ? '=' : ''}${t.rk ?? ''}</span>
+      <span class="crest"><img src="${logo(t.n, t.g)}" alt="" width="22" height="22" loading="lazy"></span>
+      <a class="nm-s" href="${who(t.n)}">${t.m}</a><span class="no">${t.n}</span><span class="v">${t.v}</span>
+    </li>`;
   function drawRec() {
-    document.getElementById('recs').innerHTML = REC.map((R) => {
+    document.getElementById('recs').innerHTML = REC.map((R, x) => {
       const list = recList(R);
+      if (!list) return `<article class="rcard wait"><div class="dv-tag"><span>Counting&hellip;</span></div><h3>${R.h}</h3><p class="cap">Counting every team&hellip;</p></article>`;
       if (!list.length) return '';
+      list.forEach((t, i) => { t.rk ??= i + 1; });
       const [top, ...rest] = list;
       const pages = Math.max(1, Math.ceil(rest.length / 9)), pg = Math.min(recPage[R.k], pages);
       const shown = rest.slice((pg - 1) * 9, pg * 9);
       return `
-      <div class="rcard">
+      <article class="rcard">
+        <div class="dv-tag"><span>Season record</span><span>${list.length.toLocaleString('en-US')} teams counted</span></div>
         <h3>${R.h}</h3>
         <p class="cap">${R.c}</p>
         <div class="rec-hold">
-          <span class="crest"><img src="${logo(top.n, top.g)}" alt="" width="38" height="38" loading="lazy"></span>
-          <span><a class="nm" href="${who(top.n)}">${top.m}</a><span class="sb">${top.n} &middot; ${top.sub}</span></span>
-          <span class="v">${top.v}</span>
+          <span class="crest"><img src="${logo(top.n, top.g)}" alt="" width="44" height="44" loading="lazy"></span>
+          <span class="who"><a class="nm" href="${who(top.n)}">${top.tie ? '= ' : ''}${top.m}</a><span class="sb">${top.n} &middot; ${top.sub}</span></span>
+          <span class="v"><b data-to="${top.raw ?? top.v}" data-dp="${R.int ? 0 : 1}">${top.v}</b><small>${R.u}</small></span>
         </div>
-        <ul class="rec-near">${shown.map((t, i) => near(t, (pg - 1) * 9 + i + 2)).join('')}</ul>
+        <ol class="rec-near">${shown.map((t) => near(t, top)).join('')}</ol>
         ${full && pages > 1 ? `<nav class="pager rpager" data-rec="${R.k}" aria-label="${R.h} pages">
           <button type="button" data-go="prev" aria-label="Previous page" ${pg === 1 ? 'disabled' : ''}>&larr;</button>
           <span class="pager-at"><b>${pg}</b> / ${pages.toLocaleString('en-US')}</span>
           <button type="button" data-go="next" aria-label="Next page" ${pg === pages ? 'disabled' : ''}>&rarr;</button>
         </nav>` : ''}
-      </div>`;
+      </article>`;
     }).join('');
   }
   document.getElementById('recs').addEventListener('click', (e) => {
@@ -1371,7 +1498,20 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     const k = b.closest('.rpager').dataset.rec;
     recPage[k] += b.dataset.go === 'next' ? 1 : -1;
     drawRec();
+    document.getElementById('recs').classList.add('paged');
   });
+  /* Число рекордсмена отсчитывается от нуля, когда вкладка открыта впервые. */
+  let recCounted = false;
+  const recCount = () => {
+    if (recCounted || calm) return; recCounted = true;
+    document.getElementById('recs').classList.add('go');
+    document.querySelectorAll('#recs .rec-hold b[data-to]').forEach((b) => {
+      const to = +b.dataset.to, dp = +b.dataset.dp, t0 = performance.now();
+      const step = (now) => { const k = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - k, 3);
+        b.textContent = (to * e).toFixed(dp); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  };
   drawRec();
 
   const VIEW = {
@@ -1395,6 +1535,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     document.getElementById('board-h').textContent = v.h;
     document.getElementById('board-n').textContent = v.n;
     if (b.dataset.tab === 'teams') edge();
+    if (b.dataset.tab === 'records') recCount();
   });
   /* Стрелки ходят по вкладкам, как ожидает читатель с клавиатуры. */
   tabs.addEventListener('keydown', (e) => {
@@ -1473,6 +1614,60 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     D.top = all; full = true;
     draw(); drawRec(); edge();
   }).catch(() => { /* остаётся первая порция с сервера */ });
+
+  /* --- search --------------------------------------------------------- */
+  {
+    const dlg = document.getElementById('find'), q = document.getElementById('find-q'),
+      out = document.getElementById('find-r'), cnt = document.getElementById('find-n');
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const hi = (v, w) => { const t = esc(v); if (!w) return t; const k = t.toLowerCase().indexOf(esc(w).toLowerCase());
+      return k < 0 ? t : `${t.slice(0, k)}<mark>${t.slice(k, k + esc(w).length)}</mark>${t.slice(k + esc(w).length)}`; };
+    let opts = [], sel = 0, seq = 0, timer;
+    const mark = () => opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === sel)));
+    const place = (n) => D.top.find((r) => r.n === n);
+    const draw = (res, w) => {
+      const tm = res.teams ?? [], ev = res.events ?? [];
+      let i = 0;
+      const team = (t) => { const r = place(t.number); return `
+        <a class="find-o" role="option" style="--i:${i++}" href="${who(t.number)}">
+          <span class="crest">${r ? `<img src="${logo(t.number, r.lg)}" alt="" width="30" height="30">` : esc(String(t.number).slice(0, 3))}</span>
+          <span><b>${hi(t.name, w)}</b><small>${hi(String(t.number), w)} &middot; ${hi([t.city, t.state, t.country].filter(Boolean).join(', '), w)}</small></span>
+          <span class="rk">${r ? `<em>#${r.r.toLocaleString('en-US')}</em>${r.np.toFixed(1)} npOPR` : ''}</span></a>`; };
+      const event = (e) => `
+        <a class="find-o" role="option" style="--i:${i++}" href="/en/${e.season ?? D.season}/events/${encodeURIComponent(e.code)}">
+          <span class="crest">EV</span>
+          <span><b>${hi(e.name, w)}</b><small>${esc(e.code)} &middot; ${hi([e.city, e.country].filter(Boolean).join(', '), w)}</small></span>
+          <span class="rk">${e.start ? esc(new Date(e.start + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : ''}</span></a>`;
+      out.innerHTML = !w ? '<p class="find-empty">Type a team, a number, a city, a country or an event.</p>'
+        : !tm.length && !ev.length ? `<p class="find-empty">Nothing found for &ldquo;${esc(w)}&rdquo;.</p>`
+        : (tm.length ? `<p class="find-h">Teams</p>${tm.map(team).join('')}` : '') + (ev.length ? `<p class="find-h">Events</p>${ev.map(event).join('')}` : '');
+      opts = [...out.querySelectorAll('.find-o')]; sel = 0; mark();
+      const nn = tm.length + ev.length; cnt.textContent = w ? `${nn} result${nn === 1 ? '' : 's'}` : '';
+    };
+    const run = () => {
+      const w = q.value.trim(), my = ++seq;
+      if (w.length < 2) { dlg.classList.remove('busy'); draw({}, w.length ? '' : ''); return; }
+      dlg.classList.add('busy');
+      fetch(`/api/search?season=${D.season}&q=${encodeURIComponent(w)}`).then((r) => r.json())
+        .then((res) => { if (my === seq) draw(res, w); })
+        .catch(() => { if (my === seq) out.innerHTML = '<p class="find-empty">Search is not answering. Try again in a moment.</p>'; })
+        .finally(() => { if (my === seq) dlg.classList.remove('busy'); });
+    };
+    const open = () => { if (dlg.open) return; dlg.showModal(); q.select(); if (!q.value) draw({}, ''); };
+    document.getElementById('find-open').addEventListener('click', open);
+    addEventListener('keydown', (e) => {
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); open(); }
+      else if (e.key === '/' && !dlg.open && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')) { e.preventDefault(); open(); }
+    });
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 160); });
+    q.addEventListener('keydown', (e) => {
+      if (!opts.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length; mark(); opts[sel].scrollIntoView({ block: 'nearest' }); }
+      else if (e.key === 'Enter') { e.preventDefault(); opts[sel].click(); }
+    });
+    out.addEventListener('pointermove', (e) => { const o = e.target.closest('.find-o'); if (o) { sel = opts.indexOf(o); mark(); } });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
 
   /* --- the rail: the weekend just gone ------------------------------ */
   document.getElementById('rail').innerHTML = D.latest.map((e) => `
