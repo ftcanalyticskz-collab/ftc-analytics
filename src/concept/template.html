@@ -1780,6 +1780,33 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .al[hidden] { display: none !important; }
 /* Таблица квалификации в горизонтальной прокрутке: липкая шапка там съезжает и закрывает первую строку */
 .q-table thead th { position: static !important; top: auto !important; }
+
+/* Концепт: что изменилось */
+.cc-ban { position: relative; flex-wrap: wrap; }
+.cc-chg { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(240,197,82,.35);
+  background: rgba(240,197,82,.08); color: var(--ink); font: 600 12.5px var(--sans); cursor: pointer; transition: background .16s ease, border-color .16s ease; }
+.cc-chg:hover, .cc-chg[aria-expanded="true"] { background: rgba(240,197,82,.16); border-color: rgba(240,197,82,.6); }
+.cc-chg span { min-width: 20px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.08); font: 700 11px var(--mono); }
+.cc-chg em { font-style: normal; font: 700 10.5px var(--mono); color: #f0c552; letter-spacing: .04em; text-transform: uppercase; }
+.cc-chg:focus-visible, .cc-list button:focus-visible { outline: 2px solid #f0c552; outline-offset: 2px; }
+.cc-list { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--line-2); border-radius: 12px;
+  background: #121416; box-shadow: 0 24px 60px rgba(0,0,0,.55); display: grid; grid-template-columns: 1fr 1fr; gap: 4px; animation: ddin .18s ease-out both; }
+.cc-list[hidden] { display: none; }
+.cc-list button { width: 100%; display: grid; grid-template-columns: auto 1fr 16px; grid-template-areas: "i b s" "i d s"; column-gap: 10px; row-gap: 2px; align-items: center;
+  padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; cursor: pointer; font-family: var(--sans); }
+.cc-list button:hover { background: var(--film-2); }
+.cc-list i { grid-area: i; align-self: start; margin-top: 2px; font: 700 9.5px var(--mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; }
+.cc-list i.n { color: #1a1406; background: #f0c552; } .cc-list i.u { color: var(--muted); border: 1px solid var(--line-2); }
+.cc-ban .cc-list b { grid-area: b; padding: 0; border-radius: 0; background: none; color: var(--ink); font: 600 13.5px var(--sans); letter-spacing: normal; } .cc-list span { grid-area: d; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.cc-list svg { grid-area: s; width: 16px; height: 16px; color: var(--faint); }
+.cc-tag { margin-left: 6px; padding: 1px 5px; border-radius: 4px; font: 700 8.5px/1.4 var(--mono); font-style: normal; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted); border: 1px solid var(--line-2); vertical-align: middle; }
+.cc-tag.n { color: #1a1406; background: #f0c552; border-color: #f0c552; }
+.cc-dot { position: relative; } .cc-dot::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #f0c552; box-shadow: 0 0 0 2px var(--canvas); }
+.cc-flash { animation: ccflash 1.8s ease-out 1; border-radius: 10px; }
+@keyframes ccflash { 0%, 40% { box-shadow: 0 0 0 3px rgba(240,197,82,.75), 0 0 30px rgba(240,197,82,.35); } 100% { box-shadow: 0 0 0 3px rgba(240,197,82,0); } }
+@media (max-width: 700px) { .cc-list { grid-template-columns: 1fr; max-height: 70vh; overflow: auto; } .cc-ban a { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .cc-flash, .cc-list { animation: none; } }
 </style>
 </head>
 <body>
@@ -2960,8 +2987,46 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     document.documentElement.classList.add('concept');
     const ban = document.createElement('div');
     ban.className = 'cc-ban';
-    ban.innerHTML = '<b>CONCEPT</b> Not the live site: new ideas for the front page on real data. <a href="' + location.pathname + '">Open the current page</a>';
+    /* Что концепт меняет против живой главной. fresh -- сделано в последний заход. */
+    const CHG = [
+      { fresh: 1, t: 'Qualified: Worlds tab', d: 'Every team with a Houston seat, as a ranking table, and the events still to play.', tab: 'worlds' },
+      { fresh: 1, t: 'Qualified: Nationals tab', d: 'Seats for the national championship of the country picked in the filter.', tab: 'nationals' },
+      { fresh: 1, t: 'Records: four headline records', d: 'Highest score without and with penalties, best robot, longest unbeaten run; boards grouped by phase and scoring.', tab: 'records' },
+      { fresh: 1, t: 'Instagram and email window', d: 'The two header buttons open a window with the address, Copy and Open.', sel: 'header a.ico' },
+      { t: 'Top Matches as a scoreboard', d: 'Red alliance left, blue right, score in the middle, winner bright; RP explained in the result.', tab: 'matches' },
+      { t: 'Top Teams table', d: 'The header stays on screen while scrolling; a click anywhere on a row opens the team.', tab: 'teams', sel: '#board thead' },
+      { t: 'Events a day', d: 'A number on every bar and every date.', sel: '#events' },
+      { t: 'World record card', d: 'The best penalty-free match of the season at the top of the side column.', sel: '.cc-rec' },
+    ];
+    const fresh = CHG.filter((c) => c.fresh).length;
+    ban.innerHTML = `<b>CONCEPT</b> Not the live site: new ideas for the front page on real data.
+      <button class="cc-chg" type="button" aria-expanded="false">What's changed <span>${CHG.length}</span>${fresh ? `<em>${fresh} new</em>` : ''}</button>
+      <a href="${location.pathname}">Open the current page</a>
+      <ol class="cc-list" hidden>${CHG.map((c, i) => `<li><button type="button" data-i="${i}">
+        <i class="${c.fresh ? 'n' : 'u'}">${c.fresh ? 'New' : 'Earlier'}</i><b>${c.t}</b><span>${c.d}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>`).join('')}</ol>`;
     document.querySelector('main').prepend(ban);
+    const chgBtn = ban.querySelector('.cc-chg'), chgList = ban.querySelector('.cc-list');
+    chgBtn.addEventListener('click', () => { chgList.hidden = !chgList.hidden; chgBtn.setAttribute('aria-expanded', String(!chgList.hidden)); });
+    document.addEventListener('click', (e) => { if (!chgList.hidden && !e.target.closest('.cc-ban')) { chgList.hidden = true; chgBtn.setAttribute('aria-expanded', 'false'); } });
+    chgList.addEventListener('click', (e) => {
+      const it = e.target.closest('button[data-i]'); if (!it) return;
+      const c = CHG[+it.dataset.i];
+      chgList.hidden = true; chgBtn.setAttribute('aria-expanded', 'false');
+      if (c.tab) document.querySelector(`#board-tabs [data-tab="${c.tab}"]`)?.click();
+      const el = c.sel ? document.querySelector(c.sel) : document.getElementById('board-tabs');
+      if (!el) return;
+      el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+      const box = c.sel === 'header a.ico' ? el.parentElement : el;
+      box.classList.remove('cc-flash'); void box.offsetWidth; box.classList.add('cc-flash');
+    });
+    // Метки на самих местах: NEW -- последний заход, точка -- изменено раньше.
+    const tag = (el, c) => { if (!el || el.querySelector(':scope > .cc-tag')) return; const t = document.createElement('i'); t.className = 'cc-tag' + (c.fresh ? ' n' : ''); t.textContent = c.fresh ? 'New' : 'Upd'; t.title = c.t; el.append(t); };
+    for (const c of CHG) {
+      if (c.tab) tag(document.querySelector(`#board-tabs [data-tab="${c.tab}"]`), c);
+      else if (c.sel === '#events') tag(document.querySelector('#events .rail-head h3'), c);
+      else if (c.sel === 'header a.ico') document.querySelectorAll('header a.ico').forEach((a) => a.classList.add('cc-dot'));
+    }
+    setTimeout(() => tag(document.querySelector('.cc-rec .rail-head h3'), CHG.find((c) => c.sel === '.cc-rec')), 0);
     // Шапка таблицы липнет под верхнюю панель.
     const bar = document.querySelector('.bar');
     if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
