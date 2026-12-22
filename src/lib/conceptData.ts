@@ -415,7 +415,7 @@ function teamInfo(team: number): Promise<ConceptTeamPage['info']> {
  * полей (`...RP`, `...Points`), а не по списку. Держится 6 часов.
  */
 export interface AllianceDetail {
-  rp: number; bonus: string[]; auto: number; teleop: number; total: number; preFoul: number;
+  rp: number; bonus: string[]; missed: string[]; auto: number; teleop: number; total: number; preFoul: number;
   major: number; minor: number; foulPts: number; parts: [string, number][];
 }
 export interface EventDetail {
@@ -426,10 +426,11 @@ const label = (k: string) => k.replace(/Points$/, '').replace(/RP$/, '').replace
 function allianceDetail(a: Record<string, unknown>, won: boolean, tie: boolean): AllianceDetail {
   const n = (k: string) => (typeof a[k] === 'number' ? (a[k] as number) : 0);
   const bonus = Object.keys(a).filter((k) => /RP$/.test(k) && a[k] === true).map(label);
+  const missed = Object.keys(a).filter((k) => /RP$/.test(k) && a[k] === false).map(label);
   const skip = new Set(['autoPoints', 'teleopPoints', 'totalPoints', 'foulPointsCommitted', 'preFoulTotal']);
   const parts = Object.keys(a).filter((k) => /Points$/.test(k) && !skip.has(k) && typeof a[k] === 'number' && (a[k] as number) !== 0)
     .map((k) => [label(k), a[k] as number] as [string, number]);
-  return { rp: (won ? 3 : tie ? 1 : 0) + bonus.length, bonus, auto: n('autoPoints'), teleop: n('teleopPoints'), total: n('totalPoints'),
+  return { rp: (won ? 3 : tie ? 1 : 0) + bonus.length, bonus, missed, auto: n('autoPoints'), teleop: n('teleopPoints'), total: n('totalPoints'),
     preFoul: n('preFoulTotal'), major: n('majorFouls'), minor: n('minorFouls'), foulPts: n('foulPointsCommitted'), parts };
 }
 export function getEventDetail(season: number, code: string): Promise<EventDetail> {

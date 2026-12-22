@@ -375,7 +375,7 @@ h1 .acc { color: var(--accent); }
    (graphic motion): HUD-уголки и моно-подпись, бегущая по рамке светящаяся
    линия у чемпионов мира, заголовок в скобках с глитчем, строки въезжают
    по очереди. Всё один раз при входе; при reduced motion стоит. */
-.ticker { position: relative; z-index: 3; margin-top: 46px; padding-top: 22px; }
+.ticker { position: relative; z-index: 3; margin-top: 44px; padding-top: 22px; }
 .ticker::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
   background: linear-gradient(90deg, transparent, var(--line-2) 20%, var(--line-2) 80%, transparent); }
 .tick-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -1637,6 +1637,12 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 
 /* Концепт: команды уже видны в табло -- в раскрытом блоке не повторяем. */
 .mrow.cm .ms-who a { display: none; }
+
+/* RP по слагаемым */
+.mx-rpl, .ms-rp > span { font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-right: 4px; }
+.mx-rp i em, .ms-rp i em { font-style: normal; font-family: var(--mono); font-weight: 700; margin-left: 3px; opacity: .85; }
+.ms-rp i.none { text-decoration: line-through; color: var(--faint); background: none; border: 1px solid var(--line-2); }
+.ms-rp i.none em { text-decoration: none; }
 </style>
 </head>
 <body>
@@ -1950,9 +1956,11 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('.mx-x')) dlg.close(); });
     };
     const row = (lab, r, b, cls = '') => `<tr class="${cls}"><td class="r">${r}</td><th>${lab}</th><td class="b">${b}</td></tr>`;
-    const rp = (a, won, side) => {
-      const chips = [`<i class="${won ? 'on' : 'off'}">Win</i>`, ...a.bonus.map((x) => `<i class="on">${esc2(x)}</i>`)];
-      return `<div class="mx-rp ${side}"><b>${a.rp} RP</b>${chips.join('')}</div>`;
+    // RP по слагаемым: победа 3 (ничья 1), каждый бонус +1, невзятые бонусы зачёркнуты.
+    const rp = (a, won, side, tie) => {
+      const res = won ? '<i class="on">Win <em>+3</em></i>' : tie ? '<i class="on">Tie <em>+1</em></i>' : '<i class="off">Win <em>+0</em></i>';
+      const chips = [res, ...a.bonus.map((x) => `<i class="on">${esc2(x)} <em>+1</em></i>`), ...(a.missed || []).map((x) => `<i class="off">${esc2(x)} <em>+0</em></i>`)];
+      return `<div class="mx-rp ${side}"><b>${a.rp} RP</b><span class="mx-rpl">ranking points</span>${chips.join('')}</div>`;
     };
     async function open(tr) {
       if (!dlg) make();
@@ -1977,7 +1985,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
             ${row('Fouls committed', `${R.major} major &middot; ${R.minor} minor`, `${B.major} major &middot; ${B.minor} minor`, 'sm')}
             ${row('Final score', R.total, B.total, 'fin')}
           </tbody></table>
-          <div class="mx-rps">${rp(R, rw, 'red')}${rp(B, bw, 'blue')}</div>
+          <div class="mx-rps">${rp(R, rw, 'red', !rw && !bw)}${rp(B, bw, 'blue', !rw && !bw)}</div>
           <p class="mx-src">Official match data from the FIRST Tech Challenge Events API.</p>`;
       } catch { dlg.querySelector('.mx-b').innerHTML = '<p class="mx-load">This match&rsquo;s breakdown is not available from FIRST yet.</p>'; }
     }
@@ -2246,7 +2254,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     </details>`; }).join(''); };
   /* Протокол матча из API FIRST: RP, бонусы, очки по частям игры, фолы -- при раскрытии. */
   const detailHtml = (a) => `
-      <div class="ms-rp"><b>${a.rp}</b><span>RP</span>${a.bonus.map((b) => `<i class="bonus">${at(b)}</i>`).join('') || '<i class="none">no bonus RP</i>'}</div>
+      <div class="ms-rp"><b>${a.rp}</b><span>ranking points</span>${a.res}${a.bonus.map((b) => `<i class="bonus">${at(b)} <em>+1</em></i>`).join('')}${(a.missed || []).map((b) => `<i class="none">${at(b)} <em>+0</em></i>`).join('')}</div>
       <div class="ms-parts">${a.parts.map(([k, v]) => `<span><em>${at(k)}</em><b>${v}</b></span>`).join('')}</div>
       <div class="ms-fouls">Fouls committed: <b>${a.major}</b> major &middot; <b>${a.minor}</b> minor &middot; gave away <b>${a.foulPts}</b> pts</div>`;
   document.getElementById('ms').addEventListener('toggle', async (e) => {
@@ -2257,7 +2265,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       const r = await fetch(`/api/concept/${D.season}/match?event=${encodeURIComponent(d.dataset.ec)}&key=${encodeURIComponent(d.dataset.key)}`);
       if (!r.ok) throw 0;
       const x = await r.json();
-      d.querySelectorAll('.ms-side').forEach((s) => { const a = x[s.dataset.color]; s.querySelector('.ms-x').innerHTML = a ? detailHtml(a) : ''; });
+      const rt = x.red?.total, bt = x.blue?.total;
+      const res = (c) => { const me = c === 'red' ? rt : bt, them = c === 'red' ? bt : rt;
+        return me > them ? '<i class="bonus">Win <em>+3</em></i>' : me === them ? '<i class="bonus">Tie <em>+1</em></i>' : '<i class="none">Win <em>+0</em></i>'; };
+      d.querySelectorAll('.ms-side').forEach((s) => { const a = x[s.dataset.color]; s.querySelector('.ms-x').innerHTML = a ? detailHtml({ ...a, res: res(s.dataset.color) }) : ''; });
     } catch { d.querySelectorAll('.ms-x').forEach((el) => { el.innerHTML = '<span class="ms-load">Match details are not available from FIRST.</span>'; }); }
   }, true);
   /* Альянсов десятки тысяч: страницы по десять приходят с сервера. */
