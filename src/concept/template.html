@@ -1574,6 +1574,42 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 @keyframes ddin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dd-list { animation: none; } }
 @media (max-width: 700px) { .dd-list { max-width: calc(100vw - 40px); } }
+
+/* ===== КОНЦЕПТ (только с ?concept) ===== */
+.cc-ban { width: min(1200px, calc(100% - 48px)); margin: 14px auto 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  border: 1px solid rgba(240,197,82,.35); border-radius: 8px; background: rgba(240,197,82,.08); color: var(--muted); font-size: 13px; }
+.cc-ban b { padding: 2px 8px; border-radius: 4px; background: #f0c552; color: #1a1406; font: 800 11px var(--mono); letter-spacing: .08em; }
+.cc-ban a { margin-left: auto; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.concept .pulse-bars { height: 92px; }
+.concept .pulse-bars b { position: static; transform: none; display: block; text-align: center; margin-bottom: 3px; font: 700 10px var(--mono); color: var(--ink); }
+.concept .pulse-bars i { min-height: 3px; }
+.concept .pulse-bars .pk i { background: var(--accent); }
+.concept .pulse-days span { font-size: 9.5px; }
+.cc-rec { margin-bottom: 26px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--film-1); }
+.cc-rec .rail-head { margin-bottom: 10px; } .cc-rec .st { color: #f0c552; }
+.cc-rec .al { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 7px; }
+.cc-rec .al.r { background: rgba(216,58,71,.2); } .cc-rec .al.b { background: rgba(45,108,223,.12); }
+.cc-rec .al a { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 11.5px; text-decoration: none; }
+.cc-rec .al a:hover { color: var(--ink); }
+.cc-rec .al img { width: 24px; height: 24px; border-radius: 5px; flex: none; }
+.cc-rec .al span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cc-rec .al b { display: block; color: var(--ink); font-size: 12px; }
+.cc-rec .sc { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 8px 0; }
+.cc-rec .sc b { font-size: 36px; font-weight: 900; letter-spacing: -.04em; color: #ff6b75; line-height: 1; }
+.cc-rec .sc i { font-style: normal; color: var(--faint); } .cc-rec .sc s { text-decoration: none; font-size: 22px; font-weight: 800; color: #6fa4ff; }
+.cc-rec .ev { margin: 8px 0 0; text-align: center; font-size: 11.5px; color: var(--faint); }
+.cc-btn { display: block; width: 100%; height: 36px; margin-top: 10px; border: 1px solid var(--line-2); border-radius: 8px; background: none;
+  color: var(--ink); font: 700 13px var(--sans); cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.cc-btn:hover { border-color: var(--accent); background: rgba(235,98,99,.1); }
+.cc-kz { align-self: flex-end; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 8px;
+  background: none; color: var(--ink); font: 600 13.5px var(--sans); cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.cc-kz img { border-radius: 2px; } .cc-kz:hover { border-color: rgba(255,255,255,.22); }
+.cc-kz.on { border-color: var(--accent); background: rgba(235,98,99,.12); }
+.concept #board tbody tr[data-row] { cursor: pointer; transition: background .15s ease; }
+.concept #board tbody tr[data-row]:hover { background: var(--film-2); }
+@media (min-width: 1041px) {
+  .concept #sbox { overflow: visible; }
+  .concept #board thead th { position: sticky; top: var(--bar-h, 60px); z-index: 5; background: var(--canvas); box-shadow: 0 1px 0 var(--line); }
+}
 </style>
 </head>
 <body>
@@ -1918,8 +1954,8 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
           <p class="mx-src">Official match data from the FIRST Tech Challenge Events API.</p>`;
       } catch { dlg.querySelector('.mx-b').innerHTML = '<p class="mx-load">This match&rsquo;s breakdown is not available from FIRST yet.</p>'; }
     }
-    document.addEventListener('click', (e) => { const c = e.target.closest('.mx-open'); if (c && !e.target.closest('a')) open(c.closest('tr')); });
-    document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('tr')); } });
+    document.addEventListener('click', (e) => { const c = e.target.closest('.mx-open'); if (c && !e.target.closest('a')) open(c.closest('[data-key]')); });
+    document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('[data-key]')); } });
   }
 }
 </script><!--/SHARED-->
@@ -2473,14 +2509,62 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     window.addEventListener('load', fit);
   }
 
+  /* ===== КОНЦЕПТ: /rating?concept -- новые идеи поверх настоящей главной.
+     Обычная главная без ?concept не меняется. ===== */
+  const CONCEPT = new URLSearchParams(location.search).has('concept');
+  if (CONCEPT) {
+    document.documentElement.classList.add('concept');
+    const ban = document.createElement('div');
+    ban.className = 'cc-ban';
+    ban.innerHTML = '<b>CONCEPT</b> Not the live site: new ideas for the front page on real data. <a href="' + location.pathname + '">Open the current page</a>';
+    document.querySelector('main').prepend(ban);
+    // Шапка таблицы липнет под верхнюю панель.
+    const bar = document.querySelector('.bar');
+    if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
+    // Вся строка команды открывает её страницу.
+    document.getElementById('board').addEventListener('click', (e) => {
+      const tr = e.target.closest('tbody tr[data-row]');
+      if (!tr || e.target.closest('a, button')) return;
+      const a = tr.querySelector('a.nm'); if (a) location.href = a.href;
+    });
+    // Быстрая кнопка: Kazakhstan.
+    const kz = document.createElement('button');
+    kz.type = 'button'; kz.className = 'cc-kz';
+    kz.innerHTML = '<img src="/flags/kz-40.png" alt="" width="20" height="14">Kazakhstan';
+    kz.addEventListener('click', () => {
+      const on = fCountry.value === 'Kazakhstan';
+      fCountry.value = on ? '' : 'Kazakhstan'; ddCountry.sync(); fCountry.dispatchEvent(new Event('change'));
+      kz.classList.toggle('on', !on);
+    });
+    fCountry.addEventListener('change', () => kz.classList.toggle('on', fCountry.value === 'Kazakhstan'));
+    document.getElementById('f-clear').before(kz);
+    // Карточка мирового рекорда наверху правой колонки.
+    const r = D.mt && D.mt[0], aside = document.querySelector('.with-rail > aside');
+    if (r && aside) {
+      const red = r.side === 'blue' ? r.o?.tm || [] : r.tm, blue = r.side === 'blue' ? r.tm : r.o?.tm || [];
+      const rs = r.side === 'blue' ? r.o?.p : r.p, bs = r.side === 'blue' ? r.p : r.o?.p;
+      const t = (x) => `<a href="${who(x.n)}"><img src="${logo(x.n, x.g)}" alt="" width="24" height="24" loading="lazy"><span><b>${x.n}</b>${at(x.m)}</span></a>`;
+      const card = document.createElement('div');
+      card.className = 'cc-rec';
+      card.dataset.ec = r.ec || ''; card.dataset.key = r.key || ''; card.dataset.title = `${r.no || ''} · ${r.ev || ''}`;
+      card.innerHTML = `<div class="rail-head"><h3><span class="st">&#9733;</span> World record</h3><span class="live">penalty-free</span></div>
+        <div class="al r">${red.map(t).join('')}</div>
+        <div class="sc"><b>${rs}</b><i>:</i><s>${bs ?? '&ndash;'}</s></div>
+        <div class="al b">${blue.map(t).join('')}</div>
+        <p class="ev">${at(r.ev || '')} &middot; ${at(r.no || '')}</p>
+        <button class="cc-btn mx-open" type="button">Score breakdown</button>`;
+      aside.prepend(card);
+    }
+  }
+
   /* Events a day. The season does not run evenly: one Saturday carries a
      hundred events and the Tuesday after it carries one, and a reader who
      cannot see that reads every quiet day as the site being broken. */
   const P = D.pulse, pTop = Math.max(...P.map(d => d[1]));
   document.getElementById('pulse').innerHTML =
-    P.map(d => `<span title="${d[0]}: ${d[1]} events">${d[1] === pTop ? `<b>${d[1]}</b>` : ''}<i data-h="${(d[1] / pTop * 100).toFixed(1)}"></i></span>`).join('');
+    P.map(d => `<span title="${d[0]}: ${d[1]} events"${d[1] === pTop ? ' class="pk"' : ''}>${d[1] === pTop || CONCEPT ? `<b>${d[1]}</b>` : ''}<i data-h="${(d[1] / pTop * (CONCEPT ? 82 : 100)).toFixed(1)}"></i></span>`).join('');
   document.getElementById('pulse-days').innerHTML =
-    P.map((d, i) => `<span>${i % 3 === 0 ? d[0].split(' ')[0] : ''}</span>`).join('');
+    P.map((d, i) => `<span>${CONCEPT || i % 3 === 0 ? d[0].split(' ')[0] : ''}</span>`).join('');
 
   /* --- the win-rate line -------------------------------------------- */
   if (document.getElementById('line')) {
