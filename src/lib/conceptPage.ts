@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getConceptData, type ConceptData } from './conceptData';
+import { getConceptCountries, getConceptData, type ConceptData } from './conceptData';
 import { SEASONS, seasonInfo } from './seasons';
 
 /**
@@ -12,6 +12,7 @@ import { SEASONS, seasonInfo } from './seasons';
 const DIR = join(process.cwd(), 'src', 'concept');
 let template: string | null = null;
 let hou: string | null = null;
+let world: Record<string, string> | null = null;
 
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -24,15 +25,19 @@ const longDate = (iso: string | null) => {
 };
 const logo = (n: number, ext: string | null) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
 
-export async function renderConcept(season: number): Promise<string> {
-  // В разработке шаблон перечитывается, чтобы правка была видна сразу.
+// В разработке шаблон перечитывается, чтобы правка была видна сразу.
+function load() {
   if (!template || process.env.NODE_ENV !== 'production') {
     template = readFileSync(join(DIR, 'template.html'), 'utf8');
     hou = readFileSync(join(DIR, 'hou.json'), 'utf8');
+    world = JSON.parse(readFileSync(join(DIR, 'world.json'), 'utf8'));
   }
+}
+
+export async function renderConcept(season: number): Promise<string> {
+  load();
   const D = await getConceptData(season);
   const info = seasonInfo(season);
-  const lead = D.top[0];
   // Проход по сезону не закончен: числа верные, но мир не весь.
   const partial = !!D.progress && D.progress.total > 0 && D.progress.scanned < D.progress.total * 0.95;
 
@@ -52,25 +57,24 @@ export async function renderConcept(season: number): Promise<string> {
     BOARDN: D.empty ? 'No teams loaded yet' : `${n0(D.teams)} teams${partial ? ' loaded so far' : ''}`,
     PULSEARIA: esc(`Events finishing each day: ${D.pulse.map(([d, c]) => `${d}: ${c}`).join(', ')}.`),
     LATESTN: `${D.latest.length} of ${n0(D.events)}`,
-    COUNTRYCAP: esc(`Top ${D.countries.length} countries of ${n0(D.teams)} ranked teams.`),
-    COUNTRYROWS: countryRows(D),
-    LEADERPANELS: lead ? leaderPanels(D, lead.m, lead.n) : '',
+    SEASON: String(season),
+    NAVRATING: 'aria-current="page"',
     FOOT: `<p>Every figure is read from FIRST&rsquo;s official event records, through the site&rsquo;s own database${D.asOf ? `, last event ${esc(longDate(D.asOf))}` : ''}. Team emblems are as FIRST publishes them; robot photographs are the teams&rsquo; own.</p>`,
     DATA: JSON.stringify({ ...D, hou: JSON.parse(hou!), winRate: D.leader?.winRate ?? [], awards: D.leader?.awards ?? [] })
       .replace(/</g, '\\u003c'),
   };
 
-  let html = template.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  let html = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
   // Модель поля -- поле сезона 2026-27; под другим сезоном она была бы неправдой.
   if (season !== 2026) html = html.replace(/<!--FIELD-->[\s\S]*?<!--\/FIELD-->/, '');
   return html;
 }
 
-function pick(season: number): string {
+function pick(season: number, page = 'rating'): string {
   const cur = seasonInfo(season);
   const item = (s: (typeof SEASONS)[number]) => `
         <li role="none">
-          <a role="menuitemradio" aria-checked="${s.season === season}" href="/en/${s.season}/rating">
+          <a role="menuitemradio" aria-checked="${s.season === season}" href="/en/${s.season}/${page}">
             <img src="${s.logo}" alt="" width="34" height="34" loading="lazy">
             <span class="yr">${esc(s.years)}</span>
             <span class="gm">${esc(s.game)}</span>
@@ -150,43 +154,107 @@ function leadCard(D: ConceptData): string {
         </article>`;
 }
 
-function countryRows(D: ConceptData): string {
-  const top = D.countries[0]?.teams ?? 1;
-  return D.countries.map((c) =>
-    `<div class="row-b"><span class="k">${esc(c.name)}</span><span class="v">${n0(c.teams)}</span><span class="t"><i class="grow" data-w="${((c.teams / top) * 100).toFixed(1)}"></i></span></div>`,
-  ).join('');
-}
 
-function leaderPanels(D: ConceptData, name: string, team: number): string {
-  const W = D.leader?.winRate ?? [];
-  const A = D.leader?.awards ?? [];
-  const out: string[] = [];
-  if (W.length >= 2) {
-    out.push(`<div class="panel" data-enter>
-        <h3>${esc(name)}, ${W.length} seasons</h3>
-        <p class="cap">Share of matches won.</p>
-        <figure>
-          <svg viewBox="0 0 620 160" role="img" aria-label="${esc(`Share of matches won by team ${team} by season: ${W.map(([s, v]) => `${s} ${v}%`).join(', ')}.`)}">
-            <g stroke="rgba(255,255,255,.07)" stroke-width="1"><line x1="42" y1="18" x2="612" y2="18"></line><line x1="42" y1="63" x2="612" y2="63"></line><line x1="42" y1="108" x2="612" y2="108"></line></g>
-            <g id="ylab" fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace"></g>
-            <polyline id="line" class="draw" fill="none" stroke="#338ced" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points=""></polyline>
-            <g id="dots"></g>
-            <g id="xlab" fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace"></g>
-          </svg>
-        </figure>
-      </div>`);
-  }
-  if (A.length >= 1) {
-    out.push(`<div class="panel" data-enter>
-        <h3>Awards taken</h3>
-        <p class="cap">By season, for team ${team}.</p>
-        <figure>
-          <svg viewBox="0 0 420 160" role="img" aria-label="${esc(`Awards won by team ${team} by season: ${A.map(([s, v]) => `${s} ${v}`).join(', ')}.`)}">
-            <g id="bars"></g>
-            <g id="blab" fill="#6b7476" font-size="11" font-family="JetBrains Mono, monospace"></g>
-          </svg>
-        </figure>
-      </div>`);
-  }
-  return out.join('');
+
+/**
+ * Страница Countries в том же дизайне: шапка, поиск и меню сезонов -- из
+ * шаблона главной (до <main> и блок SHARED), содержимое -- своё.
+ */
+export async function renderCountries(season: number): Promise<string> {
+  load();
+  const info = seasonInfo(season);
+  const C = await getConceptCountries(season);
+  const teams = C.reduce((a, c) => a + c.n, 0);
+  const fill: Record<string, string> = {
+    TITLE: esc(`FTC Analytics — teams by country, ${info.game} ${info.years}`),
+    DESC: esc(`Every country in FIRST Tech Challenge ${info.years}: how many teams it has, its best teams and its place in the world top 100.`),
+    PICK: pick(season, 'countries'), SEASON: String(season), NAVCOUNTRIES: 'aria-current="page"',
+  };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  const head = t.slice(0, t.indexOf('<main id="main">'));
+  const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
+  const top = C[0]?.n ?? 1;
+  // Карта: Natural Earth 1:110m (world-atlas), заранее переведённая в SVG (src/concept/world.json).
+  const MAPNAME: Record<string, string> = { 'United States': 'United States of America', 'Türkiye': 'Turkey', 'Czech Republic': 'Czechia' };
+  const byMap = new Map(C.map((c, i) => [MAPNAME[c.name] ?? c.name, i]));
+  const lt = Math.log(top + 1);
+  const map = `<svg class="wmap" viewBox="0 0 1000 440" role="img" aria-label="Map of the countries with ranked teams">${
+    Object.entries(world!).map(([name, d]) => {
+      const i = byMap.get(name);
+      if (i == null) return `<path d="${d}"/>`;
+      const c = C[i];
+      return `<path class="on" d="${d}" data-i="${i}" style="--a:${(0.25 + 0.75 * Math.log(c.n + 1) / lt).toFixed(2)};--d:${Math.min(i, 30) * 45}ms"><title>${esc(c.name)}: ${n0(c.n)} teams</title></path>`;
+    }).join('')}</svg>`;
+  const flagImg = (c: string | null) => (c ? `<img src="/flags/${c}-40.png" alt="" width="20" height="14" loading="lazy">` : '<span class="nf"></span>');
+  const rows = C.map((c, i) => {
+    const b = c.best[0];
+    return `
+      <details class="cy" id="cy-${i}" style="--i:${Math.min(i, 24)}" data-i="${i}" data-q="${esc(c.name.toLowerCase())}">
+        <summary>
+          <span class="cy-r">${i + 1}</span>
+          <span class="cy-f">${flagImg(c.c)}</span>
+          <span class="cy-n">${esc(c.name)}</span>
+          <span class="cy-bar"><i style="--w:${Math.max(1.5, (c.n / top) * 100).toFixed(1)}%"></i></span>
+          <span class="cy-v"><b>${n0(c.n)}</b> teams</span>
+          <span class="cy-t">${c.top100 ? `<b>${c.top100}</b> in top 100` : '&ndash;'}</span>
+          <span class="cy-b">${b ? `<img src="${logo(b.n, b.g)}" alt="" width="22" height="22" loading="lazy"><span>${esc(b.m)}</span><em>#${n0(b.r)}</em>` : ''}</span>
+          <svg class="cy-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        </summary>
+        <ol class="cy-list">${c.best.map((x, k) => `
+          <li><span class="k">${k + 1}</span><img src="${logo(x.n, x.g)}" alt="" width="24" height="24" loading="lazy">
+            <a href="/en/${season}/teams/${x.n}">${esc(x.m)}</a><span class="no">${x.n}</span>
+            <span class="wr">#${n0(x.r)} world</span><b>${x.v.toFixed(1)}</b></li>`).join('')}
+        </ol>
+      </details>`;
+  }).join('');
+  const body = C.length ? `
+    <section class="cyo">
+      <div class="wrap">
+        <p class="eyebrow"><i></i>${esc(info.game)} &middot; ${esc(info.years)} season</p>
+        <h1><span class="ln"><span>Where the teams</span></span><span class="ln"><span><span class="acc">come from.</span></span></span></h1>
+        <div class="cyo-row"><dl class="counters">
+          <div class="counter"><dt>Countries</dt><dd class="nums" data-count="${C.length}">${C.length}</dd></div>
+          <div class="counter"><dt>Teams ranked</dt><dd class="nums" data-count="${teams}">${n0(teams)}</dd></div>
+          <div class="counter"><dt>Most teams</dt><dd style="font-size:22px;white-space:nowrap">${esc(C[0].name)}</dd><small>${n0(C[0].n)} teams</small></div>
+        </dl></div>
+        <div class="wmap-box">${map}<div class="wtip" id="wtip" hidden></div></div>
+      </div>
+    </section>
+    <section class="wrap cys">
+      <div class="cy-tools"><label class="cy-find">${'&#8981;'}<input id="cy-q" type="search" placeholder="Filter countries" autocomplete="off" aria-label="Filter countries"></label>
+        <span class="cy-h">Teams &middot; in world top 100 &middot; best team</span></div>
+      <div class="cy-all" id="cy-all">${rows}</div>
+      <p class="cy-none" id="cy-none" hidden>No country by that name.</p>
+    </section>` : `<section class="cyo"><div class="wrap"><h1>Not loaded yet.</h1><p class="lede">This season&rsquo;s teams are not in the site yet.</p></div></section>`;
+  return `${head}<main id="main">${body}</main>
+${shared}
+<script>
+  const q = document.getElementById('cy-q'), all = [...document.querySelectorAll('.cy')], none = document.getElementById('cy-none');
+  q && q.addEventListener('input', () => {
+    const w = q.value.trim().toLowerCase(); let n = 0;
+    for (const d of all) { const on = !w || d.dataset.q.includes(w); d.hidden = !on; n += on; }
+    none.hidden = n > 0;
+  });
+  // Карта и список подсвечивают друг друга; клик по стране на карте открывает её строку.
+  const tip = document.getElementById('wtip'), box = document.querySelector('.wmap-box');
+  const hl = (i, on) => { document.querySelectorAll('[data-i="' + i + '"]').forEach((el) => el.classList.toggle('hl', on)); };
+  document.querySelectorAll('.wmap path.on').forEach((p) => {
+    const i = p.dataset.i, row = document.getElementById('cy-' + i);
+    p.addEventListener('pointerenter', () => { hl(i, true); tip.hidden = false;
+      tip.innerHTML = row.querySelector('.cy-f').innerHTML + '<b>' + row.querySelector('.cy-n').textContent + '</b><span>' + row.querySelector('.cy-v b').textContent + ' teams</span>'; });
+    p.addEventListener('pointermove', (e) => { const r = box.getBoundingClientRect(); tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px'; });
+    p.addEventListener('pointerleave', () => { hl(i, false); tip.hidden = true; });
+    p.addEventListener('click', () => { row.open = true; row.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  });
+  all.forEach((d) => { d.addEventListener('pointerenter', () => hl(d.dataset.i, true)); d.addEventListener('pointerleave', () => hl(d.dataset.i, false)); });
+  // Счётчики считают вверх один раз.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
+    const to = +el.dataset.count, t0 = performance.now();
+    const step = (now) => { const k = Math.min(1, (now - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(to * e).toLocaleString('en-US'); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+</script>
+</body>
+</html>`;
 }

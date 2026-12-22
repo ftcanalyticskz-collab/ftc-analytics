@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-type="software">
+<html lang="en" data-type="software" data-season="{{SEASON}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -438,7 +438,12 @@ h1 .acc { color: var(--accent); }
 .dv-lab { justify-content: space-between; }
 .dv abbr { text-decoration: none; color: var(--dim); }
 .dv ol, .dv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
-.dv li { display: grid; grid-template-columns: 18px 28px 1fr; align-items: center; gap: 9px; min-height: 32px; }
+.dv li { position: relative; display: grid; grid-template-columns: 18px 28px 1fr; align-items: center; gap: 9px; min-height: 32px;
+  margin: 0 -8px; padding: 3px 8px; border-radius: 5px; transition: transform .22s cubic-bezier(.2,.8,.2,1), background .2s ease, box-shadow .2s ease; }
+/* Наводишь на строку целиком -- она чуть приближается и подсвечивается; клик в любом месте открывает команду. */
+.dv li:hover { transform: scale(1.035); background: rgba(235,98,99,.12); box-shadow: inset 2px 0 0 var(--accent); }
+.dv li:hover .nm { color: #fff; }
+.dv a.nm::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .dv .win li { grid-template-columns: 28px 1fr; }
 .dv .pl { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--faint); text-align: center; }
 .dv .pl.p1 { color: #f0c552; text-shadow: 0 0 10px rgba(240,197,82,.55); }
@@ -450,7 +455,7 @@ h1 .acc { color: var(--accent); }
 .dv .nm { display: block; font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; background-image: linear-gradient(var(--accent), var(--accent));
   background-size: 0 1px; background-position: 0 100%; background-repeat: no-repeat; transition: background-size .25s ease; }
-.dv a.nm:hover { background-size: 100% 1px; }
+.dv a.nm { background-image: none; }
 .dv .un { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
 .dv .un img { width: 13px; height: auto; border-radius: 2px; }
 .aw { padding: 2px 6px; border-radius: 3px; white-space: nowrap; font-family: var(--mono); font-size: 9.5px; font-weight: 700;
@@ -938,6 +943,75 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .find-foot kbd { margin-right: 3px; }
 .find-foot #find-n { margin-left: auto; font-family: var(--mono); }
 @media (prefers-reduced-motion: reduce) { .find-pop, .find-o, .find.busy .find-scan { animation: none; } }
+
+/* ---- Countries page ---- */
+.cyo { position: relative; padding: 72px 0 40px; border-bottom: 1px solid var(--line); overflow: hidden; }
+.cyo::after { content: ""; position: absolute; right: -10%; top: -40%; width: 720px; height: 720px; pointer-events: none;
+  background: radial-gradient(circle, rgba(235,98,99,.12), rgba(235,98,99,.03) 40%, transparent 68%); }
+.cyo { padding-bottom: 28px; }
+.cyo .counters { max-width: 720px; }
+/* Карта: страны с командами подсвечены, ярче -- где команд больше; загораются по очереди. */
+.wmap-box { position: relative; margin-top: 34px; }
+.wmap { display: block; width: 100%; height: auto; overflow: hidden; }
+.wmap path { fill: rgba(255,255,255,.05); stroke: rgba(255,255,255,.07); stroke-width: .5; }
+.wmap path.on { fill: rgba(235,98,99,var(--a)); stroke: rgba(255,140,130,.5); cursor: pointer;
+  animation: lightup .8s ease both; animation-delay: calc(var(--d) + .3s); transition: fill .2s ease, filter .2s ease; }
+.wmap path.on.hl, .wmap path.on:hover { fill: #ff8a7a; filter: drop-shadow(0 0 6px rgba(255,110,100,.9)); }
+@keyframes lightup { from { fill: rgba(255,255,255,.05); } }
+.wtip { position: absolute; z-index: 5; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border: 1px solid var(--line-2); border-radius: 6px; background: rgba(12,13,14,.95); font-size: 13px; white-space: nowrap; }
+.wtip img { width: 20px; height: 14px; border-radius: 2px; }
+.wtip span { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+.cy.hl { border-color: rgba(235,98,99,.55); background: rgba(235,98,99,.07); }
+@media (prefers-reduced-motion: reduce) { .wmap path.on { animation: none; } }
+.cys { padding-top: 28px; padding-bottom: 80px; }
+.cy-tools { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.cy-find { display: flex; align-items: center; gap: 9px; width: min(340px, 100%); height: 44px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--film-1); color: var(--faint); }
+.cy-find:focus-within { border-color: var(--accent); color: var(--accent); }
+.cy-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; }
+.cy-h { margin-left: auto; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.cy-all { display: flex; flex-direction: column; gap: 6px; }
+.cy { border: 1px solid var(--line); border-radius: 6px; background: var(--film-1);
+  animation: rowin .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 30ms); transition: border-color .2s ease, background .2s ease; }
+.cy:hover { border-color: var(--line-2); background: var(--film-2); }
+.cy[open] { border-color: rgba(235,98,99,.4); }
+.cy summary { display: grid; grid-template-columns: 34px 26px minmax(120px, 1.2fr) minmax(80px, 2fr) 110px 120px minmax(150px, 1.4fr) 18px;
+  align-items: center; gap: 14px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.cy summary::-webkit-details-marker { display: none; }
+.cy-r { font-family: var(--mono); font-size: 12px; color: var(--faint); text-align: right; }
+.cy:nth-child(-n+3) .cy-r { color: var(--accent); font-weight: 700; }
+.cy-f img, .cy-f .nf { display: block; width: 24px; height: 17px; border-radius: 3px; object-fit: cover; background: var(--film-3); }
+.cy-n { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cy-bar { height: 6px; border-radius: 3px; background: var(--film-3); overflow: hidden; }
+.cy-bar i { display: block; height: 100%; width: var(--w); border-radius: 3px; background: linear-gradient(90deg, var(--accent), #f08a6a);
+  transform-origin: left; animation: grow .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 30ms + .15s); }
+.cy-v, .cy-t { font-size: 12.5px; color: var(--faint); white-space: nowrap; text-align: right; }
+.cy-v b, .cy-t b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.cy-t b { color: #f0c552; }
+.cy-b { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
+.cy-b img { width: 22px; height: 22px; border-radius: 5px; flex: none; }
+.cy-b span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cy-b em { font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--faint); margin-left: auto; }
+.cy-chev { width: 16px; height: 16px; color: var(--faint); transition: transform .25s ease; }
+.cy[open] .cy-chev { transform: rotate(180deg); color: var(--accent); }
+.cy-list { list-style: none; margin: 0; padding: 4px 16px 14px 90px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; }
+.cy-list li { display: grid; grid-template-columns: 20px 24px minmax(0, 1fr) auto auto 48px; align-items: center; gap: 9px; padding: 5px 0;
+  border-bottom: 1px solid var(--line); font-size: 13px; animation: rowin .35s ease both; }
+.cy-list .k { font-family: var(--mono); font-size: 11px; color: var(--faint); text-align: right; }
+.cy-list img { width: 24px; height: 24px; border-radius: 5px; }
+.cy-list a { color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cy-list a:hover { color: var(--accent); }
+.cy-list .no, .cy-list .wr { font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+.cy-list b { text-align: right; font-variant-numeric: tabular-nums; }
+.cy-none { color: var(--faint); padding: 20px 0; }
+@media (max-width: 900px) {
+  .cy summary { grid-template-columns: 28px 24px minmax(0, 1fr) 90px 18px; }
+  .cy-bar, .cy-t, .cy-b { display: none; }
+  .cy-list { grid-template-columns: 1fr; padding-left: 16px; }
+  .cy-h { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cy, .cy-bar i, .cy-list li { animation: none; } }
 </style>
 </head>
 <body>
@@ -957,9 +1031,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
       </div>
     </div>
     <nav class="tabs" aria-label="Sections">
-      <a class="tab" href="#board" aria-current="page">Rating</a>
-      <a class="tab" href="#events">Events</a>
-      <a class="tab" href="#countries">Countries</a>
+      <a class="tab" href="/en/{{SEASON}}/rating" {{NAVRATING}}>Rating</a>
+      <a class="tab" href="/en/{{SEASON}}/rating#events">Events</a>
+      <a class="tab" href="/en/{{SEASON}}/countries" {{NAVCOUNTRIES}}>Countries</a>
     </nav>
 
     <!-- Сезон, и два адреса, по которым сайту пишут. Селектор ведёт на
@@ -1129,33 +1203,106 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     </div>
   </section>
 
-  <section class="wrap sec">
-    <div class="sec-head">
-      <h2>Reading the season</h2>
-      <span class="rule"></span>
-    </div>
-    <div class="grid-2">
-
-      <div class="panel" data-enter>
-        <h3 id="countries">Where the teams are</h3>
-        <p class="cap">{{COUNTRYCAP}}</p>
-        <div class="rows">{{COUNTRYROWS}}</div>
-      </div>
-
-      {{LEADERPANELS}}
-
-    </div>
-  </section>
-
   <section class="wrap foot">{{FOOT}}</section>
 
 </main>
 
+<!--SHARED--><script>
+/* Общее для всех страниц нового дизайна: меню сезонов и поиск в шапке. */
+{
+  const season = +document.documentElement.dataset.season;
+  const D = { season, get top() { return window.__top || []; } };
+  const who = (n) => `/en/${season}/teams/${n}`;
+  const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
+  /* Список сезонов. Закрывается по клику мимо, по Escape и по уходу
+     фокуса -- открытое меню, которое не закрывается, ловушка. */
+  const pickB = document.getElementById('pick-b'), pickL = document.getElementById('pick-l');
+  const shut = () => { pickL.hidden = true; pickB.setAttribute('aria-expanded', 'false'); };
+  pickB.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = pickL.hidden;
+    pickL.hidden = !open;
+    pickB.setAttribute('aria-expanded', String(open));
+    if (open) pickL.querySelector('[aria-checked="true"]')?.focus();
+  });
+  document.addEventListener('click', (e) => { if (!pickL.hidden && !pickL.contains(e.target)) shut(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pickL.hidden) { shut(); pickB.focus(); } });
+  pickL.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const all = [...pickL.querySelectorAll('a')];
+    const next = all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length];
+    next.focus(); e.preventDefault();
+  });
+
+  /* --- search --------------------------------------------------------- */
+  {
+    const dlg = document.getElementById('find'), pop = document.getElementById('find-pop'), q = document.getElementById('find-q'),
+      out = document.getElementById('find-r'), cnt = document.getElementById('find-n');
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const hi = (v, w) => { const t = esc(v); if (!w) return t; const k = t.toLowerCase().indexOf(esc(w).toLowerCase());
+      return k < 0 ? t : `${t.slice(0, k)}<mark>${t.slice(k, k + esc(w).length)}</mark>${t.slice(k + esc(w).length)}`; };
+    let opts = [], sel = 0, seq = 0, timer;
+    const mark = () => opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === sel)));
+    const place = (n) => D.top.find((r) => r.n === n);
+    const draw = (res, w) => {
+      const tm = res.teams ?? [], ev = res.events ?? [];
+      let i = 0;
+      const team = (t) => { const r = place(t.number); return `
+        <a class="find-o" role="option" style="--i:${i++}" href="${who(t.number)}">
+          <span class="crest">${r ? `<img src="${logo(t.number, r.lg)}" alt="" width="30" height="30">` : esc(String(t.number).slice(0, 3))}</span>
+          <span><b>${hi(t.name, w)}</b><small>${hi(String(t.number), w)} &middot; ${hi([t.city, t.state, t.country].filter(Boolean).join(', '), w)}</small></span>
+          <span class="rk">${r ? `<em>#${r.r.toLocaleString('en-US')}</em>${r.np.toFixed(1)} npOPR` : ''}</span></a>`; };
+      const event = (e) => `
+        <a class="find-o" role="option" style="--i:${i++}" href="/en/${e.season ?? D.season}/events/${encodeURIComponent(e.code)}">
+          <span class="crest">EV</span>
+          <span><b>${hi(e.name, w)}</b><small>${esc(e.code)} &middot; ${hi([e.city, e.country].filter(Boolean).join(', '), w)}</small></span>
+          <span class="rk">${e.start ? esc(new Date(e.start + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : ''}</span></a>`;
+      out.innerHTML = !w ? '<p class="find-empty">Type a team, a number, a city, a country or an event.</p>'
+        : !tm.length && !ev.length ? `<p class="find-empty">Nothing found for &ldquo;${esc(w)}&rdquo;.</p>`
+        : (tm.length ? `<p class="find-h">Teams</p>${tm.map(team).join('')}` : '') + (ev.length ? `<p class="find-h">Events</p>${ev.map(event).join('')}` : '');
+      opts = [...out.querySelectorAll('.find-o')]; sel = 0; mark();
+      const nn = tm.length + ev.length; cnt.textContent = w ? `${nn} result${nn === 1 ? '' : 's'}` : '';
+    };
+    const run = () => {
+      const w = q.value.trim(), my = ++seq;
+      if (w.length < 2) { dlg.classList.remove('busy'); show(false); return; }
+      show(true);
+      dlg.classList.add('busy');
+      fetch(`/api/search?season=${D.season}&q=${encodeURIComponent(w)}`).then((r) => r.json())
+        .then((res) => { if (my === seq) draw(res, w); })
+        .catch(() => { if (my === seq) out.innerHTML = '<p class="find-empty">Search is not answering. Try again in a moment.</p>'; })
+        .finally(() => { if (my === seq) dlg.classList.remove('busy'); });
+    };
+    // Список выпадает под полем в шапке; страница не затемняется и не двигается.
+    const veil = document.getElementById('find-veil');
+    const show = (on) => { pop.hidden = !on; veil.classList.toggle('on', on); q.setAttribute('aria-expanded', String(on)); };
+    const open = () => { q.focus(); q.select(); };
+    q.addEventListener('focus', () => { if (q.value.trim().length >= 2) show(true); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.classList.contains('find-ic')) q.focus(); });
+    document.addEventListener('pointerdown', (e) => { if (!dlg.contains(e.target)) show(false); });
+    dlg.addEventListener('focusout', (e) => { if (!dlg.contains(e.relatedTarget)) show(false); });
+    addEventListener('keydown', (e) => {
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); open(); }
+      else if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')) { e.preventDefault(); open(); }
+    });
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 160); });
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { show(false); q.blur(); return; }
+      if (!opts.length || pop.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length; mark(); opts[sel].scrollIntoView({ block: 'nearest' }); }
+      else if (e.key === 'Enter') { e.preventDefault(); opts[sel].click(); }
+    });
+    out.addEventListener('pointermove', (e) => { const o = e.target.closest('.find-o'); if (o) { sel = opts.indexOf(o); mark(); } });
+  }
+
+}
+</script><!--/SHARED-->
 <script type="application/json" id="data">{{DATA}}</script>
 
 <script>
 (() => {
   const D = JSON.parse(document.getElementById('data').textContent);
+  window.__top = D.top;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* Flags come from the running site's own set; a country with no file keeps
@@ -1521,39 +1668,6 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     next.focus(); next.click(); e.preventDefault();
   });
 
-  /* Список сезонов. Закрывается по клику мимо, по Escape и по уходу
-     фокуса -- открытое меню, которое не закрывается, ловушка. */
-  const pickB = document.getElementById('pick-b'), pickL = document.getElementById('pick-l');
-  const shut = () => { pickL.hidden = true; pickB.setAttribute('aria-expanded', 'false'); };
-  pickB.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const open = pickL.hidden;
-    pickL.hidden = !open;
-    pickB.setAttribute('aria-expanded', String(open));
-    if (open) pickL.querySelector('[aria-checked="true"]')?.focus();
-  });
-  document.addEventListener('click', (e) => { if (!pickL.hidden && !pickL.contains(e.target)) shut(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pickL.hidden) { shut(); pickB.focus(); } });
-  pickL.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const all = [...pickL.querySelectorAll('a')];
-    const next = all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length];
-    next.focus(); e.preventDefault();
-  });
-
-  /* Навигация отмечает тот раздел, который сейчас на экране. */
-  const navLinks = [...document.querySelectorAll('header .tab')];
-  const spot = new IntersectionObserver((es) => {
-    for (const e of es) if (e.isIntersecting) {
-      for (const a of navLinks) a.toggleAttribute('aria-current', a.hash === '#' + e.target.id);
-      break;
-    }
-  }, { rootMargin: '-45% 0px -45% 0px' });
-  for (const a of navLinks) {
-    const t = document.getElementById(a.hash.slice(1));
-    if (t) spot.observe(t);
-  }
-
   /* The edge fades only while there is more table to the right of it. */
   const swrap = document.getElementById('swrap'), sbox = document.getElementById('sbox');
   const edge = () => swrap.toggleAttribute('data-more',
@@ -1587,70 +1701,9 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   edge();
   fetch(`/api/concept/${D.season}/teams`).then((r) => r.json()).then((all) => {
     if (!Array.isArray(all) || !all.length) return;
-    D.top = all; full = true;
+    D.top = all; window.__top = all; full = true;
     draw(); drawRec(); edge();
   }).catch(() => { /* остаётся первая порция с сервера */ });
-
-  /* --- search --------------------------------------------------------- */
-  {
-    const dlg = document.getElementById('find'), pop = document.getElementById('find-pop'), q = document.getElementById('find-q'),
-      out = document.getElementById('find-r'), cnt = document.getElementById('find-n');
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    const hi = (v, w) => { const t = esc(v); if (!w) return t; const k = t.toLowerCase().indexOf(esc(w).toLowerCase());
-      return k < 0 ? t : `${t.slice(0, k)}<mark>${t.slice(k, k + esc(w).length)}</mark>${t.slice(k + esc(w).length)}`; };
-    let opts = [], sel = 0, seq = 0, timer;
-    const mark = () => opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === sel)));
-    const place = (n) => D.top.find((r) => r.n === n);
-    const draw = (res, w) => {
-      const tm = res.teams ?? [], ev = res.events ?? [];
-      let i = 0;
-      const team = (t) => { const r = place(t.number); return `
-        <a class="find-o" role="option" style="--i:${i++}" href="${who(t.number)}">
-          <span class="crest">${r ? `<img src="${logo(t.number, r.lg)}" alt="" width="30" height="30">` : esc(String(t.number).slice(0, 3))}</span>
-          <span><b>${hi(t.name, w)}</b><small>${hi(String(t.number), w)} &middot; ${hi([t.city, t.state, t.country].filter(Boolean).join(', '), w)}</small></span>
-          <span class="rk">${r ? `<em>#${r.r.toLocaleString('en-US')}</em>${r.np.toFixed(1)} npOPR` : ''}</span></a>`; };
-      const event = (e) => `
-        <a class="find-o" role="option" style="--i:${i++}" href="/en/${e.season ?? D.season}/events/${encodeURIComponent(e.code)}">
-          <span class="crest">EV</span>
-          <span><b>${hi(e.name, w)}</b><small>${esc(e.code)} &middot; ${hi([e.city, e.country].filter(Boolean).join(', '), w)}</small></span>
-          <span class="rk">${e.start ? esc(new Date(e.start + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : ''}</span></a>`;
-      out.innerHTML = !w ? '<p class="find-empty">Type a team, a number, a city, a country or an event.</p>'
-        : !tm.length && !ev.length ? `<p class="find-empty">Nothing found for &ldquo;${esc(w)}&rdquo;.</p>`
-        : (tm.length ? `<p class="find-h">Teams</p>${tm.map(team).join('')}` : '') + (ev.length ? `<p class="find-h">Events</p>${ev.map(event).join('')}` : '');
-      opts = [...out.querySelectorAll('.find-o')]; sel = 0; mark();
-      const nn = tm.length + ev.length; cnt.textContent = w ? `${nn} result${nn === 1 ? '' : 's'}` : '';
-    };
-    const run = () => {
-      const w = q.value.trim(), my = ++seq;
-      if (w.length < 2) { dlg.classList.remove('busy'); show(false); return; }
-      show(true);
-      dlg.classList.add('busy');
-      fetch(`/api/search?season=${D.season}&q=${encodeURIComponent(w)}`).then((r) => r.json())
-        .then((res) => { if (my === seq) draw(res, w); })
-        .catch(() => { if (my === seq) out.innerHTML = '<p class="find-empty">Search is not answering. Try again in a moment.</p>'; })
-        .finally(() => { if (my === seq) dlg.classList.remove('busy'); });
-    };
-    // Список выпадает под полем в шапке; страница не затемняется и не двигается.
-    const veil = document.getElementById('find-veil');
-    const show = (on) => { pop.hidden = !on; veil.classList.toggle('on', on); q.setAttribute('aria-expanded', String(on)); };
-    const open = () => { q.focus(); q.select(); };
-    q.addEventListener('focus', () => { if (q.value.trim().length >= 2) show(true); });
-    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.classList.contains('find-ic')) q.focus(); });
-    document.addEventListener('pointerdown', (e) => { if (!dlg.contains(e.target)) show(false); });
-    dlg.addEventListener('focusout', (e) => { if (!dlg.contains(e.relatedTarget)) show(false); });
-    addEventListener('keydown', (e) => {
-      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); open(); }
-      else if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')) { e.preventDefault(); open(); }
-    });
-    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 160); });
-    q.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { show(false); q.blur(); return; }
-      if (!opts.length || pop.hidden) return;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length; mark(); opts[sel].scrollIntoView({ block: 'nearest' }); }
-      else if (e.key === 'Enter') { e.preventDefault(); opts[sel].click(); }
-    });
-    out.addEventListener('pointermove', (e) => { const o = e.target.closest('.find-o'); if (o) { sel = opts.indexOf(o); mark(); } });
-  }
 
   /* --- the rail: the weekend just gone ------------------------------ */
   document.getElementById('rail').innerHTML = D.latest.map((e) => `

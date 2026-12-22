@@ -320,3 +320,31 @@ function toMatch(m: Row): ConceptMatch {
     tm: tm.map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) })),
   };
 }
+
+/** Страна на странице Countries: сколько команд, средний npOPR, сколько в мировой сотне, лучшие десять. */
+export interface ConceptCountry {
+  name: string; c: string | null; n: number; avg: number; top100: number;
+  best: { n: number; m: string; v: number; r: number; g: string | null }[];
+}
+
+export function getConceptCountries(season: number): Promise<ConceptCountry[]> {
+  return cached(`concept-countries:${season}`, 300, async () => {
+    const db = await liveDb();
+    if (!db) return [];
+    // Место в мире -- то же, что в рейтинге: лучший npOPR команды за сезон.
+    const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
+      `WITH best AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", name, country, "npOpr"
+                       FROM season_team_stats WHERE season = $1 AND "npOpr" IS NOT NULL
+                      ORDER BY "teamNumber", "npOpr" DESC),
+            r AS (SELECT *, ROW_NUMBER() OVER (ORDER BY "npOpr" DESC) wr FROM best)
+       SELECT country, COUNT(*) n, AVG("npOpr") avg, SUM((wr <= 100)::int) top100,
+              (json_agg(json_build_object('n', "teamNumber", 'm', name, 'v', "npOpr", 'r', wr) ORDER BY "npOpr" DESC))::jsonb best
+         FROM r WHERE NULLIF(TRIM(country), '') IS NOT NULL GROUP BY country ORDER BY n DESC, country`, season));
+    return rows.map((r) => ({
+      name: COUNTRY_NAME[String(r.country)] ?? String(r.country), c: flag(r.country as string),
+      n: num(r.n), avg: Math.round(num(r.avg) * 10) / 10, top100: num(r.top100),
+      best: ((r.best as { n: number; m: string | null; v: number; r: number }[]) ?? []).slice(0, 10)
+        .map((t) => ({ n: num(t.n), m: t.m ?? `Team ${t.n}`, v: Math.round(num(t.v) * 10) / 10, r: num(t.r), g: logoExt(num(t.n)) })),
+    }));
+  }, (r) => (r.length ? 300 : 15));
+}
