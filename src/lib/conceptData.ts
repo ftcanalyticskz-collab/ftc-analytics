@@ -25,6 +25,10 @@ export interface ConceptTeam {
 export interface ConceptMatch {
   p: number; au: number; te: number; en: number; opp: number; lv: string; ev: string; d: string;
   tm: { n: number; m: string; g: string | null }[];
+  /** Протокол матча: итог с фолами, фолы в пользу, сторона, номер; соперник -- то же. */
+  tot: number | null; fo: number | null; side: string; no: string;
+  o: { p: number; au: number; te: number; en: number; tot: number | null; fo: number | null;
+       tm: { n: number; m: string; g: string | null }[] } | null;
 }
 export interface ConceptRecord { n: number; m: string; c: string | null; s: string | null; g: string | null; v: string; sub: string }
 
@@ -285,23 +289,32 @@ export function getConceptMatches(season: number, page: number): Promise<{ rows:
     const [total] = await slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0`, season));
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
-      `SELECT m.*, o."npPoints" opp FROM (
+      `SELECT m.*, o."npPoints" opp, o.teams oteams, o."autoPoints" oau, o."endgamePoints" oen, o."totalPoints" otot FROM (
          SELECT * FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0
           ORDER BY "npPoints" DESC, "eventCode", "matchKey" LIMIT 10 OFFSET $2) m
        LEFT JOIN LATERAL (
-         SELECT "npPoints" FROM season_match_stats o
+         SELECT "npPoints", teams, "autoPoints", "endgamePoints", "totalPoints" FROM season_match_stats o
           WHERE o.season = m.season AND o."eventCode" = m."eventCode" AND o.alliance <> m.alliance
             AND regexp_replace(o."matchKey", ':[a-z]+$', '') = regexp_replace(m."matchKey", ':[a-z]+$', '')
           LIMIT 1) o ON true
        ORDER BY m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * 10));
     return { rows: rows.map(toMatch), total: num(total?.n ?? 0) };
-  });
+  }, (r) => (r.rows.length ? 300 : 15));
 }
 
+type T = { number: number; name: string | null }[];
+const teamsOf = (j: unknown) => ((j as T) ?? []).map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) }));
 function toMatch(m: Row): ConceptMatch {
-  const tm = (m.teams as { number: number; name: string | null }[]) ?? [];
+  const tm = (m.teams as T) ?? [];
   const p = num(m.npPoints), au = num(m.autoPoints ?? 0), en = num(m.endgamePoints ?? 0);
+  const tot = m.totalPoints == null ? null : num(m.totalPoints);
+  const op = m.opp == null ? null : num(m.opp), oau = num(m.oau ?? 0), oen = num(m.oen ?? 0);
+  const otot = m.otot == null ? null : num(m.otot);
+  const lvl = String(m.level);
   return {
+    tot, fo: tot == null ? null : tot - p, side: String(m.alliance ?? ''),
+    no: `${lvl.replace(/^./, (c) => c.toUpperCase())} ${num(m.matchNumber)}${num(m.series ?? 0) ? ` · series ${num(m.series)}` : ''}`,
+    o: op == null ? null : { p: op, au: oau, en: oen, te: Math.max(0, op - oau - oen), tot: otot, fo: otot == null ? null : otot - op, tm: teamsOf(m.oteams) },
     p, au, en, te: Math.max(0, p - au - en), opp: m.opp == null ? 0 : num(m.opp),
     lv: String(m.level).replace(/^./, (c) => c.toUpperCase()), ev: String(m.eventName), d: String(m.date ?? ''),
     tm: tm.map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) })),
