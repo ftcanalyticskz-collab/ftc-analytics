@@ -4,7 +4,7 @@ import { cached } from './cache';
 import { conceptDb } from './db';
 import { countryCode } from './flags';
 import { CURRENT_SEASON, SEASONS } from './seasons';
-import { getTeamAwards, getTeamEvents } from './providers/ftcEvents';
+import { getMatchScores, getRankings, getTeamAwards, getTeamEvents } from './providers/ftcEvents';
 import { scanProgress } from './seasonStore';
 import { getTickets } from './tickets';
 import { robotPhoto, teamInstagram } from './teamMedia';
@@ -28,6 +28,8 @@ export interface ConceptMatch {
   tm: { n: number; m: string; g: string | null }[];
   /** Протокол матча: итог с фолами, фолы в пользу, сторона, номер; соперник -- то же. */
   tot: number | null; fo: number | null; side: string; no: string;
+  /** Код турнира и ключ матча без стороны -- для протокола из API FIRST. */
+  ec: string; key: string;
   o: { p: number; au: number; te: number; en: number; tot: number | null; fo: number | null;
        tm: { n: number; m: string; g: string | null }[] } | null;
 }
@@ -329,6 +331,7 @@ function toMatch(m: Row): ConceptMatch {
   const lvl = String(m.level);
   return {
     tot, fo: tot == null ? null : tot - p, side: String(m.alliance ?? ''),
+    ec: String(m.eventCode), key: String(m.matchKey).replace(/:(red|blue)$/, ''),
     // В плей-офф номер матча в сетке -- series, а matchNumber -- игра внутри него.
     no: /^qual/i.test(lvl) ? `Qualification ${num(m.matchNumber)}` : `Playoff, match ${num(m.series ?? 0) || num(m.matchNumber)}`,
     o: op == null ? null : { p: op, au: oau, en: oen, te: Math.max(0, op - oau - oen), tot: otot, fo: otot == null ? null : otot - op, tm: teamsOf(m.oteams) },
@@ -405,6 +408,53 @@ function teamInfo(team: number): Promise<ConceptTeamPage['info']> {
   }, (v) => (v.rookie ? 86400 : 600));
 }
 
+/*
+ * Подробности турнира из API FIRST: по каждому матчу и альянсу -- RP, какие
+ * бонусы взяты, очки по фазам, фолы; плюс рейтинг турнира (RS). Поля игры
+ * меняются каждый сезон, поэтому бонусы и части счёта находим по именам
+ * полей (`...RP`, `...Points`), а не по списку. Держится 6 часов.
+ */
+export interface AllianceDetail {
+  rp: number; bonus: string[]; auto: number; teleop: number; total: number; preFoul: number;
+  major: number; minor: number; foulPts: number; parts: [string, number][];
+}
+export interface EventDetail {
+  matches: Record<string, { red?: AllianceDetail; blue?: AllianceDetail }>;
+  ranks: Record<number, { rank: number; rs: number }>; teams: number;
+}
+const label = (k: string) => k.replace(/Points$/, '').replace(/RP$/, '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+function allianceDetail(a: Record<string, unknown>, won: boolean, tie: boolean): AllianceDetail {
+  const n = (k: string) => (typeof a[k] === 'number' ? (a[k] as number) : 0);
+  const bonus = Object.keys(a).filter((k) => /RP$/.test(k) && a[k] === true).map(label);
+  const skip = new Set(['autoPoints', 'teleopPoints', 'totalPoints', 'foulPointsCommitted', 'preFoulTotal']);
+  const parts = Object.keys(a).filter((k) => /Points$/.test(k) && !skip.has(k) && typeof a[k] === 'number' && (a[k] as number) !== 0)
+    .map((k) => [label(k), a[k] as number] as [string, number]);
+  return { rp: (won ? 3 : tie ? 1 : 0) + bonus.length, bonus, auto: n('autoPoints'), teleop: n('teleopPoints'), total: n('totalPoints'),
+    preFoul: n('preFoulTotal'), major: n('majorFouls'), minor: n('minorFouls'), foulPts: n('foulPointsCommitted'), parts };
+}
+export function getEventDetail(season: number, code: string): Promise<EventDetail> {
+  return cached(`concept-ed:${season}:${code}`, 21600, async () => {
+    const [q, p, r] = await Promise.all([
+      getMatchScores(season, code, 'qualification').catch(() => []),
+      getMatchScores(season, code, 'playoff').catch(() => []),
+      getRankings(season, code).catch(() => []),
+    ]);
+    const matches: EventDetail['matches'] = {};
+    for (const m of [...q, ...p]) {
+      const al = m.alliances as unknown as Record<string, unknown>[];
+      const red = al.find((a) => /red/i.test(String(a.alliance))), blue = al.find((a) => /blue/i.test(String(a.alliance)));
+      const rt = Number(red?.totalPoints ?? 0), bt = Number(blue?.totalPoints ?? 0);
+      const lvl = /qual/i.test(m.matchLevel) ? 'qualification' : 'playoff';
+      matches[`${lvl}:${m.matchSeries ?? 0}:${m.matchNumber}`] = {
+        red: red ? allianceDetail(red, rt > bt, rt === bt) : undefined,
+        blue: blue ? allianceDetail(blue, bt > rt, rt === bt) : undefined,
+      };
+    }
+    const ranks = Object.fromEntries(r.map((x) => [x.teamNumber, { rank: x.rank, rs: Math.round(x.sortOrder1 * 100) / 100 }]));
+    return { matches, ranks, teams: r.length };
+  }, (d) => (Object.keys(d.matches).length ? 21600 : 300));
+}
+
 /* ---------------------------------------------------------------------- *
  * Профиль команды.
  * ---------------------------------------------------------------------- */
@@ -412,11 +462,17 @@ type Mini = { n: number; m: string; g: string | null };
 export interface ConceptTeamMatch {
   no: string; side: string; p: number; tot: number | null; opp: number | null;
   res: 'W' | 'L' | 'T' | null; with: Mini[]; vs: Mini[];
+  /** RP и бонусы своего альянса и соперника (из API FIRST), если есть. */
+  rp: number | null; orp: number | null; bonus: string[];
+  /** Ключ матча без стороны и код турнира -- для запроса протокола. */
+  key: string; ec: string;
 }
 export interface ConceptTeamEvent {
   code: string; name: string; start: string | null; rank: number | null; w: number; l: number; t: number;
   np: number | null; au: number | null; te: number | null; en: number | null; mx: number | null; avg: number | null;
   matches: ConceptTeamMatch[];
+  /** Средний ranking score команды на турнире (sortOrder1 у FIRST). */
+  rs: number | null;
   /** Сколько команд было на турнире (для «1 из 37»). */
   of: number | null;
   where: string | null;
@@ -442,6 +498,8 @@ export interface ConceptTeamPage {
   upcoming: { code: string; name: string; start: string | null; where: string | null }[];
   /** С кем команда чаще всего играла в одном альянсе: матчи и рекорд. */
   partners: { n: number; m: string; g: string | null; games: number; w: number; l: number }[];
+  /** С кем чаще всего играли друг против друга: матчи и рекорд команды против них. */
+  rivals: { n: number; m: string; g: string | null; games: number; w: number; l: number }[];
 }
 
 /*
@@ -511,6 +569,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       return { k, label, v: Math.round(v * 10) / 10, rank, of: have.length, pct: have.length > 1 ? Math.round(((have.length - rank) / (have.length - 1)) * 10000) / 100 : 100 };
     }) : [];
     const mini = (j: unknown): Mini[] => ((j as T) ?? []).map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) }));
+    const det = new Map(await Promise.all(codes.map(async (c) => [c, await within(getEventDetail(season, c), 8000).catch(() => null)] as const)));
     const byEvent = new Map<string, ConceptTeamMatch[]>();
     for (const m of ms) {
       const lvl = String(m.level);
@@ -521,6 +580,11 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
         side: String(m.alliance), p: num(m.npPoints ?? 0), tot, opp,
         res: tot == null || opp == null ? null : tot > opp ? 'W' : tot < opp ? 'L' : 'T',
         with: mini(m.teams).filter((t) => t.n !== team), vs: mini(m.opponents),
+        ...(() => {
+          const key = String(m.matchKey).replace(/:(red|blue)$/, ''), d = det.get(String(m.eventCode))?.matches[key];
+          const mine = m.alliance === 'red' ? d?.red : d?.blue, theirs = m.alliance === 'red' ? d?.blue : d?.red;
+          return { key, ec: String(m.eventCode), rp: mine?.rp ?? null, orp: theirs?.rp ?? null, bonus: mine?.bonus ?? [] };
+        })(),
       });
       byEvent.set(String(m.eventCode), list);
     }
@@ -538,7 +602,8 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       },
       events: evs.map((e) => ({
         code: String(e.eventCode), name: String(e.eventName), start: (e.eventStart as string) ?? null,
-        of: size.get(String(e.eventCode)) ?? null, where: apiEv.get(String(e.eventCode))?.where ?? null,
+        of: det.get(String(e.eventCode))?.teams || size.get(String(e.eventCode)) || null, where: apiEv.get(String(e.eventCode))?.where ?? null,
+        rs: det.get(String(e.eventCode))?.ranks[team]?.rs ?? null,
         rank: e.rank == null ? null : num(e.rank), w: num(e.wins), l: num(e.losses), t: num(e.ties),
         np: f1(e.npOpr), au: f1(e.autoOpr), te: f1(e.teleOpr), en: f1(e.endgameOpr), mx: e.npMax == null ? null : num(e.npMax), avg: f1(e.npAvg),
         matches: byEvent.get(String(e.eventCode)) ?? [],
@@ -552,6 +617,15 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       apiEvents: evs.length ? [] : api.events[season] ?? [],
       upcoming: (api.events[season] ?? []).filter((e) => !codes.includes(e.code) && (e.start ?? '') > new Date().toISOString().slice(0, 10))
         .sort((a, b) => String(a.start).localeCompare(String(b.start))),
+      rivals: (() => {
+        const p = new Map<number, { n: number; m: string; g: string | null; games: number; w: number; l: number }>();
+        for (const list of byEvent.values()) for (const m of list) for (const t of m.vs) {
+          const x = p.get(t.n) ?? { ...t, games: 0, w: 0, l: 0 };
+          x.games++; if (m.res === 'W') x.w++; if (m.res === 'L') x.l++;
+          p.set(t.n, x);
+        }
+        return [...p.values()].sort((a, b) => b.games - a.games || b.l - a.l).slice(0, 6);
+      })(),
       partners: (() => {
         const p = new Map<number, { n: number; m: string; g: string | null; games: number; w: number; l: number }>();
         for (const list of byEvent.values()) for (const m of list) for (const t of m.with) {

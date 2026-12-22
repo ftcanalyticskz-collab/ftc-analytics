@@ -783,7 +783,8 @@ tbody tr[data-row] { height: 76px; }
 .team .nm, .ev .n, .ev .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .team .nm { max-width: 210px; }
 .ev .n, .ev .d { max-width: 230px; }
-.rail-ev .n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+/* Каждое событие справа -- блок одной высоты: название в одну строку, полностью в подсказке. */
+.rail-ev .n { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .share { font-family: var(--mono); font-size: 13px; color: var(--faint); text-align: right; white-space: nowrap; }
 
@@ -1432,6 +1433,92 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
 .tp-info b { color: var(--muted); } .tp-info i { font-style: normal; color: var(--line-2); }
 .tp-info a { color: var(--accent); text-decoration: none; } .tp-info a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tp-ml small { font-size: 9.5px; letter-spacing: .04em; text-transform: none; color: var(--faint); margin-left: 4px; }
+
+/* ---- Протокол матча: RP, бонусы, части счёта, фолы ---- */
+.ms-x { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ms-load { font-size: 12px; color: var(--faint); }
+.ms-rp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ms-rp b { font-size: 22px; font-weight: 800; letter-spacing: -.03em; } .ms-rp span { font: 700 11px var(--mono); color: var(--faint); margin-right: 6px; }
+.ms-rp i { font-style: normal; padding: 3px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 700; }
+.ms-rp .bonus { background: rgba(240,197,82,.15); color: #f0c552; } .ms-rp .none { color: var(--faint); font-weight: 500; }
+.ms-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 14px; margin-top: 10px; }
+.ms-parts span { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.ms-parts em { font-style: normal; color: var(--muted); } .ms-parts b { font-variant-numeric: tabular-nums; }
+.ms-fouls { margin-top: 10px; font-size: 12px; color: var(--faint); } .ms-fouls b { color: var(--ink); }
+
+/* ---- Рейтинг + правая колонка: одна линия сверху, ровный ритм ---- */
+.with-rail > aside { padding-top: 10px; }
+.with-rail > aside .rail-head { min-height: 34px; align-items: center; }
+.rail-item { display: grid; grid-template-rows: 18px 24px 44px; gap: 6px; padding: 14px 0; }
+.rail-ev { margin-top: 0; align-items: center; min-width: 0; }
+.rail-ev img { margin-top: 0; }
+.rail-top { margin-top: 0; height: 44px; box-sizing: border-box; align-items: center; }
+
+.lr-r.r { color: var(--accent); }
+.rs span em { font-style: normal; margin-left: 6px; padding: 0 4px; border-radius: 3px; background: rgba(240,197,82,.14); color: #f0c552; font-size: 10.5px; }
+.ev2-t .mn i.x { color: var(--accent); }
+
+/* Заголовок профиля: хвосты букв (y, g, p) не обрезаются. */
+.tp-id h1 { line-height: 1.12; }
+.tp-id h1 .ln { padding-bottom: .1em; }
+.tp-id h1 .ln > span { padding-bottom: .08em; }
+/* Сайт и Instagram -- кнопками. */
+.tp-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tp-link { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 8px;
+  background: rgba(12,13,14,.6); color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; max-width: 100%;
+  transition: border-color .2s ease, color .2s ease, transform .2s ease; }
+.tp-link span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-link svg { width: 16px; height: 16px; flex: none; }
+.tp-link:hover { color: var(--ink); border-color: var(--accent); transform: translateY(-1px); }
+.tp-link.ig2:hover { border-color: #e1306c; }
+/* Подписи справа у заголовков секций на узком экране -- под заголовком, без выхода за край. */
+@media (max-width: 700px) {
+  .sec-head { flex-wrap: wrap; row-gap: 4px; }
+  .sec-head .rule { display: none; }
+  .sec-head .note { flex-basis: 100%; white-space: normal; }
+}
+
+/* ---- Окно протокола матча ---- */
+.mx-open { cursor: pointer; } .ev2-t td.rs.mx-open:hover span { filter: brightness(1.25); } .ev2-t td.mn.mx-open:hover { color: var(--accent); }
+.mx { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border: 1px solid var(--line-2); border-radius: 10px;
+  background: #121416; color: var(--ink); box-shadow: 0 40px 100px -20px rgba(0,0,0,.9); overflow: auto; }
+.mx[open] { animation: mxin .28s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes mxin { from { opacity: 0; transform: translateY(-12px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mx[open] { animation: none; } }
+.mx::backdrop { background: rgba(4,5,6,.6); backdrop-filter: blur(4px); }
+.mx-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.mx-h h3 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.mx-x { width: 36px; height: 36px; flex: none; border: 1px solid var(--line-2); border-radius: 8px; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+.mx-x:hover { color: var(--ink); border-color: var(--accent); }
+.mx-b { padding: 16px 18px 18px; display: grid; gap: 14px; }
+.mx-load { margin: 8px 0; color: var(--faint); font-size: 13px; }
+.mx-al { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mx-c { padding: 12px 14px; border: 1px solid; border-radius: 8px; }
+.mx-c.red { border-color: rgba(229,57,70,.5); background: rgba(229,57,70,.1); } .mx-c.blue { border-color: rgba(45,108,223,.5); background: rgba(45,108,223,.1); }
+.mx-c.red.won { background: linear-gradient(180deg, rgba(216,58,71,.35), rgba(185,42,55,.2)); } .mx-c.blue.won { background: linear-gradient(180deg, rgba(47,111,224,.35), rgba(34,88,196,.2)); }
+.mx-ct { display: flex; align-items: baseline; justify-content: space-between; }
+.mx-ct span { font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.mx-c.red .mx-ct span { color: #ff6b75; } .mx-c.blue .mx-ct span { color: #6fa4ff; }
+.mx-ct b { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+.mx-tm { display: grid; gap: 2px; margin-top: 6px; } .mx-tm .ec { width: 100%; }
+.mx-t { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.mx-t td, .mx-t th { padding: 10px 12px; border-top: 1px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
+.mx-t thead td { border-top: 0; font: 700 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.mx-t th { font-weight: 500; color: var(--muted); width: 40%; } .mx-t th small { color: var(--faint); font-size: 11px; }
+.mx-t td.r { background: rgba(229,57,70,.12); color: #fff; font-weight: 700; width: 30%; } .mx-t td.b { background: rgba(45,108,223,.12); color: #fff; font-weight: 700; width: 30%; }
+.mx-t thead td.r { color: #ff6b75; } .mx-t thead td.b { color: #6fa4ff; }
+.mx-t tr.sm td { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.mx-t tr.fin td, .mx-t tr.fin th { font-size: 16px; font-weight: 800; color: var(--ink); }
+.mx-rps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mx-rp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border: 1px solid; border-radius: 8px; }
+.mx-rp.red { border-color: rgba(229,57,70,.4); } .mx-rp.blue { border-color: rgba(45,108,223,.4); }
+.mx-rp b { padding: 3px 8px; border-radius: 5px; color: #fff; font-size: 13px; }
+.mx-rp.red b { background: #d83a47; } .mx-rp.blue b { background: #2f6fe0; }
+.mx-rp i { font-style: normal; padding: 3px 8px; border-radius: 5px; font: 700 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.mx-rp.red i.on { border: 1px solid rgba(229,57,70,.6); color: #ff8a92; } .mx-rp.blue i.on { border: 1px solid rgba(45,108,223,.6); color: #8db8ff; }
+.mx-rp i.off { border: 1px solid var(--line-2); color: var(--faint); text-decoration: line-through; }
+.mx-src { margin: 0; font-size: 12px; color: var(--faint); }
+@media (max-width: 560px) { .mx-al, .mx-rps { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -1739,6 +1826,51 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
     out.addEventListener('pointermove', (e) => { const o = e.target.closest('.find-o'); if (o) { sel = opts.indexOf(o); mark(); } });
   }
 
+
+  /* --- Окно протокола матча: клик по счёту или номеру матча ----------- */
+  {
+    const esc2 = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    let dlg = null;
+    const make = () => {
+      dlg = document.createElement('dialog'); dlg.className = 'mx'; dlg.setAttribute('aria-label', 'Score breakdown');
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('.mx-x')) dlg.close(); });
+    };
+    const row = (lab, r, b, cls = '') => `<tr class="${cls}"><td class="r">${r}</td><th>${lab}</th><td class="b">${b}</td></tr>`;
+    const rp = (a, won, side) => {
+      const chips = [`<i class="${won ? 'on' : 'off'}">Win</i>`, ...a.bonus.map((x) => `<i class="on">${esc2(x)}</i>`)];
+      return `<div class="mx-rp ${side}"><b>${a.rp} RP</b>${chips.join('')}</div>`;
+    };
+    async function open(tr) {
+      if (!dlg) make();
+      const red = tr.querySelector('.al.red')?.innerHTML ?? '', blue = tr.querySelector('.al.blue')?.innerHTML ?? '';
+      dlg.innerHTML = `<div class="mx-h"><h3>${esc2(tr.dataset.title)} &mdash; score breakdown</h3><button class="mx-x" type="button" aria-label="Close">&times;</button></div>
+        <div class="mx-b"><p class="mx-load">Loading from FIRST&hellip;</p></div>`;
+      dlg.showModal();
+      try {
+        const r = await fetch(`/api/concept/${season}/match?event=${encodeURIComponent(tr.dataset.ec)}&key=${encodeURIComponent(tr.dataset.key)}`);
+        if (!r.ok) throw 0;
+        const x = await r.json(), R = x.red, B = x.blue;
+        const rw = R.total > B.total, bw = B.total > R.total;
+        dlg.querySelector('.mx-b').innerHTML = `
+          <div class="mx-al">
+            <div class="mx-c red${rw ? ' won' : ''}"><div class="mx-ct"><span>Red alliance</span><b>${R.total}</b></div><div class="mx-tm">${red}</div></div>
+            <div class="mx-c blue${bw ? ' won' : ''}"><div class="mx-ct"><span>Blue alliance</span><b>${B.total}</b></div><div class="mx-tm">${blue}</div></div>
+          </div>
+          <table class="mx-t"><thead><tr><td class="r">Red</td><th></th><td class="b">Blue</td></tr></thead><tbody>
+            ${row('Autonomous', R.auto, B.auto)}
+            ${row('TeleOp <small>incl. endgame</small>', R.teleop, B.teleop)}
+            ${row('Penalties received', R.total - R.preFoul, B.total - B.preFoul)}
+            ${row('Fouls committed', `${R.major} major &middot; ${R.minor} minor`, `${B.major} major &middot; ${B.minor} minor`, 'sm')}
+            ${row('Final score', R.total, B.total, 'fin')}
+          </tbody></table>
+          <div class="mx-rps">${rp(R, rw, 'red')}${rp(B, bw, 'blue')}</div>
+          <p class="mx-src">Official match data from the FIRST Tech Challenge Events API.</p>`;
+      } catch { dlg.querySelector('.mx-b').innerHTML = '<p class="mx-load">This match&rsquo;s breakdown is not available from FIRST yet.</p>'; }
+    }
+    document.addEventListener('click', (e) => { const c = e.target.closest('.mx-open'); if (c && !e.target.closest('a')) open(c.closest('tr')); });
+    document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('tr')); } });
+  }
 }
 </script><!--/SHARED-->
 <script type="application/json" id="data">{{DATA}}</script>
@@ -1954,17 +2086,18 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   /* --- the two views ------------------------------------------------- */
   /* Топ матчей: строка в одну линию, протокол матча -- по кнопке Result. */
   const tmini = (t) => `<span class="mt-t"><img src="${logo(t.n, t.g)}" alt="" width="24" height="24" loading="lazy"><a href="${who(t.n)}" title="${at(t.m)}">${t.m}</a></span>`;
-  const sideRow = (lab, a, win) => !a ? '' : `
-          <div class="ms-side${win ? ' won' : ''}">
+  const sideRow = (lab, a, win, color) => !a ? '' : `
+          <div class="ms-side${win ? ' won' : ''}" data-color="${color}">
             <div class="ms-who"><span class="ms-lab">${lab}${win ? ' &middot; won' : ''}</span>${a.tm.map((t) => `<a href="${who(t.n)}"><img src="${logo(t.n, t.g)}" alt="" width="22" height="22" loading="lazy">${t.m}<em>${t.n}</em></a>`).join('')}</div>
             <dl class="ms-n"><div><dt>Auto</dt><dd>${a.au}</dd></div><div><dt>TeleOp</dt><dd>${a.te}</dd></div><div><dt>Endgame</dt><dd>${a.en}</dd></div>
               <div><dt>No fouls</dt><dd>${a.p}</dd></div><div><dt>Fouls</dt><dd>${a.fo == null ? '&ndash;' : '+' + a.fo}</dd></div><div class="fin"><dt>Final</dt><dd>${a.tot ?? a.p}</dd></div></dl>
+            <div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div>
           </div>`;
   const drawM = (rows, start) => { document.getElementById('ms').innerHTML = rows.map((m, i) => {
     const o = m.o, us = { p: m.p, au: m.au, te: m.te, en: m.en, tot: m.tot, fo: m.fo, tm: m.tm };
     const usWon = !o || (m.tot ?? m.p) >= (o.tot ?? o.p);
     return `
-    <details class="mrow${start + i === 0 ? ' first' : ''}" style="--i:${i}">
+    <details class="mrow${start + i === 0 ? ' first' : ''}" style="--i:${i}" data-ec="${at(m.ec)}" data-key="${at(m.key)}">
       <summary>
         <span class="pl">${start + i + 1}</span>
         <span class="mt-score"><b>${m.p}</b><small>${o ? `vs ${o.p}` : ''}</small></span>
@@ -1974,11 +2107,27 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <span class="mt-go">Result<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
       </summary>
       <div class="msheet">
-        ${sideRow(m.side === 'blue' ? 'Blue alliance' : 'Red alliance', us, usWon)}
-        ${sideRow(m.side === 'blue' ? 'Red alliance' : 'Blue alliance', o, !usWon)}
+        ${sideRow(m.side === 'blue' ? 'Blue alliance' : 'Red alliance', us, usWon, m.side === 'blue' ? 'blue' : 'red')}
+        ${sideRow(m.side === 'blue' ? 'Red alliance' : 'Blue alliance', o, !usWon, m.side === 'blue' ? 'red' : 'blue')}
         <p class="ms-note">Penalty-free score ranks the match; fouls are points the other alliance gave away.</p>
       </div>
     </details>`; }).join(''); };
+  /* Протокол матча из API FIRST: RP, бонусы, очки по частям игры, фолы -- при раскрытии. */
+  const detailHtml = (a) => `
+      <div class="ms-rp"><b>${a.rp}</b><span>RP</span>${a.bonus.map((b) => `<i class="bonus">${at(b)}</i>`).join('') || '<i class="none">no bonus RP</i>'}</div>
+      <div class="ms-parts">${a.parts.map(([k, v]) => `<span><em>${at(k)}</em><b>${v}</b></span>`).join('')}</div>
+      <div class="ms-fouls">Fouls committed: <b>${a.major}</b> major &middot; <b>${a.minor}</b> minor &middot; gave away <b>${a.foulPts}</b> pts</div>`;
+  document.getElementById('ms').addEventListener('toggle', async (e) => {
+    const d = e.target;
+    if (!d.open || d.dataset.loaded || !d.dataset.ec) return;
+    d.dataset.loaded = '1';
+    try {
+      const r = await fetch(`/api/concept/${D.season}/match?event=${encodeURIComponent(d.dataset.ec)}&key=${encodeURIComponent(d.dataset.key)}`);
+      if (!r.ok) throw 0;
+      const x = await r.json();
+      d.querySelectorAll('.ms-side').forEach((s) => { const a = x[s.dataset.color]; s.querySelector('.ms-x').innerHTML = a ? detailHtml(a) : ''; });
+    } catch { d.querySelectorAll('.ms-x').forEach((el) => { el.innerHTML = '<span class="ms-load">Match details are not available from FIRST.</span>'; }); }
+  }, true);
   /* Альянсов десятки тысяч: страницы по десять приходят с сервера. */
   const mpager = document.getElementById('mpager');
   let mPage = 1;

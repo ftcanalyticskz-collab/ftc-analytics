@@ -1,3 +1,4 @@
+import { getTeamSocial } from './social';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -24,8 +25,9 @@ export function teamInstagram(teamNumber: number): string | null {
     const map = JSON.parse(readFileSync(join(DIR, 'instagram.json'), 'utf8')) as Record<string, string>;
     const url = map[String(teamNumber)];
     // Только настоящие адреса Instagram: файл правят руками.
-    return url && /^https:\/\/(www\.)?instagram\.com\//.test(url) ? url : null;
-  } catch {
-    return null;
-  }
+    if (url && /^https:\/\/(www\.)?instagram\.com\//.test(url)) return url;
+  } catch { /* файла нет -- смотрим дальше */ }
+  // Иначе -- аккаунт из снимка соцсетей команд (src/data/team-social.json, 1301 команда).
+  const handle = getTeamSocial(teamNumber).instagram;
+  return handle && /^[A-Za-z0-9._]{1,30}$/.test(handle) ? `https://www.instagram.com/${handle}/` : null;
 }

@@ -326,6 +326,15 @@ export async function renderTeam(season: number, team: number): Promise<string |
   const ig = P.instagram ? `<a class="ig" href="${esc(P.instagram)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(P.m)} on Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect><circle cx="12" cy="12" r="4.2"></circle><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle></svg></a>` : '';
   // Сезон без строк в базе: события, рекорд и процент побед -- из истории команды.
   const past = !r ? P.career.find((c) => c.season === season) : undefined;
+  // Сайт и Instagram -- отдельными кнопками. «Сайт», который на деле Instagram, идёт в Instagram.
+  const siteIsIg = !!P.info.website && /instagram\.com\//i.test(P.info.website);
+  const igUrl = P.instagram ?? (siteIsIg ? P.info.website : null);
+  const siteUrl = siteIsIg ? null : P.info.website;
+  const links = siteUrl || igUrl ? `<div class="tp-links">${siteUrl ? `<a class="tp-link" href="${esc(siteUrl)}" target="_blank" rel="noopener noreferrer nofollow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+      <span>${esc(siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</span></a>` : ''}${igUrl ? `<a class="tp-link ig2" href="${esc(igUrl)}" target="_blank" rel="noopener noreferrer nofollow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"/></svg>
+      <span>@${esc(igUrl.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, ''))}</span></a>` : ''}</div>` : '';
   const card = r ? `<article class="lead-card">
           <div class="lead-shot">${shot}${r.r <= 10 ? `<span class="lead-rank">#${r.r} in world</span>` : ''}${ig}</div>
           <div class="lead-body" style="margin-top:-22px">
@@ -375,9 +384,10 @@ export async function renderTeam(season: number, team: number): Promise<string |
     const rows = [...po.slice().reverse(), ...q.slice().reverse()].map((m) => {
       const ours = [me, ...m.with], red = m.side === 'red' ? ours : m.vs, blue = m.side === 'red' ? m.vs : ours;
       const rs = m.side === 'red' ? m.tot : m.opp, bs = m.side === 'red' ? m.opp : m.tot, mx = Math.max(rs ?? 0, bs ?? 0, 1);
-      return `<tr class="${m.res === 'W' ? 'w' : m.res === 'L' ? 'l' : ''}">
-          <td class="mn">${m.no}${m.res === 'W' ? '<i>&#10003;</i>' : ''}</td>
-          <td class="rs"><span class="r" style="--w:${((rs ?? 0) / mx * 100).toFixed(0)}%">${rs ?? '&ndash;'}</span><span class="b" style="--w:${((bs ?? 0) / mx * 100).toFixed(0)}%">${bs ?? '&ndash;'}</span></td>
+      const title = m.no.startsWith('Q') ? `Qualification ${m.no.slice(1)}` : `Playoff match ${m.no.slice(1)}`;
+      return `<tr class="${m.res === 'W' ? 'w' : m.res === 'L' ? 'l' : ''}" data-ec="${esc(m.ec)}" data-key="${esc(m.key)}" data-title="${esc(title)} &middot; ${esc(e.name)}">
+          <td class="mn mx-open" role="button" tabindex="0" title="Score breakdown">${m.no}${m.res === 'W' ? '<i>&#10003;</i>' : m.res === 'L' ? '<i class="x">&#10007;</i>' : ''}</td>
+          <td class="rs mx-open" role="button" tabindex="0" title="Score breakdown"><span class="r" style="--w:${((rs ?? 0) / mx * 100).toFixed(0)}%">${rs ?? '&ndash;'}${(m.side === 'red' ? m.rp : m.orp) != null ? `<em>${m.side === 'red' ? m.rp : m.orp}</em>` : ''}</span><span class="b" style="--w:${((bs ?? 0) / mx * 100).toFixed(0)}%">${bs ?? '&ndash;'}${(m.side === 'red' ? m.orp : m.rp) != null ? `<em>${m.side === 'red' ? m.orp : m.rp}</em>` : ''}</span></td>
           <td class="al red${m.side === 'red' ? ' ours' : ''}">${red.map((t) => tcard(t, t.n === P.n)).join('')}</td>
           <td class="al blue${m.side === 'blue' ? ' ours' : ''}">${blue.map((t) => tcard(t, t.n === P.n)).join('')}</td>
         </tr>`; }).join('');
@@ -388,13 +398,13 @@ export async function renderTeam(season: number, team: number): Promise<string |
             <span class="ev2-m">${short(e.start)}${e.where ? ` &middot; ${esc(e.where)}` : ''}</span>
             <svg class="tp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div>
           <div class="ev2-s">
-            <div><span class="ev2-l">Qual ${e.w}&ndash;${e.l}${e.t ? '&ndash;' + e.t : ''}${e.rank ? ` &middot; Rank ${e.rank}${e.of ? '/' + e.of : ''}` : ''}</span>${segs(q)}</div>
+            <div><span class="ev2-l">Qual ${e.w}&ndash;${e.l}${e.t ? '&ndash;' + e.t : ''}${e.rank ? ` &middot; Rank ${e.rank}${e.of ? '/' + e.of : ''}` : ''}${e.rs != null ? ` &middot; RS ${e.rs}` : ''}</span>${segs(q)}</div>
             <div><span class="ev2-l">Playoff ${po.length ? `${pw}&ndash;${pl}` : '&mdash;'}</span>${segs(po)}</div>
             <div><span class="ev2-l"><b>npOPR ${e.np ?? '&ndash;'}</b>${e.mx != null ? ` &middot; best ${e.mx}` : ''}</span>
               <span class="ev2-o">${e.au != null ? `<i style="--w:${(e.au / tot * 100).toFixed(1)}%;--c:var(--s-auto)">${e.au}</i><i style="--w:${((e.te ?? 0) / tot * 100).toFixed(1)}%;--c:var(--s-tele)">${e.te}</i><i style="--w:${((e.en ?? 0) / tot * 100).toFixed(1)}%;--c:var(--s-end)"></i>` : ''}</span></div>
           </div>
         </summary>
-        ${rows ? `<table class="ev2-t"><thead><tr><th>Match</th><th>Result</th><th class="rh">Red alliance</th><th class="bh">Blue alliance</th></tr></thead><tbody>${rows}</tbody></table>`
+        ${rows ? `<table class="ev2-t"><thead><tr><th>Match</th><th>Score &middot; RP</th><th class="rh">Red alliance</th><th class="bh">Blue alliance</th></tr></thead><tbody>${rows}</tbody></table>`
           : '<p class="tp-none" style="padding:0 16px 14px">Match list for this event is not loaded yet.</p>'}
       </details>`; }).join('');
   const upcoming = P.upcoming.map((u) => `
@@ -465,7 +475,12 @@ export async function renderTeam(season: number, team: number): Promise<string |
         return `<a class="lr" href="/en/${c.season}/teams/${P.n}"><img src="${seasonInfo(c.season).logo}" alt="" width="26" height="26" loading="lazy" style="object-fit:contain">
           <span class="lr-n">${esc(seasonInfo(c.season).years)}<small>${esc(seasonInfo(c.season).game)}</small></span><span class="lr-c">${c.events} events</span>
           <span class="lr-r">${c.w}&ndash;${c.l}${c.t ? '&ndash;' + c.t : ''}${g ? ` &middot; ${Math.round((c.w / g) * 100)}%` : ''}</span></a>`; }).join('')}</div></div>` : '';
-  const seasons = played || hist ? `<section class="wrap tp-sec"><div class="two-c">${played}${hist}</div></section>` : '';
+  const against = P.rivals.length ? `<div><div class="sec-head"><h2>Played against</h2><span class="rule"></span><span class="note">most faced this season</span></div>
+      <div class="lst">${P.rivals.map((t) => `<a class="lr" href="/en/${season}/teams/${t.n}"><img src="${logo(t.n, t.g)}" alt="" width="26" height="26" loading="lazy">
+        <span class="lr-n">${esc(t.m)}<small>${t.n}</small></span><span class="lr-c">${t.games} match${t.games === 1 ? '' : 'es'}</span><span class="lr-r ${t.l ? (t.w ? '' : 'r') : 'g'}">${t.w}&ndash;${t.l}</span></a>`).join('')}</div></div>` : '';
+  // С кем / против кого -- всегда парой (как на Dotabuff); сезоны -- своей строкой ниже.
+  const seasons = (played || against ? `<section class="wrap tp-sec"><div class="two-c">${played}${against}</div></section>` : '')
+    + (hist ? `<section class="wrap tp-sec">${hist}</section>` : '');
   const body = `
     <section class="tp-o">
       <img class="tp-bg" src="${logo(P.n, P.g)}" alt="" aria-hidden="true">
@@ -483,8 +498,8 @@ export async function renderTeam(season: number, team: number): Promise<string |
             P.info.rookie ? `<span>Rookie <b>${P.info.rookie}</b></span>` : '',
             P.info.school ? `<span>${esc(P.info.school)}</span>` : '',
             P.info.sponsors.length ? `<span>Sponsors: ${P.info.sponsors.map((x) => esc(x)).join(', ')}</span>` : '',
-            P.info.website ? `<a href="${esc(P.info.website)}" target="_blank" rel="noopener noreferrer nofollow">${esc(P.info.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))} &#8599;</a>` : '',
           ].filter(Boolean).join('<i>&middot;</i>')}</p>
+          ${links}
           ${pills}
           <div class="tp-rks">${chip(P.rank.world, P.rank.worldOf, 'World')}${chip(P.rank.country, P.rank.countryOf, esc(P.country ?? 'Country'))}${chip(P.rank.state, P.rank.stateOf, esc(P.state ?? 'State'))}</div>
         </div>
