@@ -80,7 +80,10 @@ function within<T>(p: Promise<T>, ms = 8000): Promise<T | null> {
 const num = (v: unknown) => (typeof v === 'bigint' ? Number(v) : (v as number));
 
 export function getConceptData(season: number): Promise<ConceptData> {
-  return cached(`concept:${season}`, 300, () => build(season));
+  // Не успели досчитать места на Houston или прогресс -- держим такой ответ
+  // 15 с, а не 5 минут, чтобы следующий заход получил полный.
+  return cached(`concept:${season}`, 300, () => build(season),
+    (d) => (!d.empty && ((season === CURRENT_SEASON && !d.houston) || !d.progress) ? 15 : 300));
 }
 
 async function build(season: number): Promise<ConceptData> {

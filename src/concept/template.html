@@ -911,7 +911,7 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <!-- The strip named an event and left the reader to guess why these
              eighteen teams and not any others. It says so now, in the same
              place and the same words as the side list does. -->
-        <p class="tick-note">Best teams of each division: the Inspire Award, and the two teams that won the final.</p>
+        <p class="tick-note">Every division&rsquo;s Inspire Award, first to third, and the alliance that won it. World titles are marked in gold.</p>
         <div class="tick-win">
           <ul class="tick-run" id="tickrun"></ul>
         </div>
@@ -1076,10 +1076,10 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
         <span class="nm">${t.m}</span>
         <span class="un">
           ${t.c ? `<img src="/flags/${t.c}-40.png" alt="" width="14" height="10" loading="lazy">` : ''}
-          ${t.n} &middot; ${t.w ? 'World Championship' : t.d}
+          ${t.n} &middot; ${t.d} Division${t.w ? ` &middot; ${t.k}` : ''}
         </span>
       </span>
-      <span class="aw ${t.w ? 'x' : t.k === 'Inspire' ? 'i' : 'w'}">${t.w ?? t.k}</span>
+      <span class="aw ${t.w ? 'x' : t.k.startsWith('Inspire') ? 'i' : 'w'}">${t.w ?? t.k}</span>
     </li>`;
 
   /* The strip is written twice, so the loop meets itself with no gap. The
