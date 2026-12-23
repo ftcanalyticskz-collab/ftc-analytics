@@ -578,7 +578,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   };
   // Лучший матч без фолов считается вместе с плей-офф, как и рекорд.
   const bestP = (evs: Ev[]) => { const v = evs.flatMap((e) => [e.mx, ...e.matches.map((m) => m.p)]).filter((x): x is number => x != null); return v.length ? Math.max(...v) : null; };
-  const seq = (ms: Ev['matches']) => ms.map((m) => [m.no, m.tot, m.opp]);
+  const seq = (ms: Ev['matches']) => ms.map((m) => [m.no, m.tot, m.opp, m.side]);
   // Главная цифра постера -- рекорд; у проигрышного турнира -- лучший счёт.
   const story = (ms: Ev['matches'], where: string, inn: string) => {
     const c = (r: string) => ms.filter((m) => m.res === r).length, w = c('W'), l = c('L'), top = Math.max(...ms.map((m) => m.tot!));
