@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadSeasonEvents } from './eventList';
-import { eventTypeLabel } from './eventTypes';
+import { getEventPage } from './event';
+import { getEventStrength } from './eventStrength';
+import { eventAdvances, eventDifficulty, eventShortCode, eventTypeGroup, eventTypeLabel } from './eventTypes';
 import { countryCode } from './flags';
-import { getConceptCountries, getConceptData, getConceptTeam, type ConceptData } from './conceptData';
+import { getConceptCountries, getConceptData, getConceptTeam, logoExt, type ConceptData } from './conceptData';
 import { SEASONS, seasonInfo } from './seasons';
+import { weekOf } from './seasonWeeks';
+import type { MatchRecord } from './types';
 
 /**
  * Главная страница сайта: шаблон концепта (`src/concept/template.html`),
@@ -190,6 +194,45 @@ function leadCard(D: ConceptData): string {
 
 
 
+/* ---- Значения турнира: код типа, ставка, сила состава. Одинаковы в списке и на странице турнира. ---- */
+const TYPE_CODE: Record<string, string> = { NonAdvancement: 'NA', Kickoff: 'KO', DemoExhibition: 'DE', VolunteerSignup: 'VS' };
+const typeMark = (type: string | null) => {
+  const label = type ? eventTypeLabel(type) : 'Other', w = eventDifficulty(type) ?? 0;
+  const known = Object.entries(TYPE_CODE).find(([k]) => eventTypeLabel(k) === label)?.[1];
+  return { label, code: (type && eventShortCode(type)) ?? known ?? label.slice(0, 2).toUpperCase(),
+    tone: w >= 9 ? 'g' : w >= 8 ? 'h' : w >= 4 ? 'm' : 'l',
+    // Premier в общем каталоге групп не назван, но места дальше раздаёт -- значит, официальный.
+    group: !type ? 'other' : eventAdvances(type) ? 'official' : eventTypeGroup(type) };
+};
+const typeBadge = (m: ReturnType<typeof typeMark>) => `<abbr class="tyb ${m.tone}" title="${esc(m.label)}">${esc(m.code)}</abbr>`;
+const star = (kind: 'team' | 'event', id: string | number, name: string) =>
+  `<button class="star" type="button" data-fav="${kind}" data-id="${esc(id)}" data-name="${esc(name)}" aria-pressed="false" aria-label="Add ${esc(name)} to favourites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8z"/></svg></button>`;
+
+/* Знаки наград: один контур на вид, чтобы их узнавали без чтения. */
+const AWARD_ICON: [RegExp, string][] = [
+  [/^Inspire/, 'M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8z'],
+  [/^Winning/, 'M7 4h10v5a5 5 0 01-10 0zM7 6H4a3.5 3.5 0 003.4 4.4M17 6h3a3.5 3.5 0 01-3.4 4.4M12 14v4M8 20h8'],
+  [/^Finalist/, 'M8 3l4 6 4-6M12 9a5.5 5.5 0 100 11 5.5 5.5 0 000-11z'],
+  [/^Control/, 'M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1'],
+  [/^Think/, 'M5 4h6a2 2 0 011 2v14a2 2 0 00-2-1H5zM19 4h-6a2 2 0 00-1 2v14a2 2 0 012-1h5z'],
+  [/^(Connect|Reach)/, 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1'],
+  [/^Motivate/, 'M4 10v4h3l8 4V6l-8 4zM18 9.5a4 4 0 010 5'],
+  [/^Innovate/, 'M9 18h6M10 21h4M8.5 15a6 6 0 117 0c-.6.6-.9 1.2-1 2h-5c-.1-.8-.4-1.4-1-2z'],
+  [/^Design/, 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3'],
+  [/^Top Ranked/, 'M9 20V8h6v12M3 20v-7h6M21 20v-5h-6'],
+  [/^Dean/, 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0'],
+];
+const awardIcon = (k: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${AWARD_ICON.find(([re]) => re.test(k))?.[1] ?? AWARD_ICON[2][1]}"/></svg>`;
+const awardTone = (k: string) => (k.startsWith('Inspire') ? 'g' : k.startsWith('Winning') ? 'h' : k.startsWith('Finalist') ? 'm' : 'l');
+const awardOf = (b: { name: string; series: number }) => {
+  const al = /(Winning|Finalist) Alliance/.exec(b.name), div = /^(.*?) Division /.exec(b.name)?.[1];
+  const kind = al ? al[0] : b.name.replace(/ sponsored by.*$/i, '').replace(/ (2nd|3rd) Place$/, '').replace(/^Dean.s List.*$/, "Dean's List");
+  const role = al ? b.name.split(' - ')[1]?.replace(/ Team Selected| Team/i, ' pick').toLowerCase() : b.series > 1 ? `${b.series === 2 ? '2nd' : b.series === 3 ? '3rd' : `${b.series}th`} place` : '';
+  return { kind, note: [div ? `${div} Division` : '', role].filter(Boolean).join(', ') };
+};
+const awardPill = (b: { name: string; series: number }) => { const a = awardOf(b);
+  return `<span class="aw-p ${awardTone(a.kind)}" data-k="${esc(a.kind)}">${awardIcon(a.kind)}<b>${esc(a.kind.replace(/ Award$/, ''))}</b>${a.note ? `<small>${esc(a.note)}</small>` : ''}</span>`; };
+
 /**
  * Турниры сезона (концепт): календарь по неделям, фильтры и пять вкладок. Весь сезон
  * уходит в страницу одним списком, поэтому фильтры отвечают сразу, без запросов.
@@ -197,7 +240,7 @@ function leadCard(D: ConceptData): string {
 export async function renderEvents(season: number): Promise<string> {
   load();
   const info = seasonInfo(season);
-  const list = await loadSeasonEvents(season).catch(() => null);
+  const [list, power] = await Promise.all([loadSeasonEvents(season).catch(() => null), getEventStrength(season).catch(() => new Map())]);
   const fill: Record<string, string> = {
     TITLE: esc(`FTC Analytics — ${info.game} ${info.years} events`),
     DESC: esc(`Every FIRST Tech Challenge event of the ${info.years} season: live, upcoming and finished, by country, region and type.`),
@@ -207,31 +250,35 @@ export async function renderEvents(season: number): Promise<string> {
   const head = t.slice(0, t.indexOf('<main id="main">')).replace(/(<a class="tab" href="[^"]*#events")/, '$1 aria-current="page"');
   const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
   const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
-  const rows = (list ?? []).map((e) => ({ k: e.code, n: e.name, t: e.type ? eventTypeLabel(e.type) : '', ch: /championship/i.test(e.type ?? ''),
-    a: e.start, b: e.end, ci: e.city, s: e.state, co: e.country, c: countryCode(e.country)?.toLowerCase() ?? null, v: e.activity }));
-  const where = new Set(rows.map((r) => r.co).filter(Boolean)).size;
+  const rows = (list ?? []).map((e) => { const m = typeMark(e.type), lv = power.get(e.code);
+    return { k: e.code, n: e.name, t: m.label, x: m.code, o: m.tone, g: m.group, ch: /championship/i.test(e.type ?? ''), wk: weekOf(season, e.start), lv: lv?.level ?? null, pr: lv?.provisional ? 1 : 0,
+      a: e.start, b: e.end, ci: e.city, s: e.state, co: e.country, c: countryCode(e.country)?.toLowerCase() ?? null, v: e.activity }; });
+  const games = rows.filter((r) => r.g !== 'social'), where = new Set(games.map((r) => r.co).filter(Boolean)).size;
   const tab = (k: string, label: string) => `<button type="button" role="tab" data-v="${k}" aria-selected="false" aria-controls="ev-list" tabindex="-1"><b>0</b><span>${label}</span></button>`;
   const sel = (id: string, label: string) => `<label class="fsel"><span>${label}</span><select id="${id}" aria-label="${label}"></select></label>`;
   const body = rows.length ? `
     <section class="wrap evp">
       <div class="ev-top">
-        <div><h1>Events</h1><p class="lede">${n0(rows.length)} events in ${where} countries on the <span>${esc(info.years)}</span> calendar.</p></div>
+        <div><h1>Events</h1><p class="lede">${n0(games.length)} competitions in ${where} countries on the <span>${esc(info.years)}</span> calendar.</p></div>
         <div class="ev-cal"><p class="ev-key"><b>Events a week</b><span>Finished</span><span class="now">This week</span><span class="next">Upcoming</span></p>
           <div class="ev-weeks" id="ev-weeks" role="group" aria-label="Events by week. Pick a week to show only its events."></div><div class="ev-months" id="ev-months" aria-hidden="true"></div></div>
       </div>
       <div class="ev-bar" id="ev-bar">
         <div class="ev-tabs" id="ev-tabs" role="tablist" aria-label="Which events">${tab('live', 'Live now')}${tab('upcoming', 'Upcoming')}${tab('completed', 'Finished')}${tab('ch', 'Championships')}${tab('all', 'All events')}</div>
+        <button class="ev-fv" id="ev-fv" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8z"/></svg>Favourites <b>0</b></button>
         <button class="fclear" id="ev-clear" type="button" hidden>Clear filters</button><span class="ev-note" id="ev-n" aria-live="polite"></span>
       </div>
       <div class="fbar" role="group" aria-label="Filters">
-        ${sel('ev-season', 'Season')}${sel('ev-co', 'Country')}${sel('ev-st', 'State or region')}${sel('ev-ty', 'Event type')}
+        ${sel('ev-season', 'Season')}${sel('ev-co', 'Country')}${sel('ev-st', 'State or region')}
+        <div class="fsel"><span>Event type</span><button class="dd" id="ev-ty" type="button" aria-haspopup="dialog"></button></div>
         <label class="fsel" for="ev-q"><span>Event</span><span class="fsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
           <input id="ev-q" type="search" placeholder="Name, code or city" autocomplete="off"></span></label>
       </div>
       <div id="ev-list" role="tabpanel">
         <h2 class="sr" id="ev-h"></h2>
-        <div class="ev-head" aria-hidden="true"><span>Date</span><span>Event</span><span>Type</span><span>Location</span><span>Status</span></div>
+        <div class="ev-head" aria-hidden="true"><span></span><span>Date</span><span>Event</span><span>Type</span><span title="How strong the teams there are, 1 to 10, from their npOPR">Level</span><span>Location</span><span>Teams</span><span>Status</span></div>
         <div class="ev-rows" id="ev-rows"></div>
+        <p class="ev-legend">Level is how strong the field was, 1 to 10, from the npOPR of the teams that played. It appears after the first results.</p>
         <nav class="pager" id="ev-pager" aria-label="Event pages">
           <button type="button" data-go="first" aria-label="First page">&laquo;</button><button type="button" data-go="prev" aria-label="Previous page">&larr;</button>
           <span class="pager-at">Page <b id="ev-pg">1</b> / <span id="ev-pgs">1</span></span>
@@ -245,6 +292,68 @@ ${shared}
 ${rows.length ? '<script type="module" src="/ui3/events.js"></script>' : ''}
 </body>
 </html>`;
+}
+
+/** Страница турнира (концепт): таблица, матчи по стадиям, альянсы и награды из тех же данных FIRST, что и рабочая страница. */
+export async function renderEvent(season: number, code: string): Promise<string | null> {
+  load();
+  const [P, power] = await Promise.all([getEventPage(season, code).catch(() => null), getEventStrength(season).catch(() => new Map())]);
+  if (!P) return null;
+  const e = P.event, info = seasonInfo(season), m = typeMark(e.type), lv = power.get(e.code), up = e.activity === 'upcoming';
+  const fill: Record<string, string> = {
+    TITLE: esc(`${e.name} — FTC Analytics`), DESC: esc(`${e.name}, ${m.label} of the ${info.years} FIRST Tech Challenge season: rankings, matches, alliances and awards.`),
+    PICK: pick(season, 'events'), SEASON: String(season),
+  };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  const head = t.slice(0, t.indexOf('<main id="main">')).replace(/(<a class="tab" href="[^"]*#events")/, '$1 aria-current="page"');
+  const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
+  const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
+  const names = new Map<number, string>();
+  for (const x of P.matches) for (const q of x.participants) if (q.teamName) names.set(q.teamNumber, q.teamName);
+  for (const x of P.teams) if (x.name) names.set(x.teamNumber, x.name);
+  const nm = (n: number) => names.get(n) ?? `Team ${n}`;
+  const link = (n: number, size = 28) => `<a href="/en/${season}/teams/${n}"><img src="${logo(n, logoExt(n))}" alt="" width="${size}" height="${size}" loading="lazy"><span><b>${esc(nm(n))}</b><em>${n}</em></span></a>`;
+  const d0 = e.startDate?.slice(0, 10) ?? null, d1 = e.endDate?.slice(0, 10) ?? d0, wk = weekOf(season, d0);
+  const f1 = (v: number | null) => (v == null ? '&ndash;' : v.toFixed(1));
+  const matches = P.matches.filter((x) => x.level !== 'practice');
+  const qual = matches.filter((x) => x.level === 'qualification'), po = matches.filter((x) => x.level !== 'qualification');
+  const row = (x: MatchRecord) => {
+    const q = x.level === 'qualification', no = q ? `Q${x.matchNumber}` : `P${x.series || x.matchNumber}`, side = (c: 'red' | 'blue') => x.participants.filter((y) => y.alliance === c).sort((a, b) => a.station - b.station).map((y) => link(y.teamNumber, 26)).join('');
+    const r = x.red.total, b = x.blue.total, done = x.played && r != null && b != null;
+    const mid = done
+      ? `<button class="cm-sc mx-open" type="button" aria-label="Score breakdown of ${no}"><b class="red${r! > b! ? ' w' : ''}">${r}</b><b class="blue${b! > r! ? ' w' : ''}">${b}</b></button>`
+      : `<span class="cr-at">${x.scheduledAt ? esc(x.scheduledAt.slice(11, 16)) : 'To play'}</span>`;
+    return `<div class="cr-m all" data-ec="${esc(e.code)}" data-key="${q ? 'qualification' : 'playoff'}:${x.series ?? 0}:${x.matchNumber}" data-title="${q ? 'Qualification' : 'Playoff match'} ${no.slice(1)}, ${esc(e.name)}">
+      <span class="cr-no">${no}</span><span class="cm-al al red${done && r! < b! ? ' lost' : ''}">${side('red')}</span>${mid}<span class="cm-al al blue${done && b! < r! ? ' lost' : ''}">${side('blue')}</span></div>`; };
+  const played = P.teams.some((x) => x.matchesPlayed > 0);
+  const place = (n: number | null) => (n == null ? '&ndash;' : String(n));
+  const table = !P.teams.length ? '' : played ? `<div class="et-w"><table class="tt et"><thead><tr><th class="et-p">Rank</th><th>Team</th><th class="r">Ranking score</th><th class="r">Record</th><th class="r">npOPR</th><th class="r">Auto</th><th class="r">TeleOp</th><th class="r">Endgame</th><th class="r">Best</th><th></th></tr></thead><tbody>${P.teams.map((x) => `<tr>
+      <td class="et-p">${place(x.rank)}</td><td>${link(x.teamNumber)}</td><td class="r">${x.rankingPoints.toFixed(2)}</td><td class="r">${x.wins}&ndash;${x.losses}${x.ties ? `&ndash;${x.ties}` : ''}</td>
+      <td class="r"><b>${f1(x.opr)}</b></td><td class="r">${f1(x.autoOpr)}</td><td class="r">${f1(x.teleOpr)}</td><td class="r">${f1(x.endgameOpr)}</td><td class="r">${place(x.maxScore)}</td><td class="et-f">${star('team', x.teamNumber, nm(x.teamNumber))}</td></tr>`).join('')}</tbody></table></div>`
+    : `<ul class="et-l">${P.teams.map((x) => `<li class="tt">${link(x.teamNumber)}${star('team', x.teamNumber, nm(x.teamNumber))}</li>`).join('')}</ul>`;
+  const al = P.alliances.length ? `<div class="et-w"><table class="tt"><thead><tr><th class="et-p">Seed</th><th>Captain</th><th>Picks</th></tr></thead><tbody>${P.alliances.map((a) => `<tr><td class="et-p">${a.number}</td><td>${a.captain ? link(a.captain) : '&ndash;'}</td><td><span class="et-k">${[...a.picks, a.backup].filter((x): x is number => !!x).map((x) => link(x)).join('') || '&ndash;'}</span></td></tr>`).join('')}</tbody></table></div>` : '';
+  const kinds = [...new Set(P.awards.map((a) => awardOf(a).kind))].sort((a, b) => 'ghml'.indexOf(awardTone(a)) - 'ghml'.indexOf(awardTone(b)));
+  const aw = P.awards.length ? `<div class="et-a">${kinds.map((k) => `<section><h3 class="aw-p ${awardTone(k)}">${awardIcon(k)}<b>${esc(k)}</b></h3><div class="tt">${P.awards.filter((a) => awardOf(a).kind === k).sort((a, b) => a.series - b.series).map((a) => `<div class="et-o">${link(a.teamNumber)}<small>${esc(a.person ?? awardOf(a).note)}</small></div>`).join('')}</div></section>`).join('')}</div>` : '';
+  const tabs = ([['rank', played ? 'Rankings' : 'Teams', P.teams.length, table], ['qual', 'Qualification', qual.length, qual.map(row).join('')], ['po', 'Playoffs', po.length, po.map(row).join('')], ['al', 'Alliances', P.alliances.length, al], ['aw', 'Awards', P.awards.length, aw]] as [string, string, number, string][]).filter((x) => x[2] > 0);
+  const c = countryCode(e.country)?.toLowerCase(), best = P.statistics.highestScore;
+  const fact = (k: string, v: string, sm = '') => `<div><dt>${k}</dt><dd>${v}${sm ? `<small>${sm}</small>` : ''}</dd></div>`;
+  const days = d0 && d1 ? Math.round((Date.parse(d1) - Date.parse(d0)) / 864e5) + 1 : 0;
+  const body = `<section class="wrap evp ed">
+      <a class="tp-back" href="/en/${season}/events">&larr; All events</a>
+      <div class="ed-h"><h1>${esc(e.name)}</h1>${star('event', e.code, e.name)}</div>
+      <p class="ed-w">${c ? `<img src="/flags/${c}-80.png" alt="" width="24" height="16">` : ''}<span>${esc([e.venue, e.city, e.state].filter(Boolean).join(', ') || (e.country ?? ''))}</span></p>
+      <dl class="ed-f">
+        ${fact('Date', d0 ? longDate(d0) : 'To come', [wk != null ? `Week ${wk}` : '', days > 1 ? `${days} days` : ''].filter(Boolean).join(', '))}
+        ${fact('Type', typeBadge(m), esc(m.label))}
+        ${fact('Teams', P.teams.length ? String(P.teams.length) : '&ndash;')}
+        ${lv ? fact('Level', `<i class="lvl l${lv.level}">${lv.level}</i>`, 'of 10') : ''}
+        ${best ? fact('Best score', String(best.points)) : ''}
+        ${fact('Status', e.activity === 'live' ? '<span class="live">Live now</span>' : up ? 'Upcoming' : 'Finished')}
+      </dl>
+      ${tabs.length ? `<div class="ev-bar"><div class="ev-tabs" role="tablist" aria-label="Event sections">${tabs.map(([k, l, n], i) => `<button type="button" role="tab" id="et-${k}" data-p="ed-${k}" aria-controls="ed-${k}" aria-selected="${i === 0}" tabindex="${i ? -1 : 0}"><b>${n}</b><span>${l}</span></button>`).join('')}</div></div>
+      ${tabs.map(([k, , , html], i) => `<div class="ed-p" id="ed-${k}" role="tabpanel" aria-labelledby="et-${k}"${i ? ' hidden' : ''}>${html}</div>`).join('')}` : '<p class="ev-none">FIRST has not published teams or matches for this event yet.</p>'}
+    </section>`;
+  return `${head}<main id="main">${body}${footer}</main>\n${shared}\n</body>\n</html>`;
 }
 
 /**
@@ -453,8 +562,41 @@ export async function renderTeam(season: number, team: number, concept = false):
           <span class="cr-res ${m.res ?? ''}">${m.res === 'W' ? 'Won' : m.res === 'L' ? 'Lost' : m.res === 'T' ? 'Tie' : ''}</span>
         </div>`;
   };
-  const cGroup = (h: string, list: (typeof P.events)[number]['matches'], event: string) =>
-    (list.length ? `<h4 class="cr-h">${h}</h4>${list.slice().reverse().map((m) => cRow(m, event)).join('')}` : '');
+  type Ev = (typeof P.events)[number];
+  /* Итог турнира: лучший матч целиком, средний счёт, самый близкий матч, напарник, откуда очки, награды. */
+  const recap = (e: Ev) => {
+    const ms = e.matches.filter((m) => m.tot != null && m.opp != null); if (!ms.length) return '';
+    const top = ms.reduce((a, b) => (b.tot! > a.tot! ? b : a)), near = ms.reduce((a, b) => (Math.abs(b.tot! - b.opp!) < Math.abs(a.tot! - a.opp!) ? b : a));
+    const avg = (k: 'tot' | 'opp') => Math.round(ms.reduce((a, m) => a + m[k]!, 0) / ms.length);
+    const mates = new Map<number, { t: (typeof top.with)[number]; k: number; s: number }>();
+    for (const m of ms) for (const x of m.with) { const v = mates.get(x.n) ?? { t: x, k: 0, s: 0 }; v.k++; v.s += m.tot!; mates.set(x.n, v); }
+    const mate = [...mates.values()].sort((a, b) => b.s / b.k - a.s / a.k)[0];
+    const won = P.banners.filter((b) => b.season === season && b.event === e.name);
+    const parts = ([['Auto', e.au, 'auto'], ['TeleOp', e.te, 'tele'], ['Endgame', e.en, 'end']] as [string, number | null, string][]).filter((x) => x[1] != null);
+    const sum = parts.reduce((a, x) => a + Math.max(0, x[1]!), 0) || 1;
+    const isRed = top.side === 'red', lostSide = top.tot === top.opp ? '' : (top.tot! > top.opp!) === isRed ? 'blue' : 'red', score = (m: typeof top) => `<b class="${m.res === 'W' ? 'ok' : ''}">${m.tot}</b> to ${m.opp}`;
+    const li = (k: string, v: string, sm: string) => `<div><dt>${k}</dt><dd>${v}</dd><dd class="rc-s">${sm}</dd></div>`;
+    return `<div class="rc">
+        <div class="rc-top" data-ec="${esc(top.ec)}" data-key="${esc(top.key)}" data-title="${top.no.startsWith('Q') ? 'Qualification' : 'Playoff match'} ${top.no.slice(1)}, ${esc(e.name)}">
+          <h4>Best score, ${top.no}</h4>
+          <button class="rc-sc mx-open" type="button" aria-label="Score breakdown of ${top.no}"><b class="red${lostSide === 'red' ? ' o' : ''}">${isRed ? top.tot : top.opp}</b><b class="blue${lostSide === 'blue' ? ' o' : ''}">${isRed ? top.opp : top.tot}</b></button>
+          <div class="rc-al"><span class="cm-al al red">${(isRed ? [me, ...top.with] : top.vs).map(cTeam).join('')}</span><span class="cm-al al blue">${(isRed ? top.vs : [me, ...top.with]).map(cTeam).join('')}</span></div>
+        </div>
+        <dl class="rc-l">
+          ${li('Average score', `<b>${avg('tot')}</b> to ${avg('opp')}`, `${ms.length} matches`)}
+          ${li('Closest match', score(near), near.no)}
+          ${mate ? li('Best with', cTeam(mate.t), `${Math.round(mate.s / mate.k)} on average`) : ''}
+          ${parts.length ? `<div class="rc-o"><dt>npOPR ${e.np ?? '&ndash;'}</dt><dd><span class="rc-b">${parts.map(([, v, c]) => `<i style="width:${((Math.max(0, v!) / sum) * 100).toFixed(1)}%;background:var(--s-${c})"></i>`).join('')}</span><span class="rc-k">${parts.map(([l, v, c]) => `<span><i style="background:var(--s-${c})"></i>${l} <b>${v}</b></span>`).join('')}</span></dd></div>` : ''}
+        </dl>
+        ${won.length ? `<p class="rc-aw">${won.map(awardPill).join('')}</p>` : ''}
+      </div>`;
+  };
+  const cEvent = (e: Ev, q: Ev['matches'], po: Ev['matches'], i: number) => {
+    const list = (x: Ev['matches']) => x.map((m) => cRow(m, e.name)).join('');
+    const t = ([['Qualification', list(q)], ['Playoffs', list(po)], ['Recap', recap(e)]] as [string, string][]).filter((x) => x[1]);
+    return `<div class="et"><div class="ev-tabs" role="tablist" aria-label="${esc(e.name)}">${t.map(([l], k) => `<button type="button" role="tab" id="t${i}-${k}" data-p="p${i}-${k}" aria-controls="p${i}-${k}" aria-selected="${k === t.length - 1}" tabindex="${k === t.length - 1 ? 0 : -1}"><span>${l}</span></button>`).join('')}</div>
+      ${t.map(([, html], k) => `<div class="ed-p" id="p${i}-${k}" role="tabpanel" aria-labelledby="t${i}-${k}"${k === t.length - 1 ? '' : ' hidden'}>${html}</div>`).join('')}</div>`;
+  };
   const events = P.events.slice().reverse().map((e, i) => {
     const q = e.matches.filter((m) => m.no.startsWith('Q')), po = e.matches.filter((m) => m.no.startsWith('P'));
     const pw = po.filter((m) => m.res === 'W').length, pl = po.filter((m) => m.res === 'L').length;
@@ -482,7 +624,7 @@ export async function renderTeam(season: number, team: number, concept = false):
               <span class="ev2-o">${e.au != null ? `<i style="--w:${(e.au / tot * 100).toFixed(1)}%;--c:var(--s-auto)">${e.au}</i><i style="--w:${((e.te ?? 0) / tot * 100).toFixed(1)}%;--c:var(--s-tele)">${e.te}</i><i style="--w:${((e.en ?? 0) / tot * 100).toFixed(1)}%;--c:var(--s-end)"></i>` : ''}</span></div>
           </div>
         </summary>
-        ${concept && e.matches.length ? `<div class="cr-t">${cGroup('Playoffs', po, e.name)}${cGroup('Qualification', q, e.name)}</div>` : rows ? `<table class="ev2-t"><thead><tr><th>Match</th><th>Score &middot; RP</th><th class="rh">Red alliance</th><th class="bh">Blue alliance</th></tr></thead><tbody>${rows}</tbody></table>`
+        ${concept && e.matches.length ? cEvent(e, q, po, i) : rows ? `<table class="ev2-t"><thead><tr><th>Match</th><th>Score &middot; RP</th><th class="rh">Red alliance</th><th class="bh">Blue alliance</th></tr></thead><tbody>${rows}</tbody></table>`
           : '<p class="tp-none" style="padding:0 16px 14px">Match list for this event is not loaded yet.</p>'}
       </details>`; }).join('');
   const upcoming = P.upcoming.map((u) => `
@@ -560,12 +702,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   const seasons = (played || against ? `<section class="wrap tp-sec"><div class="two-c">${played}${against}</div></section>` : '')
     + (hist ? `<section class="wrap tp-sec">${hist}</section>` : '');
   /* ---- Концепт: награды списком по сезонам и турнирам, партнёры и соперники со средним счётом, сезоны таблицей ---- */
-  const award = (b: (typeof P.banners)[number]) => {
-    const al = /(Winning|Finalist) Alliance/.exec(b.name), div = /^(.*?) Division /.exec(b.name)?.[1];
-    const kind = al ? al[0] : b.name.replace(/ sponsored by.*$/i, '').replace(/ (2nd|3rd) Place$/, '').replace(/^Dean.s List.*$/, "Dean's List");
-    const role = al ? b.name.split(' - ')[1]?.replace(/ Team Selected| Team/i, ' pick').toLowerCase() : b.series > 1 ? `${b.series === 2 ? '2nd' : b.series === 3 ? '3rd' : `${b.series}th`} place` : '';
-    return { kind, note: [div ? `${div} Division` : '', role].filter(Boolean).join(', ') };
-  };
+  const award = awardOf;
   const kinds = new Map<string, number>();
   for (const b of P.banners) { const { kind } = award(b); kinds.set(kind, (kinds.get(kind) ?? 0) + 1); }
   const order = (k: string) => (k.startsWith('Inspire') ? 0 : k === 'Winning Alliance' ? 1 : k === 'Finalist Alliance' ? 2 : 3);
@@ -574,11 +711,11 @@ export async function renderTeam(season: number, team: number, concept = false):
   const cAwards = P.banners.length ? `
     <section class="wrap tp-sec" id="aw-sec">
       <div class="sec-head"><h2>Awards</h2><span class="rule"></span><span class="note">${P.banners.length} awards since ${awardYears[awardYears.length - 1]}</span></div>
-      <div class="aw-k" role="group" aria-label="Show one kind of award"><button type="button" aria-pressed="true" data-k=""><b>${P.banners.length}</b>All</button>${kindList.map(([k, n]) =>
-        `<button type="button" aria-pressed="false" data-k="${esc(k)}"><b>${n}</b>${esc(k.replace(/ Award$/, ''))}</button>`).join('')}</div>
+      <div class="aw-k" role="group" aria-label="Show one kind of award"><button class="all" type="button" aria-pressed="true" data-k=""><b>${P.banners.length}</b><span>All awards</span></button>${kindList.map(([k, n]) =>
+        `<button class="${awardTone(k)}" type="button" aria-pressed="false" data-k="${esc(k)}">${awardIcon(k)}<b>${n}</b><span>${esc(k.replace(/ Award$/, ''))}</span></button>`).join('')}</div>
       <div class="aw-l">${awardYears.map((y, i) => { const list = P.banners.filter((b) => b.season === y), evs = [...new Set(list.map((b) => b.event))];
-        return `<section class="aw-s"${i > 1 ? ' data-more hidden' : ''}><h3>${esc(seasonInfo(y).years)}<small>${esc(seasonInfo(y).game)}</small></h3><ul>${evs.map((ev) => `<li><span class="aw-e">${esc(ev)}</span><span class="aw-w">${
-          list.filter((b) => b.event === ev).map((b) => { const a = award(b); return `<span data-k="${esc(a.kind)}"${a.kind.startsWith('Inspire') ? ' class="i"' : ''}><b>${esc(a.kind)}</b>${a.note ? ` ${esc(a.note)}` : ''}</span>`; }).join('')}</span></li>`).join('')}</ul></section>`; }).join('')}</div>
+        return `<section class="aw-s"${i > 1 ? ' data-more hidden' : ''}><h3><img src="${seasonInfo(y).logo}" alt="" width="32" height="32" loading="lazy">${esc(seasonInfo(y).years)}<small>${esc(seasonInfo(y).game)}</small></h3><ul>${evs.map((ev) => `<li><span class="aw-e">${esc(ev)}</span><span class="aw-w">${
+          list.filter((b) => b.event === ev).map(awardPill).join('')}</span></li>`).join('')}</ul></section>`; }).join('')}</div>
       ${awardYears.length > 2 ? `<button class="cc-btn aw-more" type="button">Show ${awardYears.length - 2} earlier season${awardYears.length > 3 ? 's' : ''}</button>` : ''}
     </section>` : '';
   const mean = (n: number, sum: number) => (n ? Math.round(sum / n) : null);
@@ -615,7 +752,7 @@ export async function renderTeam(season: number, team: number, concept = false):
           <p class="eyebrow"><i></i>Team ${P.n} &middot; ${esc(info.game)} ${esc(info.years)}</p>
           <div class="tp-id">
             <span class="tp-crest"><img src="${logo(P.n, P.g)}" alt="${esc(P.m)} team logo" width="72" height="72"></span>
-            <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>
+            <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>${concept ? star('team', P.n, P.m) : ''}
           </div>
           <p class="tp-where">${flagImg(P.c)}${where}</p>
           <p class="tp-info">${[
@@ -666,31 +803,11 @@ ${shared}
   const both = r && games ? [
     stat('Record', `<span style="color:${r.l + pl === 0 ? 'var(--good)' : 'var(--ink)'}">${wlt(r.w + pw, r.l + pl, r.t + pt2)}</span>`, `${wlt(r.w, r.l, r.t)} qual, ${po.length ? wlt(pw, pl, pt2) : 'no'} playoff`),
     stat('Win rate', `${Math.round(((r.w + pw) / all) * 100)}%`, `of ${all} matches`)] : null;
-  // Матч за матчем: наш счёт вверх, соперник вниз, обе цифры подписаны; под графиком -- выбранный матч целиком.
-  const run = P.events.map((e) => ({ e, ms: e.matches.filter((m) => m.tot != null) })).filter((x) => x.ms.length);
-  const flat = run.flatMap((x) => x.ms.map((m) => ({ m, name: x.e.name })));
-  const best = flat.reduce<(typeof flat)[number] | null>((a, b) => (!a || b.m.tot! > a.m.tot! ? b : a), null);
-  const [topUp, topDn] = [Math.max(1, ...flat.map((x) => x.m.tot!)), Math.max(1, ...flat.map((x) => x.m.opp ?? 0))];
-  const px = (v: number) => Math.max(2, Math.round((v / Math.max(topUp, topDn)) * 200));
-  const seasonRun = best ? `<section class="wrap tp-sec" id="mm-sec">
-      <div class="sec-head"><h2>Match by match</h2><span class="rule"></span><span class="note">Up: ${esc(P.m)} and partner. Down: the opponents.</span></div>
-      <div class="mm" style="--up:${px(topUp) + 26}px;--dn:${px(topDn) + 26}px" tabindex="-1">${run.map(({ e, ms }) => `
-        <div class="mm-ev" style="--n:${ms.length}"><div class="mm-bars">${ms.map((m) => `<button type="button" class="mm-c${m === best.m ? ' on' : ''}" data-ec="${esc(m.ec)}" data-key="${esc(m.key)}" aria-label="${m.no}, ${m.tot} to ${m.opp ?? 'unknown'}, ${m.res === 'W' ? 'won' : m.res === 'L' ? 'lost' : 'tied'}">
-          <span class="mm-u"><b>${m.tot}</b><i class="${m.side === 'red' ? 'red' : 'blue'}" style="height:${px(m.tot!)}px"></i></span>
-          <span class="mm-n${m.res === 'L' ? ' l' : ''}">${m.no}${m.res === 'L' ? ' lost' : ''}</span>
-          <span class="mm-d"><i style="height:${px(m.opp ?? 0)}px"></i><b>${m.opp ?? '&ndash;'}</b></span></button>`).join('')}</div>
-          <p><b>${esc(e.name)}</b> ${short(e.start)}${e.np != null ? `, npOPR ${e.np}` : ''}</p></div>`).join('')}
-      </div>
-      <div class="mm-one"><p class="mm-t"><b>Best score</b> <span>${esc(best.name)}</span></p><div class="mm-row">${cRow(best.m, best.name)}</div></div>
-      <p class="s3-key"><span><i style="background:#b5373a"></i>Played on red</span><span><i style="background:#2b62b8"></i>Played on blue</span><span><i style="background:#4a4f57"></i>Opponents</span></p>
-    </section>
-    ` : '';
   // Концепт: тот же профиль, честный пустой сезон и плашка; вид -- правила html.concept в шаблоне.
   return page
     .replace('<section class="tp-o">', () => `<section class="tp-o">${P.c && P.country ? `<div class="tp-map" id="tp-map" data-co="${esc(P.country)}" data-c="${esc(P.c)}"></div>` : ''}`)
     .replace(both ? stat('Record', `<span style="color:${r!.l === 0 && games ? 'var(--good)' : 'var(--ink)'}">${wlt(r!.w, r!.l, r!.t)}</span>`, 'qualification') : '\0', both?.[0] ?? '')
     .replace(both ? stat('Win rate', `${Math.round((r!.w / games) * 100)}%`, `of ${games} qualification`) : '\0', both?.[1] ?? '')
-    .replace(/(<section class="wrap tp-sec">\s*<div class="sec-head"><h2>Events this season)/, (m) => seasonRun + m)
     .replace('<p class="le-h">No scored match yet</p>', '<p class="le-h">No match data yet</p>')
     .replace(`${esc(P.m)} has not played a scored match this season.`, `FIRST lists ${P.apiEvents.length || P.events.length} events for ${esc(P.m)} this season; results are not loaded yet.`)
     .replace('Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.', 'Match results are not loaded yet. Events and awards below come from FIRST.');

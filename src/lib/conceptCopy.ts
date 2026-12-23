@@ -56,7 +56,7 @@ function swap(html: string, pairs: Pair[]): string {
   return html;
 }
 
-type Page = 'rating' | 'team' | 'countries' | 'events';
+type Page = 'rating' | 'team' | 'countries' | 'events' | 'event' | 'doc';
 
 const HEAD = `<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/ui3/concept.css">
@@ -64,9 +64,11 @@ const HEAD = `<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 </head>`;
 const NOTE: Record<Exclude<Page, 'rating'>, string> = {
-  team: 'Every match with its score and opponents, and a record that counts playoffs.',
+  team: 'Qualification, playoffs and a recap for every event, and a new awards wall.',
+  doc: 'The same text in the new design.',
   countries: 'Every country on the map in its own flag.',
-  events: 'The new events page.',
+  events: 'Event types, field level, teams and favourites.',
+  event: 'Scouting, compare and the simulator are still on the current page.',
 };
 
 export function conceptify(html: string, page: Page): string {
@@ -83,7 +85,7 @@ export function conceptify(html: string, page: Page): string {
     .replace('&#8981;</span>', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></span>')
     .replace('</body>', '<script type="module" src="/ui3/main.js"></script></body>');
   // Две иконки контактов остаются в разметке как источник адресов, на экране их заменяет одна кнопка.
-  out = out.replace(/<\/div>\s*<\/header>/, '<button class="bar-c" type="button" aria-haspopup="dialog">Contact</button></div></header>');
+  out = out.replace(/<\/div>\s*<\/header>/, '<button class="bar-f" type="button" aria-haspopup="dialog" aria-label="Favourites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8z"/></svg><b hidden></b></button><button class="bar-c" type="button" aria-haspopup="dialog">Contact</button></div></header>');
   // Флаги 40 px мылят на плотных экранах.
   out = out.replace(/(\/flags\/[^"'`]*?)-40\.png/g, '$1-80.png');
   if (page !== 'rating') {

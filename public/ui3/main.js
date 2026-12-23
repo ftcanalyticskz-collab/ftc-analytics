@@ -1,4 +1,5 @@
 /* The concept's motion layer and 3D scenes. The page is whole without it. */
+import { paint, star } from './fav.js';
 const root = document.documentElement, page = root.dataset.page, season = root.dataset.season;
 const G = window.gsap, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -11,7 +12,7 @@ const scene = (host, run) => run().catch((e) => { console.info('scene off:', hos
 const keep = (e) => {
   const a = e.target.closest?.('a[href]'); if (!a || a.classList.contains('cc-live')) return;
   const u = new URL(a.href, location.href);
-  if (u.origin === location.origin && !u.searchParams.has('concept') && /^\/en\/\d{4}\/(rating|countries|events|teams\/\d+)$/.test(u.pathname)) { u.search = '?concept'; a.href = u.href; }
+  if (u.origin === location.origin && !u.searchParams.has('concept') && /^\/en\/(\d{4}\/(rating|countries|events(\/[A-Za-z0-9-]+)?|teams\/\d+)|about|legal|terms|cookies)$/.test(u.pathname)) { u.search = '?concept'; a.href = u.href; }
   // The emblem of the team you pick travels to its page.
   if (e.type === 'click' && /\/teams\/\d+$/.test(u.pathname)) { const c = $('img', a) ?? $('.crest img, .lead-crest img', a.closest('tr, article, li') ?? a); if (c) c.style.viewTransitionName = 'crest'; }
 };
@@ -24,6 +25,13 @@ function ink(row) {
   const put = () => { const b = $('[aria-selected="true"]', row); if (b) bar.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; };
   new MutationObserver(put).observe(row, { subtree: true, attributes: true, attributeFilter: ['aria-selected', 'hidden'] });
   new ResizeObserver(put).observe(row); put(); document.fonts?.ready.then(put);
+}
+
+/* Tabs with panels: the event page, and qualification / playoffs / recap inside a team's event. */
+for (const row of $$('.ev-tabs:not(#ev-tabs)')) {
+  const all = $$('button', row), go = (b, focus) => { for (const x of all) { const on = x === b; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; document.getElementById(x.dataset.p).hidden = !on; } if (focus) b.focus(); };
+  row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b); });
+  row.addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) go(all[(all.indexOf(document.activeElement) + d + all.length) % all.length], true); });
 }
 
 if (page === 'rating') {
@@ -52,7 +60,8 @@ if (page === 'rating') {
     });
     was = new Map([...now].map(([k, tr]) => [k, tr.offsetTop]));
   };
-  if (rows) { new MutationObserver(flip).observe(rows, { childList: true }); flip(); }
+  const stars = () => { for (const c of $$('.team-cell', rows)) if (!$('.star', c)) { const a = $('a.nm', c), n = a?.getAttribute('href').match(/teams\/(\d+)/)?.[1]; if (n) c.insertAdjacentHTML('beforeend', star('team', n, a.textContent)); } paint(); };
+  if (rows) { new MutationObserver(() => { flip(); stars(); }).observe(rows, { childList: true }); flip(); stars(); }
 
   /* Scoreboard: red comes from its side, blue from its own. */
   const ms = $('#ms');
@@ -93,22 +102,6 @@ if (page === 'team') {
   if (crest) { if (crest.complete) tiny(); else crest.addEventListener('load', tiny); }
   const ground = $('#tp-map');
   if (ground) scene(ground, async () => (await import('./flag-map.js')).countryGround(ground, ground.dataset.co, ground.dataset.c));
-  // Pointing at a match puts its full row under the chart; a click opens the score breakdown.
-  const mm = $('.mm');
-  if (mm) {
-    const box = $('.mm-row'), title = $('.mm-t'), find = (c) => $$('.cr-t .cr-m').find((r) => r.dataset.ec === c.dataset.ec && r.dataset.key === c.dataset.key);
-    const pick = (c) => {
-      if (!c || c.classList.contains('on')) return; const row = find(c); if (!row) return;
-      $('.mm-c.on', mm)?.classList.remove('on'); c.classList.add('on'); box.replaceChildren(row.cloneNode(true)); title.replaceChildren(); title.append(row.dataset.title);
-    };
-    mm.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') pick(e.target.closest('.mm-c')); });
-    mm.addEventListener('focusin', (e) => pick(e.target.closest('.mm-c')));
-    mm.addEventListener('click', (e) => { const c = e.target.closest('.mm-c'); if (c) { pick(c); if (matchMedia('(hover: hover)').matches) $('.mx-open', box)?.click(); } });
-    if (move) {
-      const t = { duration: 0.7, ease: 'expo.out', stagger: 0.03, scrollTrigger: { trigger: mm, start: 'top 80%', once: true } };
-      G.from($$('.mm-u i', mm), { ...t, scaleY: 0, transformOrigin: '50% 100%' }); G.from($$('.mm-d i', mm), { ...t, scaleY: 0, transformOrigin: '50% 0' });
-    }
-  }
 }
 
 /* Team page: awards by kind, and two teams side by side. */
