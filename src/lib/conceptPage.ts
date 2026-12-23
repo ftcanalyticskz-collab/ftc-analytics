@@ -214,17 +214,22 @@ export async function renderEvents(season: number): Promise<string> {
   const sel = (id: string, label: string) => `<label class="fsel"><span>${label}</span><select id="${id}" aria-label="${label}"></select></label>`;
   const body = rows.length ? `
     <section class="wrap evp">
-      <h1>Events</h1>
-      <p class="lede">${n0(rows.length)} events in ${where} countries on the ${esc(info.years)} calendar.</p>
+      <div class="ev-top">
+        <div><h1>Events</h1><p class="lede">${n0(rows.length)} events in ${where} countries on the <span>${esc(info.years)}</span> calendar.</p></div>
+        <div class="ev-cal"><p class="ev-key"><b>Events a week</b><span>Finished</span><span class="now">This week</span><span class="next">Upcoming</span></p>
+          <div class="ev-weeks" id="ev-weeks" role="group" aria-label="Events by week. Pick a week to show only its events."></div><div class="ev-months" id="ev-months" aria-hidden="true"></div></div>
+      </div>
+      <div class="ev-bar" id="ev-bar">
+        <div class="ev-tabs" id="ev-tabs" role="tablist" aria-label="Which events">${tab('live', 'Live now')}${tab('upcoming', 'Upcoming')}${tab('completed', 'Finished')}${tab('ch', 'Championships')}${tab('all', 'All events')}</div>
+        <button class="fclear" id="ev-clear" type="button" hidden>Clear filters</button><span class="ev-note" id="ev-n" aria-live="polite"></span>
+      </div>
       <div class="fbar" role="group" aria-label="Filters">
         ${sel('ev-season', 'Season')}${sel('ev-co', 'Country')}${sel('ev-st', 'State or region')}${sel('ev-ty', 'Event type')}
         <label class="fsel" for="ev-q"><span>Event</span><span class="fsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
           <input id="ev-q" type="search" placeholder="Name, code or city" autocomplete="off"></span></label>
       </div>
-      <div class="ev-cal"><div class="ev-weeks" id="ev-weeks" role="group" aria-label="Events by week. Pick a week to show only its events."></div><div class="ev-months" id="ev-months" aria-hidden="true"></div></div>
-      <div class="ev-tabs" id="ev-tabs" role="tablist" aria-label="Which events">${tab('all', 'All events')}${tab('completed', 'Finished')}${tab('live', 'Live now')}${tab('upcoming', 'Upcoming')}${tab('ch', 'Championships')}</div>
       <div id="ev-list" role="tabpanel">
-        <div class="sec-head"><h2 id="ev-h"></h2><span class="rule"></span><button class="fclear" id="ev-clear" type="button" hidden>Clear filters</button><span class="note" id="ev-n" aria-live="polite"></span></div>
+        <h2 class="sr" id="ev-h"></h2>
         <div class="ev-head" aria-hidden="true"><span>Date</span><span>Event</span><span>Type</span><span>Location</span><span>Status</span></div>
         <div class="ev-rows" id="ev-rows"></div>
         <nav class="pager" id="ev-pager" aria-label="Event pages">

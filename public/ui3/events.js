@@ -37,26 +37,31 @@ $('ev-clear').addEventListener('click', () => { Object.assign(S, { co: '', s: ''
 const ws = D.rows.filter((r) => r.w).map((r) => r.w), W0 = ws.reduce((a, b) => Math.min(a, b)), W1 = ws.reduce((a, b) => Math.max(a, b)), weeks = [];
 for (let t = W0; t <= W1; t += 7 * DAY) weeks.push(t);
 $('ev-weeks').innerHTML = weeks.map((t) => `<button type="button" data-w="${t}" class="${t + 6 * DAY < today ? 'past' : t <= today ? 'now' : ''}"><i></i></button>`).join('');
-$('ev-months').innerHTML = weeks.map((t, i) => { const m = new Date(t).getUTCMonth(); return `<span>${i === 0 || new Date(weeks[i - 1]).getUTCMonth() !== m ? MON[m] : ''}</span>`; }).join('');
+$('ev-months').innerHTML = weeks.map((t, i) => { const m = new Date(t).getUTCMonth(); const first = i === 0 || new Date(weeks[i - 1]).getUTCMonth() !== m, room = i > 0 || [1, 2].every((k) => new Date(weeks[k] ?? t).getUTCMonth() === m); return `<span>${first && room ? MON[m] : ''}</span>`; }).join('');
 $('ev-weeks').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.w = S.w === +b.dataset.w ? 0 : +b.dataset.w; S.p = 1; if (S.w) S.v = 'all'; draw(); });
 
 /* --- tabs and pages ---------------------------------------------------- */
 const tabs = $('ev-tabs'), pager = $('ev-pager');
 tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.v = b.dataset.v; S.p = 1; draw(); } });
 tabs.addEventListener('keydown', (e) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const a = [...tabs.querySelectorAll('button')], b = a[(a.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : a.length - 1)) % a.length]; b.focus(); b.click(); });
-pager.addEventListener('click', (e) => { const g = e.target.closest('button')?.dataset.go; if (!g) return; S.p = { first: 1, prev: S.p - 1, next: S.p + 1, last: 1e6 }[g]; draw(); tabs.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
+pager.addEventListener('click', (e) => { const g = e.target.closest('button')?.dataset.go; if (!g) return; S.p = { first: 1, prev: S.p - 1, next: S.p + 1, last: 1e6 }[g]; draw(); $('ev-bar').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
 
 const span = (r) => { if (!r.a) return ['Date', 'to come']; const a = ms(r.a), b = ms(r.b ?? r.a), x = new Date(a), y = new Date(b);
-  return [b === a ? dm(a) : x.getUTCMonth() === y.getUTCMonth() ? `${x.getUTCDate()}&ndash;${dm(b)}` : `${dm(a)} &ndash; ${dm(b)}`, String(x.getUTCFullYear())]; };
+  const wd = (d) => d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+  return [b === a ? dm(a) : x.getUTCMonth() === y.getUTCMonth() ? `${x.getUTCDate()}&ndash;${dm(b)}` : `${dm(a)} &ndash; ${dm(b)}`, `${b === a ? wd(x) : `${wd(x)}&ndash;${wd(y)}`}${x.getUTCFullYear() === new Date(today).getUTCFullYear() ? '' : `, ${x.getUTCFullYear()}`}`]; };
 const state = (r) => { if (r.v === 'live') return '<b class="live">Live now</b>'; if (r.v === 'completed') return 'Finished'; const d = Math.round((ms(r.a) - today) / DAY); return d === 1 ? '<b>Tomorrow</b>' : d < 15 ? `<b>In ${d} days</b>` : `In ${Math.round(d / 7)} weeks`; };
 
+const center = () => { const c = tabs.querySelector('[aria-selected="true"]'); tabs.scrollLeft = c.offsetLeft - (tabs.clientWidth - c.offsetWidth) / 2; };
+document.fonts?.ready.then(() => center());
 function draw() {
   const base = D.rows.filter((r) => scope(r));
   if (!S.v || !TITLE[S.v]) S.v = ['live', 'upcoming', 'completed'].find((v) => base.some((r) => r.v === v)) ?? 'all';
   const here = S.w ? base.filter((r) => r.w === S.w) : base;
-  for (const b of tabs.querySelectorAll('button')) { const on = b.dataset.v === S.v; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.firstChild.textContent = n0(here.filter((r) => inTab(r, b.dataset.v)).length); }
-  const list = here.filter((r) => inTab(r, S.v)), back = S.v === 'completed' || (S.v === 'all' && !S.w) ? -1 : 1;
-  list.sort((x, y) => back * (x.a ?? '').localeCompare(y.a ?? '') || x.n.localeCompare(y.n));
+  for (const b of tabs.querySelectorAll('button')) { const on = b.dataset.v === S.v; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; const n = here.filter((r) => inTab(r, b.dataset.v)).length; b.firstChild.textContent = n0(n); b.classList.toggle('none', !n); }
+  center();
+  const list = here.filter((r) => inTab(r, S.v)), RANK = { live: 0, upcoming: 1, completed: 2 };
+  // Live first, then what comes next, then the latest results; one picked week simply runs in date order.
+  list.sort((x, y) => (S.w ? 0 : RANK[x.v] - RANK[y.v]) || (!S.w && x.v === 'completed' ? -1 : 1) * (x.a ?? '9').localeCompare(y.a ?? '9') || x.n.localeCompare(y.n));
   const pages = Math.max(1, Math.ceil(list.length / PER)); S.p = Math.max(1, Math.min(pages, S.p));
   lists();
 
@@ -66,7 +71,7 @@ function draw() {
     b.dataset.tip = `${dm(t)} – ${dm(t + 6 * DAY)}: ${n0(n)} event${n === 1 ? '' : 's'}`; b.setAttribute('aria-label', b.dataset.tip); }
 
   $('ev-h').textContent = TITLE[S.v] + (S.w ? `, ${dm(S.w)} – ${dm(S.w + 6 * DAY)}` : '');
-  $('ev-n').textContent = list.length ? `${n0((S.p - 1) * PER + 1)}–${n0(Math.min(list.length, S.p * PER))} of ${n0(list.length)}` : '';
+  $('ev-n').textContent = list.length ? `${S.w ? `${dm(S.w)} – ${dm(S.w + 6 * DAY)}: ` : ''}${n0((S.p - 1) * PER + 1)}–${n0(Math.min(list.length, S.p * PER))} of ${n0(list.length)}` : '';
   $('ev-clear').hidden = !(S.co || S.s || S.t || S.q || S.w);
   $('ev-rows').innerHTML = list.slice((S.p - 1) * PER, S.p * PER).map((r) => { const [d, y] = span(r); return `
     <a class="ev-r" href="/en/${D.season}/events/${encodeURIComponent(r.k)}">
