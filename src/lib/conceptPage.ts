@@ -320,11 +320,12 @@ export async function renderEvent(season: number, code: string): Promise<string 
   const row = (x: MatchRecord) => {
     const q = x.level === 'qualification', no = q ? `Q${x.matchNumber}` : `P${x.series || x.matchNumber}`, side = (c: 'red' | 'blue') => x.participants.filter((y) => y.alliance === c).sort((a, b) => a.station - b.station).map((y) => link(y.teamNumber, 26)).join('');
     const r = x.red.total, b = x.blue.total, done = x.played && r != null && b != null;
+    const mark = (us: number | null, them: number | null) => (!done || us === them ? '' : us! > them! ? ' won' : ' lost');
     const mid = done
       ? `<button class="cm-sc mx-open" type="button" aria-label="Score breakdown of ${no}"><b class="red${r! > b! ? ' w' : ''}">${r}</b><b class="blue${b! > r! ? ' w' : ''}">${b}</b></button>`
       : `<span class="cr-at">${x.scheduledAt ? esc(x.scheduledAt.slice(11, 16)) : 'To play'}</span>`;
     return `<div class="cr-m all" data-ec="${esc(e.code)}" data-key="${q ? 'qualification' : 'playoff'}:${x.series ?? 0}:${x.matchNumber}" data-title="${q ? 'Qualification' : 'Playoff match'} ${no.slice(1)}, ${esc(e.name)}">
-      <span class="cr-no">${no}</span><span class="cm-al al red${done && r! < b! ? ' lost' : ''}">${side('red')}</span>${mid}<span class="cm-al al blue${done && b! < r! ? ' lost' : ''}">${side('blue')}</span></div>`; };
+      <span class="cr-l"><span class="cr-no">${no}</span>${mid}</span><span class="cm-al al red${mark(r, b)}">${side('red')}</span><span class="cm-al al blue${mark(b, r)}">${side('blue')}</span></div>`; };
   const played = P.teams.some((x) => x.matchesPlayed > 0);
   const place = (n: number | null) => (n == null ? '&ndash;' : String(n));
   const table = !P.teams.length ? '' : played ? `<div class="et-w"><table class="tt et"><thead><tr><th class="et-p">Rank</th><th>Team</th><th class="r">Ranking score</th><th class="r">Record</th><th class="r">npOPR</th><th class="r">Auto</th><th class="r">TeleOp</th><th class="r">Endgame</th><th class="r">Best</th><th></th></tr></thead><tbody>${P.teams.map((x) => `<tr>
@@ -487,6 +488,9 @@ export async function renderTeam(season: number, team: number, concept = false):
   const where = [P.city, P.state, P.country].filter(Boolean).map((x) => esc(x)).join(', ');
   const chip = (place: number | null, of: number, label: string) => place
     ? `<div class="tp-rk"><b>#${n0(place)}</b><span>${label}</span><small>of ${n0(of)}</small></div>` : '';
+  // Телефон: вместо карточки с фото робота -- число и места одним блоком.
+  const nowRow = (label: string, place: number | null, of: number) => (place ? `<div><dt>${label}</dt><dd><b>#${n0(place)}</b> of ${n0(of)}</dd></div>` : '');
+  const phoneCard = concept && r ? `<div class="tp-now"><p><b>${r.np.toFixed(1)}</b><span>npOPR</span></p><dl>${nowRow('World', P.rank.world, P.rank.worldOf)}${nowRow(esc(P.country ?? 'Country'), P.rank.country, P.rank.countryOf)}${nowRow(esc(P.state ?? 'State'), P.rank.state, P.rank.stateOf)}</dl></div>` : '';
   const games = r ? r.w + r.l + r.t : 0;
   const pct = (v: number) => (r && r.np > 0 ? ((v / r.np) * 100).toFixed(1) : '0');
   const shot = P.photo
@@ -554,12 +558,11 @@ export async function renderTeam(season: number, team: number, concept = false):
     const rs = isRed ? m.tot : m.opp, bs = isRed ? m.opp : m.tot, q = m.no.startsWith('Q');
     const won = (a: number | null, b: number | null) => (a != null && b != null && a > b ? ' w' : '');
     return `<div class="cr-m" data-ec="${esc(m.ec)}" data-key="${esc(m.key)}" data-title="${q ? 'Qualification' : 'Playoff match'} ${m.no.slice(1)}, ${esc(event)}">
-          <span class="cr-no">${m.no}</span>
+          <span class="cr-l"><span class="cr-no">${m.no}</span><span class="cr-res ${m.res ?? ''}"><span class="sr">${m.res === 'W' ? 'Won' : m.res === 'L' ? 'Lost' : m.res === 'T' ? 'Tie' : ''}</span></span>
+          <button class="cm-sc mx-open" type="button" aria-label="Score breakdown of ${m.no}"><b class="red${won(rs, bs)}">${rs ?? '&ndash;'}</b><b class="blue${won(bs, rs)}">${bs ?? '&ndash;'}</b></button></span>
           <span class="cm-al al red">${red.map(cTeam).join('')}</span>
-          <button class="cm-sc mx-open" type="button" aria-label="Score breakdown of ${m.no}"><b class="red${won(rs, bs)}">${rs ?? '&ndash;'}</b><b class="blue${won(bs, rs)}">${bs ?? '&ndash;'}</b></button>
           <span class="cm-al al blue">${blue.map(cTeam).join('')}</span>
           <span class="cr-rp">${q && m.rp != null ? `${m.rp} RP` : ''}</span>
-          <span class="cr-res ${m.res ?? ''}">${m.res === 'W' ? 'Won' : m.res === 'L' ? 'Lost' : m.res === 'T' ? 'Tie' : ''}</span>
         </div>`;
   };
   type Ev = (typeof P.events)[number];
@@ -754,7 +757,8 @@ export async function renderTeam(season: number, team: number, concept = false):
             <span class="tp-crest"><img src="${logo(P.n, P.g)}" alt="${esc(P.m)} team logo" width="72" height="72"></span>
             <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>${concept ? star('team', P.n, P.m) : ''}
           </div>
-          <p class="tp-where">${flagImg(P.c)}${where}</p>
+          <p class="tp-where">${concept ? `<b>${P.n}</b>` : ''}${flagImg(P.c)}${where}</p>
+          ${phoneCard}
           <p class="tp-info">${[
             P.info.rookie ? `<span>Rookie <b>${P.info.rookie}</b></span>` : '',
             P.info.school ? `<span>${esc(P.info.school)}</span>` : '',

@@ -1,5 +1,5 @@
 /* The concept's motion layer and 3D scenes. The page is whole without it. */
-import { paint, star } from './fav.js';
+import { fav, paint, star } from './fav.js';
 const root = document.documentElement, page = root.dataset.page, season = root.dataset.season;
 const G = window.gsap, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -17,6 +17,26 @@ const keep = (e) => {
   if (e.type === 'click' && /\/teams\/\d+$/.test(u.pathname)) { const c = $('img', a) ?? $('.crest img, .lead-crest img', a.closest('tr, article, li') ?? a); if (c) c.style.viewTransitionName = 'crest'; }
 };
 for (const t of ['pointerdown', 'focusin', 'click']) addEventListener(t, keep, true);
+
+/* Phone: the sections sit under the thumb, and filters open on demand below the search. */
+const ico = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const dock = document.createElement('nav'); dock.className = 'dock'; dock.setAttribute('aria-label', 'Main');
+dock.innerHTML = [['rating', 'Rating', 'M5 20v-7M12 20V4M19 20v-11'], ['events', 'Events', 'M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4'], ['countries', 'Countries', 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18']]
+  .map(([k, name, d]) => `<a href="/en/${season}/${k}"${page === k || (page === 'team' && k === 'rating') || (page === 'event' && k === 'events') ? ' aria-current="page"' : ''}>${ico(d)}${name}</a>`).join('')
+  + `<button type="button" aria-haspopup="dialog">${ico('M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8z')}Favourites<i></i></button>`;
+if (season && $('.bar-f')) {
+  document.body.append(dock); root.classList.add('has-dock');
+  dock.lastChild.addEventListener('click', () => $('.bar-f').click());
+  document.addEventListener('fav', () => { $('i', dock).textContent = fav.team.size + fav.event.size || ''; });
+  for (const f of $$('.fbar')) {
+    const q = $('.fsearch', f)?.closest('.fsel'); if (!q) continue;
+    q.classList.add('f-q');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'f-tg'; b.innerHTML = `${ico('M4 6h16M7 12h10M10 18h4')}Filters`;
+    // A link that arrives filtered shows what it is filtered by.
+    const set = (on) => { f.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); };
+    set(/[?&](country|state|type)=./.test(location.search)); b.addEventListener('click', () => set(!f.classList.contains('on'))); f.append(b);
+  }
+}
 
 /* One ink bar per tab row: it slides to the chosen tab. */
 for (const row of $$('.btabs, .ev-tabs, .p3-tabs')) ink(row);

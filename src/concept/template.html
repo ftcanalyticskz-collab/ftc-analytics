@@ -2476,21 +2476,15 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
               <div><dt>No fouls</dt><dd>${a.p}</dd></div><div><dt>Fouls</dt><dd>${a.fo == null ? '&ndash;' : '+' + a.fo}</dd></div><div class="fin"><dt>Final</dt><dd>${a.tot ?? a.p}</dd></div></dl>
             <div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div>
           </div>`;
-  /* КОНЦЕПТ: строка матча как табло -- красный слева, синий справа, счёт посередине, победитель ярче. */
+  /* КОНЦЕПТ: строка матча как табло -- место, счёт в цвете альянса, его команды. Соперник -- в раскрытой строке. */
   const cmTeam = (t) => `<a href="${who(t.n)}"><img src="${logo(t.n, t.g)}" alt="" width="26" height="26" loading="lazy"><span><b>${at(t.m)}</b><em>${t.n}</em></span></a>`;
   const cmSum = (m, place) => {
-    const o = m.o || { tm: [], p: null };
-    const red = m.side === 'blue' ? o : m, blue = m.side === 'blue' ? m : o;
-    const rs = red.tot ?? red.p, bs = blue.tot ?? blue.p;
-    const rw = rs != null && bs != null && rs > bs, bw = rs != null && bs != null && bs > rs;
-    const al = (a, c, won) => `<span class="cm-al ${c}${won ? ' won' : ' lost'}">${(a.tm || []).map(cmTeam).join('')}</span>`;
-    const chip = (v, c, won) => `<b class="${c}${won ? ' w' : ''}">${v ?? '&ndash;'}</b>`;
+    const o = m.o || { p: null }, c = m.side === 'blue' ? 'blue' : 'red';
     return `<summary class="cm-sum">
       <span class="pl">${place}</span>
-      ${al(red, 'red', rw)}
-      <span class="cm-sc">${chip(rs, 'red', rw)}${chip(bs, 'blue', bw)}<span class="sr">${rw ? 'Red wins' : bw ? 'Blue wins' : 'Tie'}</span>${m.tot != null && m.tot !== m.p ? `<small>${m.p} without fouls</small>` : ''}</span>
-      ${al(blue, 'blue', bw)}
-      <span class="cm-x">${m.au}</span><span class="cm-x">${m.te}</span>
+      <span class="cm-sc"><b class="${c} w"><span class="sr">${c === 'red' ? 'Red' : 'Blue'} alliance </span>${m.p}</b><b><span class="sr">to </span>${o.p ?? '&ndash;'}</b></span>
+      <span class="cm-al al">${(m.tm || []).map(cmTeam).join('')}</span>
+      <span class="cm-x">${m.au ?? '&ndash;'}</span><span class="cm-x">${m.te ?? '&ndash;'}</span><span class="cm-x">${m.en ?? '&ndash;'}</span>
       <span class="mt-where"><span class="n" title="${at(m.ev)}">${m.ev}</span><span class="d">${m.no ?? m.lv}, ${when(m.d)}</span></span>
       <svg class="cm-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
     </summary>`;
@@ -2502,10 +2496,10 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     const row = (lab, a, b, plus) => { const k = Math.max(a || 0, b || 0, 1), v = (x) => (x == null ? '&ndash;' : (plus && x ? '+' : '') + x);
       return `<div class="cs-r"><b class="${a > b ? 'w' : ''}">${v(a)}</b><i class="red" style="--w:${(a || 0) / k}"></i><span>${lab}</span><i class="blue" style="--w:${(b || 0) / k}"></i><b class="${b > a ? 'w' : ''}">${v(b)}</b></div>`; };
     return `<div class="msheet cs"><div class="cs-t">${row('Autonomous', red.au, blue.au)}${row('TeleOp', red.te, blue.te)}${row('Endgame', red.en, blue.en)}${row('From fouls', red.fo, blue.fo, 1)}${row('Final score', red.tot ?? red.p, blue.tot ?? blue.p)}</div>
-      <div class="ms-side" data-color="red"><h4>Red alliance</h4><div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div></div>
-      <div class="ms-side" data-color="blue"><h4>Blue alliance</h4><div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div></div></div>`;
+      <div class="ms-side" data-color="red"><h4>Red alliance</h4><span class="cm-al">${(red.tm || []).map(cmTeam).join('')}</span><div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div></div>
+      <div class="ms-side" data-color="blue"><h4>Blue alliance</h4><span class="cm-al">${(blue.tm || []).map(cmTeam).join('')}</span><div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div></div></div>`;
   };
-  const CMHEAD = '<div class="cm-head" aria-hidden="true"><span></span><span>Red alliance</span><span>Score</span><span>Blue alliance</span><span title="Of the alliance that set the score">Auto</span><span title="Of the alliance that set the score">TeleOp</span><span>Event</span><span></span></div>';
+  const CMHEAD = '<div class="cm-head" aria-hidden="true"><span></span><span>Score</span><span>Alliance</span><span>Auto</span><span>TeleOp</span><span>Endgame</span><span>Event</span><span></span></div>';
   const drawM = (rows, start) => { if (start === 0) M0 = rows[0] || null; document.getElementById('ms').innerHTML = (CONCEPT ? CMHEAD : '') + rows.map((m, i) => {
     const o = m.o, us = { p: m.p, au: m.au, te: m.te, en: m.en, tot: m.tot, fo: m.fo, tm: m.tm };
     const usWon = !o || (m.tot ?? m.p) >= (o.tot ?? o.p);
@@ -3020,7 +3014,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       { fresh: 1, t: 'Team page: compare two teams', d: 'Pick any other team and see the season figures side by side.', href: 'teams/18270' },
       { fresh: 1, t: 'Team page: awards, partners, earlier seasons', d: 'A banner for every kind of award; press one to see where it was won.', href: 'teams/18270' },
       { fresh: 1, t: 'World map behind the headline', d: 'Every country with teams is cut out of its own flag.', sel: '.open-grid' },
-      { fresh: 1, t: 'Top Matches', d: 'Teams on both sides of the score, the winner filled in its colour. Open a row to compare the alliances.', tab: 'matches', sel: '#ms' },
+      { fresh: 1, t: 'Top Matches', d: 'Score in the alliance colour, its teams, auto, teleop and endgame. Open a row for the opponents.', tab: 'matches', sel: '#ms' },
       { fresh: 1, t: 'Events have their own page', d: 'Type badges, field level, week, days and teams for every event, and a type filter by group.', href: 'events' },
       { fresh: 1, t: 'Countries: the map in flags', d: 'Each country is cut out of its own flag and works with the list below.', href: 'countries' },
       { fresh: 1, t: 'Records podium in 3D', d: 'The ten best teams of any record. Pick another and they change places.', tab: 'records', sel: '.p3-tabs' },
@@ -3028,7 +3022,8 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       { fresh: 1, t: 'Contact window', d: 'Who builds the site, Instagram and email in one window.', sel: '.bar-c' },
       { t: 'Worlds and Nationals tabs', d: 'Teams that won a seat, as a ranking table, and the events still to play.', tab: 'worlds' },
       { t: 'Records: four headline records', d: 'Highest score without and with penalties, best robot, longest unbeaten run.', tab: 'records' },
-      { t: 'Top Matches as a scoreboard', d: 'Red alliance left, blue right, score in the middle, winner bright; RP explained.', tab: 'matches' },
+      { fresh: 1, t: 'Phone layout', d: 'Sections at the bottom of the screen, filters behind one button, npOPR and places in one block on the team page.', href: 'teams/18270' },
+      { fresh: 1, t: 'Match rows in a new order', d: 'Number, tick or cross, score, then the red and blue alliance, on every page.', tab: 'matches' },
       { t: 'Top Teams table', d: 'The header stays on screen; a click anywhere on a row opens the team.', tab: 'teams', sel: '#board thead' },
       { t: 'Events a day', d: 'A number on every bar and every date.', sel: '#events' },
       { t: 'World record card', d: 'The best penalty-free match of the season at the top of the side column.', sel: '.cc-rec' },
