@@ -38,6 +38,11 @@ if (season && $('.bar-f')) {
   }
 }
 
+/* Wrapped pictures are drawn when they come on screen. */
+const wio = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { wio.unobserve(e.target); import('./wrapped.js').then((m) => m.wrap(e.target)); } });
+$$('.wr').forEach((el) => wio.observe(el));
+const wd = $('#wr-d'); if (wd) { $('.sw-b').addEventListener('click', () => wd.showModal()); wd.addEventListener('click', (e) => { if (e.target === wd || e.target.closest('.ctd-x')) wd.close(); }); }
+
 /* One ink bar per tab row: it slides to the chosen tab. */
 for (const row of $$('.btabs, .ev-tabs, .p3-tabs')) ink(row);
 function ink(row) {

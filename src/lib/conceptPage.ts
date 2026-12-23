@@ -566,39 +566,53 @@ export async function renderTeam(season: number, team: number, concept = false):
         </div>`;
   };
   type Ev = (typeof P.events)[number];
-  /* Итог турнира: лучший матч целиком, средний счёт, самый близкий матч, напарник, откуда очки, награды. */
-  const recap = (e: Ev) => {
-    const ms = e.matches.filter((m) => m.tot != null && m.opp != null); if (!ms.length) return '';
-    const top = ms.reduce((a, b) => (b.tot! > a.tot! ? b : a)), near = ms.reduce((a, b) => (Math.abs(b.tot! - b.opp!) < Math.abs(a.tot! - a.opp!) ? b : a));
-    const avg = (k: 'tot' | 'opp') => Math.round(ms.reduce((a, m) => a + m[k]!, 0) / ms.length);
-    const mates = new Map<number, { t: (typeof top.with)[number]; k: number; s: number }>();
+  /* Wrapped: данные для картинки (рисует public/ui3/wrapped.js) и рядом то же текстом, со ссылками. */
+  const src = (t: { n: number; m: string; g: string | null }) => ({ n: t.n, m: t.m, src: logo(t.n, t.g) });
+  const wrCard = (d: object, label: string, side: string) => `<div class="wr" data-w="${esc(JSON.stringify({ n: P.n, m: P.m, src: logo(P.n, P.g), place: [P.city, P.state, P.country].filter(Boolean).join(', '), em: `/ui3/s/${season}.png`, ...d }))}">
+        <canvas width="1080" height="1350" role="img" aria-label="${esc(label)}"></canvas>
+        <div class="wr-s"><div class="wr-b"><button type="button">Download PNG</button><button type="button">Share</button></div><p aria-live="polite"></p>${side}</div></div>`;
+  const rec = (x: { res: string | null }[]) => { const c = (r: string) => x.filter((m) => m.res === r).length; return `${c('W')}\u2013${c('L')}${c('T') ? `\u2013${c('T')}` : ''}`; };
+  const bestMate = (ms: Ev['matches']) => {
+    const mates = new Map<number, { t: Ev['matches'][number]['with'][number]; k: number; s: number }>();
     for (const m of ms) for (const x of m.with) { const v = mates.get(x.n) ?? { t: x, k: 0, s: 0 }; v.k++; v.s += m.tot!; mates.set(x.n, v); }
-    const mate = [...mates.values()].sort((a, b) => b.s / b.k - a.s / a.k)[0];
-    const won = P.banners.filter((b) => b.season === season && b.event === e.name);
-    const parts = ([['Auto', e.au, 'auto'], ['TeleOp', e.te, 'tele'], ['Endgame', e.en, 'end']] as [string, number | null, string][]).filter((x) => x[1] != null);
-    const sum = parts.reduce((a, x) => a + Math.max(0, x[1]!), 0) || 1;
-    const isRed = top.side === 'red', lostSide = top.tot === top.opp ? '' : (top.tot! > top.opp!) === isRed ? 'blue' : 'red', score = (m: typeof top) => `<b class="${m.res === 'W' ? 'ok' : ''}">${m.tot}</b> to ${m.opp}`;
+    return [...mates.values()].sort((a, b) => b.s / b.k - a.s / a.k)[0];
+  };
+  const phasesOf = (o: { au: number | null; te: number | null; en: number | null }) => ([['Auto', o.au], ['TeleOp', o.te], ['Endgame', o.en]] as [string, number | null][]).filter((x) => x[1] != null);
+  // Лучший матч без фолов считается вместе с плей-офф, как и рекорд.
+  const bestP = (evs: Ev[]) => { const v = evs.flatMap((e) => [e.mx, ...e.matches.map((m) => m.p)]).filter((x): x is number => x != null); return v.length ? Math.max(...v) : null; };
+  const seq = (ms: Ev['matches']) => ms.map((m) => [m.no, m.res]);
+  const prizes = (name?: string) => P.banners.filter((b) => b.season === season && (!name || b.event === name)).map((b) => { const a = awardOf(b); return [a.kind.replace(/ Award$/, ''), a.note]; });
+  const wrapped = (e: Ev) => {
+    const ms = e.matches.filter((m) => m.tot != null && m.opp != null); if (!ms.length) return '';
+    const top = ms.reduce((a, b) => (b.p > a.p ? b : a)), near = ms.reduce((a, b) => (Math.abs(b.tot! - b.opp!) < Math.abs(a.tot! - a.opp!) ? b : a));
+    const avg = Math.round(ms.reduce((a, m) => a + m.tot!, 0) / ms.length), mate = bestMate(ms), isRed = top.side === 'red';
+    const mine = { s: top.tot, t: [me, ...top.with].map(src) }, other = { s: top.opp, t: top.vs.map(src) };
     const li = (k: string, v: string, sm: string) => `<div><dt>${k}</dt><dd>${v}</dd><dd class="rc-s">${sm}</dd></div>`;
-    return `<div class="rc">
-        <div class="rc-top" data-ec="${esc(top.ec)}" data-key="${esc(top.key)}" data-title="${top.no.startsWith('Q') ? 'Qualification' : 'Playoff match'} ${top.no.slice(1)}, ${esc(e.name)}">
-          <h4>Best score, ${top.no}</h4>
-          <button class="rc-sc mx-open" type="button" aria-label="Score breakdown of ${top.no}"><b class="red${lostSide === 'red' ? ' o' : ''}">${isRed ? top.tot : top.opp}</b><b class="blue${lostSide === 'blue' ? ' o' : ''}">${isRed ? top.opp : top.tot}</b></button>
-          <div class="rc-al"><span class="cm-al al red">${(isRed ? [me, ...top.with] : top.vs).map(cTeam).join('')}</span><span class="cm-al al blue">${(isRed ? top.vs : [me, ...top.with]).map(cTeam).join('')}</span></div>
-        </div>
-        <dl class="rc-l">
-          ${li('Average score', `<b>${avg('tot')}</b> to ${avg('opp')}`, `${ms.length} matches`)}
-          ${li('Closest match', score(near), near.no)}
-          ${mate ? li('Best with', cTeam(mate.t), `${Math.round(mate.s / mate.k)} on average`) : ''}
-          ${parts.length ? `<div class="rc-o"><dt>npOPR ${e.np ?? '&ndash;'}</dt><dd><span class="rc-b">${parts.map(([, v, c]) => `<i style="width:${((Math.max(0, v!) / sum) * 100).toFixed(1)}%;background:var(--s-${c})"></i>`).join('')}</span><span class="rc-k">${parts.map(([l, v, c]) => `<span><i style="background:var(--s-${c})"></i>${l} <b>${v}</b></span>`).join('')}</span></dd></div>` : ''}
-        </dl>
-        ${won.length ? `<p class="rc-aw">${won.map(awardPill).join('')}</p>` : ''}
-      </div>`;
+    const open = (m: typeof top) => `<button class="mx-open wr-x" type="button" data-ec="${esc(m.ec)}" data-key="${esc(m.key)}" data-title="${m.no.startsWith('Q') ? 'Qualification' : 'Playoff match'} ${m.no.slice(1)}, ${esc(e.name)}"><b>${m.tot}</b> to ${m.opp}</button>`;
+    return wrCard({
+      title: e.name, sub: [e.start ? longDate(e.start) : '', e.where].filter(Boolean).join(', '), no: top.no, clean: top.p, red: isRed ? mine : other, blue: isRed ? other : mine,
+      win: top.tot === top.opp ? '' : (top.tot! > top.opp!) === isRed ? 'red' : 'blue', rec: `Record ${rec(ms)}`, seq: seq(ms),
+      facts: [['npOPR', e.np ?? '\u2013', 'this event'], ['Rank', e.rank ?? '\u2013', e.of ? `of ${e.of}` : ''], ['Average score', avg, 'points a match']], parts: phasesOf(e), aw: prizes(e.name),
+    }, `${P.m} at ${e.name}: ${rec(ms)}, npOPR ${e.np ?? 'not known'}, best match ${top.tot} to ${top.opp}`, `<dl class="rc-l">
+          ${li('Best match', open(top), top.no)}${li('Closest match', open(near), near.no)}${li('Average score', `<b>${avg}</b> points`, `${ms.length} matches`)}
+          ${mate ? li('Best partner', cTeam(mate.t), `${Math.round(mate.s / mate.k)} points a match`) : ''}</dl>`);
+  };
+  /* То же за сезон: окно по кнопке у списка турниров. */
+  const seasonWrapped = () => {
+    const evs = P.events.filter((e) => e.matches.some((m) => m.tot != null && m.opp != null)); if (!concept || !r || !evs.length) return '';
+    const ms = evs.flatMap((e) => e.matches).filter((m) => m.tot != null && m.opp != null), mate = bestMate(ms);
+    const ranks = [['World', P.rank.world, P.rank.worldOf], [P.country ?? 'Country', P.rank.country, P.rank.countryOf], [P.state ?? 'State', P.rank.state, P.rank.stateOf]].filter((x) => x[1]).map(([k, v, of]) => [k, n0(v as number), n0(of as number)]);
+    return `<dialog class="ctd wr-d" id="wr-d" aria-label="Season Wrapped"><div class="ctd-card"><button class="ctd-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${wrCard({
+      title: 'Season Wrapped', sub: `${info.game} ${info.years}`, np: r.np.toFixed(1), ranks, parts: phasesOf(r), rec: `Record ${rec(ms)}`, seq: seq(ms),
+      facts: [['Record', rec(ms), `${ms.length} matches`], ['Best match', bestP(evs) ?? '\u2013', 'points without fouls'], ['Events', evs.length, 'played']],
+      bars: evs.filter((e) => e.np != null).map((e) => [e.name, e.np]), mate: mate ? { ...src(mate.t), note: `${Math.round(mate.s / mate.k)} points a match` } : null, aw: prizes(),
+    }, `${P.m}, season ${info.years}: npOPR ${r.np.toFixed(1)}, record ${rec(ms)}`, '')}</div></dialog>`;
   };
   const cEvent = (e: Ev, q: Ev['matches'], po: Ev['matches'], i: number) => {
     const list = (x: Ev['matches']) => x.map((m) => cRow(m, e.name)).join('');
-    const t = ([['Qualification', list(q)], ['Playoffs', list(po)], ['Recap', recap(e)]] as [string, string][]).filter((x) => x[1]);
-    return `<div class="et"><div class="ev-tabs" role="tablist" aria-label="${esc(e.name)}">${t.map(([l], k) => `<button type="button" role="tab" id="t${i}-${k}" data-p="p${i}-${k}" aria-controls="p${i}-${k}" aria-selected="${k === t.length - 1}" tabindex="${k === t.length - 1 ? 0 : -1}"><span>${l}</span></button>`).join('')}</div>
-      ${t.map(([, html], k) => `<div class="ed-p" id="p${i}-${k}" role="tabpanel" aria-labelledby="t${i}-${k}"${k === t.length - 1 ? '' : ' hidden'}>${html}</div>`).join('')}</div>`;
+    const t = ([['Qualification', list(q)], ['Playoffs', list(po)], ['Wrapped', wrapped(e)]] as [string, string][]).filter((x) => x[1]);
+    return `<div class="et"><div class="ev-tabs" role="tablist" aria-label="${esc(e.name)}">${t.map(([l], k) => `<button type="button" role="tab" id="t${i}-${k}" data-p="p${i}-${k}" aria-controls="p${i}-${k}" aria-selected="${!k}" tabindex="${k ? -1 : 0}"><span>${l}</span></button>`).join('')}</div>
+      ${t.map(([, html], k) => `<div class="ed-p" id="p${i}-${k}" role="tabpanel" aria-labelledby="t${i}-${k}"${k ? ' hidden' : ''}>${html}</div>`).join('')}</div>`;
   };
   const events = P.events.slice().reverse().map((e, i) => {
     const q = e.matches.filter((m) => m.no.startsWith('Q')), po = e.matches.filter((m) => m.no.startsWith('P'));
@@ -623,7 +637,7 @@ export async function renderTeam(season: number, team: number, concept = false):
           <div class="ev2-s">
             <div><span class="ev2-l">Qual ${e.w}&ndash;${e.l}${e.t ? '&ndash;' + e.t : ''}${e.rank ? ` &middot; Rank ${e.rank}${e.of ? '/' + e.of : ''}` : ''}${e.rs != null ? ` &middot; RS ${e.rs}` : ''}</span>${segs(q)}</div>
             <div><span class="ev2-l">Playoff ${po.length ? `${pw}&ndash;${pl}` : '&mdash;'}</span>${segs(po)}</div>
-            <div><span class="ev2-l"><b>npOPR ${e.np ?? '&ndash;'}</b>${e.mx != null ? ` &middot; best ${e.mx}` : ''}</span>
+            <div><span class="ev2-l"><b>npOPR ${e.np ?? '&ndash;'}</b>${(concept ? bestP([e]) : e.mx) != null ? ` &middot; best ${concept ? bestP([e]) : e.mx}` : ''}</span>
               <span class="ev2-o">${e.au != null ? `<i style="--w:${(e.au / tot * 100).toFixed(1)}%;--c:var(--s-auto)">${e.au}</i><i style="--w:${((e.te ?? 0) / tot * 100).toFixed(1)}%;--c:var(--s-tele)">${e.te}</i><i style="--w:${((e.en ?? 0) / tot * 100).toFixed(1)}%;--c:var(--s-end)"></i>` : ''}</span></div>
           </div>
         </summary>
@@ -713,7 +727,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   const awardYears = [...new Set(P.banners.map((b) => b.season))];
   const cAwards = P.banners.length ? `
     <section class="wrap tp-sec" id="aw-sec">
-      <div class="sec-head"><h2>Awards</h2><span class="rule"></span><span class="note">${P.banners.length} awards since ${awardYears[awardYears.length - 1]}</span></div>
+      <div class="sec-head"><h2>Awards</h2><span class="rule"></span><span class="note">Since ${awardYears[awardYears.length - 1]}</span></div>
       <div class="aw-k" role="group" aria-label="Show one kind of award"><button class="all" type="button" aria-pressed="true" data-k=""><b>${P.banners.length}</b><span>All awards</span></button>${kindList.map(([k, n]) =>
         `<button class="${awardTone(k)}" type="button" aria-pressed="false" data-k="${esc(k)}">${awardIcon(k)}<b>${n}</b><span>${esc(k.replace(/ Award$/, ''))}</span></button>`).join('')}</div>
       <div class="aw-l">${awardYears.map((y, i) => { const list = P.banners.filter((b) => b.season === y), evs = [...new Set(list.map((b) => b.event))];
@@ -734,14 +748,14 @@ export async function renderTeam(season: number, team: number, concept = false):
         <td><a href="/en/${season}/teams/${x.t.n}"><img src="${logo(x.t.n, x.t.g)}" alt="" width="28" height="28" loading="lazy"><span><b>${esc(x.t.m)}</b><em>${x.t.n}</em></span></a></td>
         <td class="r">${x.k}</td><td class="r">${x.w}</td><td class="r"><b>${mean(x.k, x.us)}</b><span class="tt-v"> to ${mean(x.s, x.them) ?? '&ndash;'}</span></td></tr>`).join('')}</tbody></table></div>` : '';
   };
-  const cHist = career.length ? `<section class="wrap tp-sec"><div class="sec-head"><h2>Earlier seasons</h2><span class="rule"></span><span class="note">All matches, qualification and playoffs</span></div>
+  const cHist = career.length ? `<section class="wrap tp-sec"><div class="sec-head"><h2>Earlier seasons</h2><span class="rule"></span><span class="note">Qualification and playoffs</span></div>
       <table class="tt ss"><thead><tr><th>Season</th><th class="r">Events</th><th class="r">Won</th><th class="r">Lost</th><th class="ss-h">Win rate</th><th class="r">Awards</th></tr></thead><tbody>${career.slice().reverse().map((c) => {
         const g = c.w + c.l + c.t, pc = g ? Math.round((c.w / g) * 100) : null, si = seasonInfo(c.season);
         return `<tr><td><a href="/en/${c.season}/teams/${P.n}"><img src="${si.logo}" alt="" width="28" height="28" loading="lazy"><span><b>${esc(si.years)}</b><em>${esc(si.game)}</em></span></a></td>
           <td class="r">${c.events}</td>${g ? `<td class="r">${c.w}</td><td class="r">${c.l}</td><td class="ss-b"><i style="--w:${pc}%"></i><b>${pc}%</b></td>` : '<td class="none" colspan="3">No match results from FIRST</td>'}<td class="r">${P.banners.filter((b) => b.season === c.season).length || '&ndash;'}</td></tr>`; }).join('')}</tbody></table></section>` : '';
-  const mates = [mateTable('Partners', 'Same alliance, this season', 'with'), mateTable('Opponents', 'Other alliance, this season', 'vs')].join('');
+  const mates = [mateTable('Partners', '', 'with'), mateTable('Opponents', '', 'vs')].join('');
   const cCompare = r ? `<section class="wrap tp-sec" id="vs-sec" data-n="${P.n}" hidden>
-      <div class="sec-head"><h2>Compare</h2><span class="rule"></span><span class="note">Season figures side by side</span></div>
+      <div class="sec-head"><h2>Compare</h2><span class="rule"></span></div>
       <div class="vs-pick"><label for="vs-q">Other team</label><input id="vs-q" type="search" autocomplete="off" spellcheck="false" placeholder="Name or number&hellip;" list="vs-l"><datalist id="vs-l"></datalist></div>
       <div class="vs" aria-live="polite"></div>
     </section>` : '';
@@ -805,18 +819,21 @@ ${shared}
   const wlt = (w: number, l: number, ti: number) => `${w}&ndash;${l}${ti ? `&ndash;${ti}` : ''}`;
   const all = r ? games + po.length : 0;
   // Одна полоса вместо двух блоков: npOPR уже стоит в шапке, число событий -- у их списка.
-  const cell = (k: string, v: string, sub: string, c = '') => `<div><dt>${c ? `<i style="background:var(${c})"></i>` : ''}${k}</dt><dd>${v}</dd><small>${sub}</small></div>`;
+  const cell = (k: string, v: string, sub: string, c = '', unit = '') => `<div><dt>${c ? `<i style="background:var(${c})"></i>` : ''}${k}</dt><dd>${v}${unit && v !== '&ndash;' ? `<em>${unit}</em>` : ''}</dd><small>${sub}</small></div>`;
   const share = (w: number, of: number) => (of ? `${Math.round((w / of) * 100)}% won` : 'no matches');
-  const world = (k: string, c: string) => { const m = byK[k]; return m ? cell(k === 'te' ? 'TeleOp + End' : m.label, String(m.v), `<b${m.rank <= 3 ? ' class="hot"' : ''}>#${n0(m.rank)}</b> in world`, c) : ''; };
+  const world = (k: string, c: string) => { const m = byK[k]; return m ? cell(k === 'te' ? 'TeleOp + End' : m.label, String(m.v), `<b${m.rank <= 3 ? ' class="hot"' : ''}>#${n0(m.rank)}</b> in world`, c, 'OPR') : ''; };
   const cells = r ? cell('Record', `<span${all && r.l + pl === 0 ? ' style="color:var(--good)"' : ''}>${wlt(r.w + pw, r.l + pl, r.t + pt2)}</span>`, share(r.w + pw, all))
-      + cell('Best match', r.mx != null ? String(r.mx) : '&ndash;', 'no fouls') + cell('Average', r.avg != null ? String(r.avg) : '&ndash;', 'best event')
+      + cell('Best match', bestP(P.events) != null ? String(bestP(P.events)) : '&ndash;', 'without fouls', '', 'points') + cell('Average score', r.avg != null ? String(r.avg) : '&ndash;', 'at best event', '', 'points')
       + world('au', '--s-auto') + world('te', '--s-tele') + world('en', '--s-end')
     : past ? cell('Record', wlt(past.w, past.l, past.t), share(past.w, pg)) + cell('Best rank', past.peak ? String(past.peak) : '&ndash;', 'at an event') + cell('Awards', String(thisSeason.length), 'this season') : '';
+  const sw = seasonWrapped();
   // Концепт: тот же профиль, честный пустой сезон и плашка; вид -- правила html.concept в шаблоне.
   return page
     .replace('<section class="tp-o">', () => `<section class="tp-o">${P.c && P.country ? `<div class="tp-map" id="tp-map" data-co="${esc(P.country)}" data-c="${esc(P.c)}"></div>` : ''}`)
     .replace(`<section class="wrap tp-sec">${stats}</section>`, () => (cells ? `<section class="wrap ts-w"><dl class="ts">${cells}</dl></section>` : ''))
     .replace(metricsBlock, '')
+    .replace(/<span class="note">\d+ events[^<]*<\/span>/, () => (sw ? '<button class="sw-b" type="button" aria-haspopup="dialog">Season Wrapped</button>' : ''))
+    .replace('</main>', () => `${sw}</main>`)
     .replace('<p class="le-h">No scored match yet</p>', '<p class="le-h">No match data yet</p>')
     .replace(`${esc(P.m)} has not played a scored match this season.`, `FIRST lists ${P.apiEvents.length || P.events.length} events for ${esc(P.m)} this season; results are not loaded yet.`)
     .replace('Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.', 'Match results are not loaded yet. Events and awards below come from FIRST.');
