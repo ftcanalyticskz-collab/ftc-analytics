@@ -17,8 +17,8 @@ html.concept h1 { margin-top: 0; font-size: clamp(40px, 5.6vw, 76px); line-heigh
 /* --- header ------------------------------------------------------------ */
 html.concept .bar { background: var(--canvas); backdrop-filter: none; view-transition-name: bar; }
 html.concept .bar-in { display: flex; gap: 0; min-height: 60px; }
-html.concept .brand { flex: none; font: 700 17px var(--wide); font-stretch: 112%; letter-spacing: -.02em; }
-html.concept .brand span { font-weight: 500; color: var(--muted); }
+html.concept .brand { flex: none; display: flex; align-items: center; gap: 10px; font: 700 19px/1 var(--wide); font-stretch: 112%; letter-spacing: -.02em; color: var(--ink); }
+html.concept .brand svg { flex: none; width: 28px; height: 28px; color: var(--accent); }
 html.concept .tabs { margin: 0; gap: 0; }
 html.concept .tab { height: 60px; padding: 0 16px; font-size: 15px; font-weight: 500; border-radius: 0; color: var(--muted); }
 html.concept .tab:hover { background: none; color: var(--ink); }

@@ -78,6 +78,8 @@ export function conceptify(html: string, page: Page): string {
     .replace('<canvas id="field" aria-hidden="true"></canvas>', '<div class="hero3" id="hero3"></div>')
     .replace(/<p class="eyebrow">[\s\S]*?<\/p>/, '')
     .replace(/(href="\/en\/\d+)\/rating#events"/g, '$1/events"')
+    // Знак сайта (как в Mark.tsx и icon.svg) вместо букв FTC; полное имя остаётся для скринридера.
+    .replace(/<a class="brand"([^>]*)>FTC <span>Analytics<\/span><\/a>/, '<a class="brand"$1 aria-label="FTC Analytics"><svg viewBox="3 1 90 90" width="28" height="28" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="42" cy="40" r="28" stroke-width="9"></circle><path stroke-width="13" d="M62 60L86 84"></path><path stroke-width="7" d="M42 5V19M42 61V75M7 40H21M63 40H77"></path></svg>Analytics</a>')
     .replace('&#8981;</span>', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></span>')
     .replace('</body>', '<script type="module" src="/ui3/main.js"></script></body>');
   // Две иконки контактов остаются в разметке как источник адресов, на экране их заменяет одна кнопка.
