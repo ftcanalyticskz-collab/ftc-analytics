@@ -67,7 +67,7 @@ const HEAD = `<link rel="stylesheet" href="/ui3/concept.css">
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 </head>`;
 const NOTE: Record<Exclude<Page, 'rating'>, string> = {
-  team: 'A Wrapped picture for every event and for the season.',
+  team: 'Wrapped as stories, for every event and for the season.',
   doc: 'The same text in the new design.',
   countries: 'Every country on the map in its own flag.',
   events: 'Event types, field level, teams and favourites.',
