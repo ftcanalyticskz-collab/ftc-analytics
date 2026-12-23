@@ -410,7 +410,7 @@ function teamInfo(team: number): Promise<ConceptTeamPage['info']> {
         sponsors: Array.isArray(j.sponsors) ? j.sponsors.filter((x) => typeof x === 'string' && x.trim()).slice(0, 6).map((x) => x.slice(0, 80)) : [],
       };
     } catch { return empty; }
-  }, (v) => (v.rookie ? 86400 : 600));
+  }, (v) => (v.rookie ? 86400 : 60));
 }
 
 /*

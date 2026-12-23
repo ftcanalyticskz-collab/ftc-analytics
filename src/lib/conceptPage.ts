@@ -505,9 +505,9 @@ export async function renderTeam(season: number, team: number, concept = false):
   const siteUrl = siteIsIg ? null : P.info.website;
   const links = siteUrl || igUrl ? `<div class="tp-links">${siteUrl ? `<a class="tp-link" href="${esc(siteUrl)}" target="_blank" rel="noopener noreferrer nofollow">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-      <span>${esc(siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</span></a>` : ''}${igUrl ? `<a class="tp-link ig2" href="${esc(igUrl)}" target="_blank" rel="noopener noreferrer nofollow">
+      <span>${esc(siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</span>${concept ? '<b>Website</b>' : ''}</a>` : ''}${igUrl ? `<a class="tp-link ig2" href="${esc(igUrl)}" target="_blank" rel="noopener noreferrer nofollow">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"/></svg>
-      <span>@${esc(igUrl.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, ''))}</span></a>` : ''}</div>` : '';
+      <span>@${esc(igUrl.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, ''))}</span>${concept ? '<b>Instagram</b>' : ''}</a>` : ''}</div>` : '';
   const card = r ? `<article class="lead-card">
           <div class="lead-shot">${shot}${r.r <= 10 ? `<span class="lead-rank">#${r.r} in world</span>` : ''}${ig}</div>
           <div class="lead-body" style="margin-top:-22px">
@@ -643,7 +643,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   const pills = P.seasons.length > 1 ? `<nav class="tp-pills" aria-label="Season">${P.seasons.map((y) => {
     const si = seasonInfo(y);
     return `<a class="tp-pill${y === season ? ' on' : ''}" href="/en/${y}/teams/${P.n}"${y === season ? ' aria-current="page"' : ''}>
-      <img src="${si.logo}" alt="" width="22" height="22" loading="lazy"><span>${esc(si.years.slice(0, 4))}</span></a>`; }).join('')}</nav>` : '';
+      <img src="${si.logo}" alt="" width="22" height="22" loading="lazy">${concept ? `<img class="em" src="/ui3/s/${y}.png" alt="" width="44" height="44">` : ''}<span>${esc(si.years.slice(0, 4))}</span></a>`; }).join('')}</nav>` : '';
   // --- Места в мире по цифрам + радар сильных сторон (доля команд ниже).
   const byK = Object.fromEntries(P.metrics.map((m) => [m.k, m]));
   const axes = (['np', 'au', 'te', 'en'] as const).map((k, i) => ({ k, i, label: ({ np: 'npOPR', au: 'Auto', te: 'TeleOp', en: 'Endgame' })[k], pct: byK[k]?.pct ?? 0 }));
@@ -760,9 +760,9 @@ export async function renderTeam(season: number, team: number, concept = false):
           <p class="tp-where">${concept ? `<b>${P.n}</b>` : ''}${flagImg(P.c)}${where}</p>
           ${phoneCard}
           <p class="tp-info">${[
-            P.info.rookie ? `<span>Rookie <b>${P.info.rookie}</b></span>` : '',
-            P.info.school ? `<span>${esc(P.info.school)}</span>` : '',
-            P.info.sponsors.length ? `<span>Sponsors: ${P.info.sponsors.map((x) => esc(x)).join(', ')}</span>` : '',
+            P.info.rookie ? `<span>${concept ? '<em>Rookie year</em>' : ''}<u>Rookie </u><b>${P.info.rookie}</b></span>` : '',
+            P.info.school ? `<span>${concept ? '<em>School</em>' : ''}${esc(P.info.school)}</span>` : '',
+            P.info.sponsors.length ? `<span>${concept ? '<em>Sponsors</em>' : ''}<u>Sponsors: </u>${P.info.sponsors.map((x) => esc(x)).join(', ')}</span>` : '',
           ].filter(Boolean).join('<i>&middot;</i>')}</p>
           ${links}
           ${pills}
@@ -804,14 +804,19 @@ ${shared}
   const [pw, pl, pt2] = [won('W'), won('L'), won('T')];
   const wlt = (w: number, l: number, ti: number) => `${w}&ndash;${l}${ti ? `&ndash;${ti}` : ''}`;
   const all = r ? games + po.length : 0;
-  const both = r && games ? [
-    stat('Record', `<span style="color:${r.l + pl === 0 ? 'var(--good)' : 'var(--ink)'}">${wlt(r.w + pw, r.l + pl, r.t + pt2)}</span>`, `${wlt(r.w, r.l, r.t)} qual, ${po.length ? wlt(pw, pl, pt2) : 'no'} playoff`),
-    stat('Win rate', `${Math.round(((r.w + pw) / all) * 100)}%`, `of ${all} matches`)] : null;
+  // Одна полоса вместо двух блоков: npOPR уже стоит в шапке, число событий -- у их списка.
+  const cell = (k: string, v: string, sub: string, c = '') => `<div><dt>${c ? `<i style="background:var(${c})"></i>` : ''}${k}</dt><dd>${v}</dd><small>${sub}</small></div>`;
+  const share = (w: number, of: number) => (of ? `${Math.round((w / of) * 100)}% won` : 'no matches');
+  const world = (k: string, c: string) => { const m = byK[k]; return m ? cell(k === 'te' ? 'TeleOp + End' : m.label, String(m.v), `<b${m.rank <= 3 ? ' class="hot"' : ''}>#${n0(m.rank)}</b> in world`, c) : ''; };
+  const cells = r ? cell('Record', `<span${all && r.l + pl === 0 ? ' style="color:var(--good)"' : ''}>${wlt(r.w + pw, r.l + pl, r.t + pt2)}</span>`, share(r.w + pw, all))
+      + cell('Best match', r.mx != null ? String(r.mx) : '&ndash;', 'no fouls') + cell('Average', r.avg != null ? String(r.avg) : '&ndash;', 'best event')
+      + world('au', '--s-auto') + world('te', '--s-tele') + world('en', '--s-end')
+    : past ? cell('Record', wlt(past.w, past.l, past.t), share(past.w, pg)) + cell('Best rank', past.peak ? String(past.peak) : '&ndash;', 'at an event') + cell('Awards', String(thisSeason.length), 'this season') : '';
   // Концепт: тот же профиль, честный пустой сезон и плашка; вид -- правила html.concept в шаблоне.
   return page
     .replace('<section class="tp-o">', () => `<section class="tp-o">${P.c && P.country ? `<div class="tp-map" id="tp-map" data-co="${esc(P.country)}" data-c="${esc(P.c)}"></div>` : ''}`)
-    .replace(both ? stat('Record', `<span style="color:${r!.l === 0 && games ? 'var(--good)' : 'var(--ink)'}">${wlt(r!.w, r!.l, r!.t)}</span>`, 'qualification') : '\0', both?.[0] ?? '')
-    .replace(both ? stat('Win rate', `${Math.round((r!.w / games) * 100)}%`, `of ${games} qualification`) : '\0', both?.[1] ?? '')
+    .replace(`<section class="wrap tp-sec">${stats}</section>`, () => (cells ? `<section class="wrap ts-w"><dl class="ts">${cells}</dl></section>` : ''))
+    .replace(metricsBlock, '')
     .replace('<p class="le-h">No scored match yet</p>', '<p class="le-h">No match data yet</p>')
     .replace(`${esc(P.m)} has not played a scored match this season.`, `FIRST lists ${P.apiEvents.length || P.events.length} events for ${esc(P.m)} this season; results are not loaded yet.`)
     .replace('Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.', 'Match results are not loaded yet. Events and awards below come from FIRST.');
