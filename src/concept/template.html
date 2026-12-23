@@ -1605,38 +1605,6 @@ tbody tr[data-row] { opacity: 0; animation: rise .46s cubic-bezier(.19,.72,.26,1
   .concept #board thead th { position: sticky; top: var(--bar-h, 60px); z-index: 5; background: var(--canvas); box-shadow: 0 1px 0 var(--line); }
 }
 
-/* ===== КОНЦЕПТ: Top Matches как табло ===== */
-.mrow.cm .cm-sum { display: grid; grid-template-columns: 28px minmax(0, 1fr) 128px minmax(0, 1fr) minmax(0, .9fr) 92px; align-items: center; gap: 14px;
-  height: auto; padding: 10px 16px; cursor: pointer; list-style: none; }
-.mrow.cm .cm-sum::-webkit-details-marker { display: none; }
-.cm-al { position: relative; display: grid; gap: 4px; padding: 7px 10px; border-radius: 8px; min-width: 0; }
-.cm-al.red { background: rgba(216,58,71,.12); box-shadow: inset 3px 0 0 #e5484d; }
-.cm-al.blue { background: rgba(45,108,223,.12); box-shadow: inset -3px 0 0 #3b82f6; }
-.cm-al.won.red { background: rgba(216,58,71,.24); } .cm-al.won.blue { background: rgba(45,108,223,.24); }
-.cm-al.lost { opacity: .62; }
-.cm-al a { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); text-decoration: none; }
-.cm-al a img { width: 22px; height: 22px; border-radius: 5px; flex: none; }
-.cm-al a span { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
-.cm-al a b { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cm-al a em { font: 500 11px var(--mono); font-style: normal; color: var(--faint); flex: none; }
-.cm-al a:hover b { color: var(--accent); }
-.cm-top { position: absolute; top: 6px; right: 8px; color: #f0c552; font-size: 12px; }
-.cm-al.blue .cm-top { right: 12px; }
-.cm-sc { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; text-align: center; }
-.cm-sc b { font-size: 26px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--faint); }
-.cm-sc b:first-child { text-align: right; } .cm-sc b:nth-of-type(2) { text-align: left; }
-.cm-sc b.w { color: var(--ink); }
-.cm-sc b.w:first-child { color: #ff6b75; } .cm-sc b.w:nth-of-type(2) { color: #6fa4ff; }
-.cm-sc i { font-style: normal; color: var(--faint); padding: 0 6px; }
-.cm-sc small { grid-column: 1 / -1; margin-top: 2px; font: 700 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-@media (max-width: 900px) {
-  .mrow.cm .cm-sum { grid-template-columns: 22px 1fr; grid-template-areas: "pl red" "pl sc" "pl blue" "pl wh" "pl go"; gap: 8px; }
-  .mrow.cm .cm-sum > .pl { grid-area: pl; } .mrow.cm .cm-al.red { grid-area: red; } .mrow.cm .cm-sc { grid-area: sc; }
-  .mrow.cm .cm-al.blue { grid-area: blue; } .mrow.cm .mt-where { grid-area: wh; } .mrow.cm .mt-go { grid-area: go; justify-self: start; }
-}
-
-/* Концепт: команды уже видны в табло -- в раскрытом блоке не повторяем. */
-.mrow.cm .ms-who a { display: none; }
 
 /* RP по слагаемым */
 .mx-rpl, .ms-rp > span { font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-right: 4px; }
@@ -2046,10 +2014,10 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
 <!--SHARED--><script>
   /* КОНЦЕПТ: Instagram и почта открывают окно по центру -- адрес, «Copy» и «Open», а не уводят сразу. */
   if (new URLSearchParams(location.search).has('concept')) {
-    const CT = {
-      ig: { k: 'Instagram', v: '@ftcanalytics', copy: 'instagram.com/ftcanalytics' },
-      ml: { k: 'Email', v: 'ftcanalytics.kz@gmail.com', copy: 'ftcanalytics.kz@gmail.com' },
-    };
+    const CT = [
+      { k: 'ig', v: '@ftcanalytics', copy: 'instagram.com/ftcanalytics', go: 'Open', what: 'Instagram' },
+      { k: 'ml', v: 'ftcanalytics.kz@gmail.com', copy: 'ftcanalytics.kz@gmail.com', go: 'Write', what: 'email' },
+    ];
     const dlg = document.createElement('dialog'); dlg.className = 'ctd'; document.body.appendChild(dlg);
     const copy = async (text) => {
       try { await navigator.clipboard.writeText(text); return true; } catch { /* Clipboard API запрещён -- старый путь */ }
@@ -2058,25 +2026,24 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     };
     dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('.ctd-x')) dlg.close(); });
     document.addEventListener('click', (e) => {
-      const a = e.target.closest('header a.ico');
-      const c = a && CT[/instagram/.test(a.href) ? 'ig' : /mail/.test(a.href) ? 'ml' : ''];
-      if (!c) return;
+      const a = e.target.closest('header a.ico, header .bar-c'); if (!a) return;
       e.preventDefault();
+      const ico = document.querySelectorAll('header a.ico');
       dlg.innerHTML = `<div class="ctd-card">
-        <button class="ctd-x" type="button" aria-label="Close">&times;</button>
-        <h2>${c.k}</h2>
-        <p class="ctd-v">${c.v}</p>
-        <div class="ctd-b"><button class="ctd-copy" type="button">Copy</button><a class="ctd-go" href="${a.href}" target="_blank" rel="noopener noreferrer">Open</a></div>
+        <button class="ctd-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <div class="ctd-who"><img src="/api/avatar/32728" alt="" width="56" height="56"><div><h2 id="ctd-h">Celestial, team 32728</h2><p>We build this site. Report a wrong result or a missing logo.</p></div></div>
+        ${CT.map((c, i) => `<div class="ctd-r">${ico[i].querySelector('svg').outerHTML}<span class="ctd-v">${c.v}</span>
+          <button class="ctd-copy" type="button" data-i="${i}" aria-label="Copy the ${c.what} address">Copy</button><a class="ctd-go" href="${ico[i].href}" target="_blank" rel="noopener noreferrer" aria-label="${c.go}: ${c.what}">${c.go}</a></div>`).join('')}
       </div>`;
-      dlg.setAttribute('aria-label', c.k);
-      dlg.querySelector('.ctd-go').addEventListener('click', () => dlg.close());
-      dlg.querySelector('.ctd-copy').addEventListener('click', async (ev) => {
-        const b = ev.currentTarget, ok = await copy(c.copy);
-        b.textContent = ok ? 'Copied' : 'Press Ctrl+C'; setTimeout(() => { b.textContent = 'Copy'; }, 1800);
-        if (!ok) getSelection().selectAllChildren(dlg.querySelector('.ctd-v'));
-      });
+      dlg.setAttribute('aria-labelledby', 'ctd-h');
+      dlg.querySelectorAll('.ctd-go').forEach((x) => x.addEventListener('click', () => dlg.close()));
+      dlg.querySelectorAll('.ctd-copy').forEach((b) => b.addEventListener('click', async () => {
+        const ok = await copy(CT[+b.dataset.i].copy);
+        b.textContent = ok ? 'Copied' : 'Ctrl+C'; setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+        if (!ok) getSelection().selectAllChildren(b.parentElement.querySelector('.ctd-v'));
+      }));
       dlg.showModal();
-      dlg.querySelector('.ctd-copy').focus();
+      dlg.querySelectorAll('.ctd-go')[Math.max(0, [...ico].indexOf(a))].focus();
     });
   }
 
@@ -2234,7 +2201,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     async function open(tr) {
       if (!dlg) make();
       const red = tr.querySelector('.al.red')?.innerHTML ?? '', blue = tr.querySelector('.al.blue')?.innerHTML ?? '';
-      dlg.innerHTML = `<div class="mx-h"><h3>${esc2(tr.dataset.title)} &mdash; score breakdown</h3><button class="mx-x" type="button" aria-label="Close">&times;</button></div>
+      dlg.innerHTML = `<div class="mx-h"><h3>${esc2(tr.dataset.title)} </h3><button class="mx-x" type="button" aria-label="Close">&times;</button></div>
         <div class="mx-b"><p class="mx-load">Loading from FIRST&hellip;</p></div>`;
       dlg.showModal();
       try {
@@ -2516,18 +2483,30 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     const red = m.side === 'blue' ? o : m, blue = m.side === 'blue' ? m : o;
     const rs = red.tot ?? red.p, bs = blue.tot ?? blue.p;
     const rw = rs != null && bs != null && rs > bs, bw = rs != null && bs != null && bs > rs;
-    const al = (a, c, won, top) => `<div class="cm-al ${c}${won ? ' won' : ' lost'}">${top ? '<span class="cm-top" title="This alliance set the score">&#9733;</span>' : ''}${(a.tm || []).map(cmTeam).join('')}</div>`;
+    const al = (a, c, won) => `<span class="cm-al ${c}${won ? ' won' : ' lost'}">${(a.tm || []).map(cmTeam).join('')}</span>`;
+    const chip = (v, c, won) => `<b class="${c}${won ? ' w' : ''}">${v ?? '&ndash;'}</b>`;
     return `<summary class="cm-sum">
       <span class="pl">${place}</span>
-      ${al(red, 'red', rw, m.side !== 'blue')}
-      <span class="cm-sc"><b class="${rw ? 'w' : ''}">${rs ?? '&ndash;'}</b><i>:</i><b class="${bw ? 'w' : ''}">${bs ?? '&ndash;'}</b>
-        <small>${rw ? 'Red wins' : bw ? 'Blue wins' : 'Tie'}</small></span>
-      ${al(blue, 'blue', bw, m.side === 'blue')}
-      <span class="mt-where"><span class="n" title="${at(m.ev)}">${m.ev}</span><span class="d">${m.no ?? m.lv} &middot; ${when(m.d)}</span></span>
-      <span class="mt-go">Result<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
+      ${al(red, 'red', rw)}
+      <span class="cm-sc">${chip(rs, 'red', rw)}${chip(bs, 'blue', bw)}<span class="sr">${rw ? 'Red wins' : bw ? 'Blue wins' : 'Tie'}</span>${m.tot != null && m.tot !== m.p ? `<small>${m.p} without fouls</small>` : ''}</span>
+      ${al(blue, 'blue', bw)}
+      <span class="cm-x">${m.au}</span><span class="cm-x">${m.te}</span>
+      <span class="mt-where"><span class="n" title="${at(m.ev)}">${m.ev}</span><span class="d">${m.no ?? m.lv}, ${when(m.d)}</span></span>
+      <svg class="cm-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
     </summary>`;
   };
-  const drawM = (rows, start) => { if (start === 0) M0 = rows[0] || null; document.getElementById('ms').innerHTML = rows.map((m, i) => {
+  /* Протокол: одна таблица, красный слева, синий справа, полосы расходятся от подписи. */
+  const cmSheet = (m) => {
+    const o = m.o, us = { ...m }, red = m.side === 'blue' ? o : us, blue = m.side === 'blue' ? us : o;
+    if (!o) return '<div class="msheet cs"><p class="ms-note">FIRST has no score for the other alliance.</p></div>';
+    const row = (lab, a, b, plus) => { const k = Math.max(a || 0, b || 0, 1), v = (x) => (x == null ? '&ndash;' : (plus && x ? '+' : '') + x);
+      return `<div class="cs-r"><b class="${a > b ? 'w' : ''}">${v(a)}</b><i class="red" style="--w:${(a || 0) / k}"></i><span>${lab}</span><i class="blue" style="--w:${(b || 0) / k}"></i><b class="${b > a ? 'w' : ''}">${v(b)}</b></div>`; };
+    return `<div class="msheet cs"><div class="cs-t">${row('Autonomous', red.au, blue.au)}${row('TeleOp', red.te, blue.te)}${row('Endgame', red.en, blue.en)}${row('From fouls', red.fo, blue.fo, 1)}${row('Final score', red.tot ?? red.p, blue.tot ?? blue.p)}</div>
+      <div class="ms-side" data-color="red"><h4>Red alliance</h4><div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div></div>
+      <div class="ms-side" data-color="blue"><h4>Blue alliance</h4><div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div></div></div>`;
+  };
+  const CMHEAD = '<div class="cm-head" aria-hidden="true"><span></span><span>Red alliance</span><span>Score</span><span>Blue alliance</span><span title="Of the alliance that set the score">Auto</span><span title="Of the alliance that set the score">TeleOp</span><span>Event</span><span></span></div>';
+  const drawM = (rows, start) => { if (start === 0) M0 = rows[0] || null; document.getElementById('ms').innerHTML = (CONCEPT ? CMHEAD : '') + rows.map((m, i) => {
     const o = m.o, us = { p: m.p, au: m.au, te: m.te, en: m.en, tot: m.tot, fo: m.fo, tm: m.tm };
     const usWon = !o || (m.tot ?? m.p) >= (o.tot ?? o.p);
     return `
@@ -2540,11 +2519,11 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
         <span class="mt-where"><span class="n" title="${at(m.ev)}">${m.ev}</span><span class="d">${m.no ?? m.lv} &middot; ${when(m.d)}</span></span>
         <span class="mt-go">Result<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span>
       </summary>`}
-      <div class="msheet">
+      ${CONCEPT ? cmSheet(m) : `<div class="msheet">
         ${sideRow(m.side === 'blue' ? 'Blue alliance' : 'Red alliance', us, usWon, m.side === 'blue' ? 'blue' : 'red')}
         ${sideRow(m.side === 'blue' ? 'Red alliance' : 'Blue alliance', o, !usWon, m.side === 'blue' ? 'red' : 'blue')}
         <p class="ms-note">Penalty-free score ranks the match; fouls are points the other alliance gave away.</p>
-      </div>
+      </div>`}
     </details>`; }).join(''); };
   /* Протокол матча из API FIRST: RP, бонусы, очки по частям игры, фолы -- при раскрытии. */
   const detailHtml = (a) => `
@@ -3034,12 +3013,17 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     ban.className = 'cc-ban';
     /* Что концепт меняет против живой главной. fresh -- сделано в последний заход. */
     const CHG = [
-      { fresh: 1, t: 'World map behind the headline', d: 'Every country in the colours of its flag; it tilts and rises by team count as you scroll.', sel: '.open-grid' },
+      { fresh: 1, t: 'Phone layout', d: 'Buttons big enough for a thumb, one margin on every page, the Houston carousel is back.', sel: '.ticker' },
+      { fresh: 1, t: 'Team page: every match on one chart', d: 'Two bars per match with the score. Point at one for the teams, press it for the breakdown.', href: 'teams/18270' },
+      { fresh: 1, t: 'Team page: compare two teams', d: 'Pick any other team and see the season figures side by side.', href: 'teams/18270' },
+      { fresh: 1, t: 'Team page: awards, partners, earlier seasons', d: 'Awards filter by kind. Partners, opponents and seasons are plain tables.', href: 'teams/18270' },
+      { fresh: 1, t: 'World map behind the headline', d: 'Every country with teams is cut out of its own flag.', sel: '.open-grid' },
+      { fresh: 1, t: 'Top Matches', d: 'Teams on both sides of the score, the winner filled in its colour. Open a row to compare the alliances.', tab: 'matches', sel: '#ms' },
       { fresh: 1, t: 'Events have their own page', d: 'Season calendar, country, state and type filters, and tabs for live, upcoming and finished events.', href: 'events' },
-      { fresh: 1, t: 'Countries: 3D globe and flag map', d: 'Drag the globe or switch to the flat map; both work with the list.', href: 'countries' },
+      { fresh: 1, t: 'Countries: the map in flags', d: 'Each country is cut out of its own flag and works with the list below.', href: 'countries' },
       { fresh: 1, t: 'Records podium in 3D', d: 'The ten best teams of any record. Pick another and they change places.', tab: 'records', sel: '.p3-tabs' },
-      { fresh: 1, t: 'New header', d: 'Pages in the centre, search and season on the right, nothing boxed.', sel: '.bar-in' },
-      { fresh: 1, t: 'Contact window', d: 'The address, Copy and Open. Nothing else.', sel: 'header a.ico' },
+      { fresh: 1, t: 'New header', d: 'Wide search next to the logo, then the pages, the season and one Contact button.', sel: '.bar-in' },
+      { fresh: 1, t: 'Contact window', d: 'Who builds the site, Instagram and email in one window.', sel: '.bar-c' },
       { t: 'Worlds and Nationals tabs', d: 'Teams that won a seat, as a ranking table, and the events still to play.', tab: 'worlds' },
       { t: 'Records: four headline records', d: 'Highest score without and with penalties, best robot, longest unbeaten run.', tab: 'records' },
       { t: 'Top Matches as a scoreboard', d: 'Red alliance left, blue right, score in the middle, winner bright; RP explained.', tab: 'matches' },
@@ -3048,7 +3032,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       { t: 'World record card', d: 'The best penalty-free match of the season at the top of the side column.', sel: '.cc-rec' },
     ];
     const fresh = CHG.filter((c) => c.fresh).length;
-    ban.innerHTML = `<b>Concept</b> Not the live site.
+    ban.innerHTML = `<b>Concept</b> <span>Not the live site.</span>
       <button class="cc-chg" type="button" aria-expanded="false">What's changed <span>${CHG.length}</span>${fresh ? `<em>${fresh} new</em>` : ''}</button>
       <a href="${location.pathname}">Open the current page</a>
       <ol class="cc-list" hidden>${CHG.map((c, i) => `<li><button type="button" data-i="${i}">
@@ -3066,7 +3050,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       const el = c.sel ? document.querySelector(c.sel) : document.getElementById('board-tabs');
       if (!el) return;
       el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
-      const box = c.sel === 'header a.ico' ? el.parentElement : el;
+      const box = el;
       box.classList.remove('cc-flash'); void box.offsetWidth; box.classList.add('cc-flash');
     });
     // Метки на самих местах: NEW -- последний заход, точка -- изменено раньше.
@@ -3074,7 +3058,6 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     for (const c of CHG) {
       if (c.tab) tag(document.querySelector(`#board-tabs [data-tab="${c.tab}"]`), c);
       else if (c.sel === '#events') tag(document.querySelector('#events .rail-head h3'), c);
-      else if (c.sel === 'header a.ico') document.querySelectorAll('header a.ico').forEach((a) => a.classList.add('cc-dot'));
     }
     setTimeout(() => tag(document.querySelector('.cc-rec .rail-head h3'), CHG.find((c) => c.sel === '.cc-rec')), 0);
     // Шапка таблицы липнет под верхнюю панель.

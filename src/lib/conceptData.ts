@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { cached } from './cache';
 import { conceptDb } from './db';
@@ -61,14 +61,17 @@ export interface ConceptData {
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 let logoFiles: Map<number, string> | null = null;
-/** Расширение файла логотипа в `public/team-logos`, если он есть. */
-function logoExt(team: number): string | null {
+/** Расширение файла логотипа в `public/team-logos`. У многих команд их два: 400 px и старый 40 px -- берётся больший. */
+export function logoExt(team: number): string | null {
   if (!logoFiles) {
     logoFiles = new Map();
     try {
-      for (const f of readdirSync(join(process.cwd(), 'public', 'team-logos'))) {
+      const dir = join(process.cwd(), 'public', 'team-logos'), size = new Map<number, number>();
+      for (const f of readdirSync(dir)) {
         const m = /^(\d+)\.(png|jpe?g|webp|svg)$/i.exec(f);
-        if (m) logoFiles.set(Number(m[1]), m[2]);
+        if (!m) continue;
+        const team = Number(m[1]), bytes = statSync(join(dir, f)).size;
+        if (bytes > (size.get(team) ?? 0)) { size.set(team, bytes); logoFiles.set(team, m[2]); }
       }
     } catch { /* нет папки -- у всех будет аватар FIRST */ }
   }

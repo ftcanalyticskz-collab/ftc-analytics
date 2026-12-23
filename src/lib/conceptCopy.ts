@@ -64,8 +64,8 @@ const HEAD = `<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 </head>`;
 const NOTE: Record<Exclude<Page, 'rating'>, string> = {
-  team: 'Match by match in 3D, and a record that counts playoffs.',
-  countries: 'A 3D globe and a flat map, both in flag colours.',
+  team: 'Every match with its score and opponents, and a record that counts playoffs.',
+  countries: 'Every country on the map in its own flag.',
   events: 'The new events page.',
 };
 
@@ -78,13 +78,14 @@ export function conceptify(html: string, page: Page): string {
     .replace('<canvas id="field" aria-hidden="true"></canvas>', '<div class="hero3" id="hero3"></div>')
     .replace(/<p class="eyebrow">[\s\S]*?<\/p>/, '')
     .replace(/(href="\/en\/\d+)\/rating#events"/g, '$1/events"')
+    .replace('&#8981;</span>', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></span>')
     .replace('</body>', '<script type="module" src="/ui3/main.js"></script></body>');
-  // Поиск стоит после разделов: порядок в разметке тот же, что на экране.
-  const find = out.match(/ {4}<div class="search" id="hfind"[\s\S]*?(?= {4}<button class="menu-b")/)?.[0];
-  if (find) out = out.replace(find, '').replace(/(<nav class="tabs" id="menu-p"[\s\S]*?<\/nav>)/, (nav) => `${nav}\n<div class="bar-r">${find}`)
-    .replace(/<\/div>\s*<\/header>/, '</div></div></header>');
+  // Две иконки контактов остаются в разметке как источник адресов, на экране их заменяет одна кнопка.
+  out = out.replace(/<\/div>\s*<\/header>/, '<button class="bar-c" type="button" aria-haspopup="dialog">Contact</button></div></header>');
+  // Флаги 40 px мылят на плотных экранах.
+  out = out.replace(/(\/flags\/[^"'`]*?)-40\.png/g, '$1-80.png');
   if (page !== 'rating') {
-    out = out.replace('<main id="main">', `<main id="main"><div class="cc-ban"><b>Concept</b> ${NOTE[page]} <a class="cc-live" href="?">Open the current page</a></div>`);
+    out = out.replace('<main id="main">', `<main id="main"><div class="cc-ban"><b>Concept</b> <span>${NOTE[page]}</span> <a class="cc-live" href="?">Open the current page</a></div>`);
   }
   out = swap(out, COMMON);
   if (page === 'rating') out = swap(out, RATING);

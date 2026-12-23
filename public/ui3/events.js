@@ -23,8 +23,8 @@ const fill = (id, all, k, by = (a, b) => b[1] - a[1]) => {
 const dd = { season: window.ftcDD($('ev-season'), (v) => D.seasons.find((x) => String(x.y) === v)?.l) };
 const lists = () => {
   fill('ev-co', 'All countries', 'co'); fill('ev-ty', 'All types', 't'); fill('ev-st', 'All', 's', (a, b) => a[0].localeCompare(b[0])); $('ev-st').disabled = !S.co;
-  dd.co ??= window.ftcDD($('ev-co'), (v) => (!v ? 'globe' : FLAG.get(v) ? `/flags/${FLAG.get(v)}-40.png` : ''));
-  dd.st ??= window.ftcDD($('ev-st'), (v) => (v && S.co === 'USA' ? `/flags/us-${v.toLowerCase()}-40.png` : ''));
+  dd.co ??= window.ftcDD($('ev-co'), (v) => (!v ? 'globe' : FLAG.get(v) ? `/flags/${FLAG.get(v)}-80.png` : ''));
+  dd.st ??= window.ftcDD($('ev-st'), (v) => (v && S.co === 'USA' ? `/flags/us-${v.toLowerCase()}-80.png` : ''));
   dd.ty ??= window.ftcDD($('ev-ty'), () => '');
   dd.co.sync(); dd.st.sync(); dd.ty.sync();
 };
@@ -73,7 +73,7 @@ function draw() {
       <span class="ev-d"><b>${d}</b><small>${y}</small></span>
       <span class="ev-e"><b title="${at(r.n)}">${at(r.n)}</b><small>${at(r.k)}</small></span>
       <span class="ev-t">${at(r.t)}</span>
-      <span class="ev-l">${r.c ? `<img src="/flags/${r.c}-40.png" alt="${at(NAME[r.co] ?? r.co)}" width="20" height="14" loading="lazy">` : ''}<span>${at([r.ci, r.s && r.s !== r.ci ? r.s : null].filter(Boolean).join(', ') || r.co)}</span></span>
+      <span class="ev-l">${r.c ? `<img src="/flags/${r.c}-80.png" alt="${at(NAME[r.co] ?? r.co)}" width="20" height="14" loading="lazy">` : ''}<span>${at([r.ci, r.s && r.s !== r.ci ? r.s : null].filter(Boolean).join(', ') || r.co)}</span></span>
       <span class="ev-s">${state(r)}</span></a>`; }).join('') || `<p class="ev-none">${S.v === 'live' && !S.w ? 'No event is being played today.' : 'No events match these filters.'}</p>`;
   if (window.gsap && !calm) window.gsap.fromTo('#ev-rows .ev-r', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out', stagger: 0.012, clearProps: 'transform,opacity' });
   pager.hidden = pages < 2; $('ev-pg').textContent = S.p; $('ev-pgs').textContent = pages;

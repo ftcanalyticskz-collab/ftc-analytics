@@ -72,6 +72,8 @@ const LOGO_TYPES: [string, string][] = [
  */
 async function localLogo(teamNumber: number): Promise<{ body: Buffer; type: string } | null> {
   for (const dir of LOGO_DIRS) {
+    // У многих команд в папке два файла, 400 px и старый 40 px: нужен больший.
+    let best: { body: Buffer; type: string } | null = null;
     for (const [extension, type] of LOGO_TYPES) {
       try {
         const body = await readFile(join(process.cwd(), ...dir, `${teamNumber}.${extension}`));
@@ -79,12 +81,13 @@ async function localLogo(teamNumber: number): Promise<{ body: Buffer; type: stri
         // аватарок FIRST (одна и та же у сотен несвязанных команд) -- не
         // логотип команды: оба случая честнее отдать как «нет аватарки».
         if (body.byteLength > 0 && !GENERIC_AVATAR_MD5.has(createHash('md5').update(body).digest('hex'))) {
-          return { body, type };
+          if (!best || body.byteLength > best.body.byteLength) best = { body, type };
         }
       } catch {
         // Не этот файл; пробуем следующее расширение, потом следующую папку.
       }
     }
+    if (best) return best;
   }
   return null;
 }

@@ -38,7 +38,7 @@ if (page === 'rating') {
   }
 
   const D = JSON.parse($('#data').textContent), host = $('#hero3');
-  if (host && D.countries?.length) scene(host, async () => (await import('./hero-map.js')).heroMap(host, D.countries.filter((c) => c.c), D.latest.map((e) => e.c).filter(Boolean)));
+  if (host && D.countries?.length) scene(host, async () => (await import('./flag-map.js')).worldGround(host, D.countries.filter((c) => c.c), D.latest.map((e) => e.c).filter(Boolean)));
 
   /* Table: teams that stay on the page travel to their new row. */
   const rows = $('#rows'); let was = new Map();
@@ -59,8 +59,8 @@ if (page === 'rating') {
   const board = () => {
     if (!move || !ms.offsetParent) return;
     const t = { duration: 0.5, ease: 'power3.out', stagger: 0.035 };
-    G.fromTo($$('.cm-al.red', ms), { x: -36, opacity: 0 }, { ...t, x: 0, opacity: (i, e) => (e.matches('.lost') ? 0.62 : 1), clearProps: 'transform,opacity' });
-    G.fromTo($$('.cm-al.blue', ms), { x: 36, opacity: 0 }, { ...t, x: 0, opacity: (i, e) => (e.matches('.lost') ? 0.62 : 1), clearProps: 'transform,opacity' });
+    G.fromTo($$('.cm-al.red', ms), { x: -24, opacity: 0 }, { ...t, x: 0, opacity: 1, clearProps: 'transform,opacity' });
+    G.fromTo($$('.cm-al.blue', ms), { x: 24, opacity: 0 }, { ...t, x: 0, opacity: 1, clearProps: 'transform,opacity' });
     G.fromTo($$('.cm-sc', ms), { scale: 0.82, opacity: 0 }, { ...t, scale: 1, opacity: 1, delay: 0.12, clearProps: 'transform,opacity' });
   };
   if (ms) new MutationObserver(board).observe(ms, { childList: true });
@@ -81,7 +81,7 @@ if (page === 'rating') {
     recs.insertAdjacentHTML('beforebegin', `<div class="p3-tabs" role="tablist" aria-label="Record">${KEY.map((k, i) => `<button type="button" role="tab" aria-selected="${!i}" data-i="${i}">${k[1]}</button>`).join('')}</div><p class="p3-u"></p><div class="p3" id="p3"></div>`);
     const bar = $('.p3-tabs'), host = $('#p3'), unit = $('.p3-u'); let cur = 0, api = null; ink(bar);
     const list = () => { const [k, , dp] = KEY[cur]; return { dp, list: [...(window.__rec?.rows ?? [])].filter((r) => r[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 10).map((r) => ({ n: r.n, m: r.m, g: r.lg, v: r[k], href: `/en/${season}/teams/${r.n}` })) }; };
-    const show = () => { unit.textContent = `Top ten teams, ${KEY[cur][3]}`; if (window.__rec?.full) api?.show(list()); };
+    const show = () => { unit.textContent = `Leading teams, ${KEY[cur][3]}`; if (window.__rec?.full) api?.show(list()); };
     bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cur = +b.dataset.i; $$('button', bar).forEach((x) => x.setAttribute('aria-selected', String(x === b))); show(); });
     addEventListener('cc:rec', show); show();
     scene(host, async () => { api = await (await import('./podium.js')).podium(host, (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`)); show(); }).then(() => { if (!host.isConnected) { bar.remove(); unit.remove(); } });
@@ -89,31 +89,79 @@ if (page === 'rating') {
 }
 
 if (page === 'team') {
-  const data = $('#s3-data'), host = $('#s3');
-  if (data) scene(host, async () => (await import('./season.js')).season(host, JSON.parse(data.textContent), (m) => {
-    $$('tr[data-key]').find((tr) => tr.dataset.ec === m.ec && tr.dataset.key === m.key)?.querySelector('.mx-open')?.click();
-  })).then(() => { if (!host.isConnected) $('#s3-sec').remove(); });
+  const crest = $('.tp-crest img'), tiny = () => crest.parentElement.classList.toggle('tiny', crest.naturalWidth > 0 && crest.naturalWidth < 72);
+  if (crest) { if (crest.complete) tiny(); else crest.addEventListener('load', tiny); }
+  const ground = $('#tp-map');
+  if (ground) scene(ground, async () => (await import('./flag-map.js')).countryGround(ground, ground.dataset.co, ground.dataset.c));
+  // Pointing at a match puts its full row under the chart; a click opens the score breakdown.
+  const mm = $('.mm');
+  if (mm) {
+    const box = $('.mm-row'), title = $('.mm-t'), find = (c) => $$('.cr-t .cr-m').find((r) => r.dataset.ec === c.dataset.ec && r.dataset.key === c.dataset.key);
+    const pick = (c) => {
+      if (!c || c.classList.contains('on')) return; const row = find(c); if (!row) return;
+      $('.mm-c.on', mm)?.classList.remove('on'); c.classList.add('on'); box.replaceChildren(row.cloneNode(true)); title.replaceChildren(); title.append(row.dataset.title);
+    };
+    mm.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') pick(e.target.closest('.mm-c')); });
+    mm.addEventListener('focusin', (e) => pick(e.target.closest('.mm-c')));
+    mm.addEventListener('click', (e) => { const c = e.target.closest('.mm-c'); if (c) { pick(c); if (matchMedia('(hover: hover)').matches) $('.mx-open', box)?.click(); } });
+    if (move) {
+      const t = { duration: 0.7, ease: 'expo.out', stagger: 0.03, scrollTrigger: { trigger: mm, start: 'top 80%', once: true } };
+      G.from($$('.mm-u i', mm), { ...t, scaleY: 0, transformOrigin: '50% 100%' }); G.from($$('.mm-d i', mm), { ...t, scaleY: 0, transformOrigin: '50% 0' });
+    }
+  }
+}
+
+/* Team page: awards by kind, and two teams side by side. */
+if (page === 'team') {
+  const aw = $('#aw-sec');
+  if (aw) {
+    const more = $('.aw-more', aw); let open = !more, kind = '';
+    const draw = () => {
+      for (const y of $$('.aw-s', aw)) {
+        for (const li of $$('li', y)) { let any = false; for (const a of $$('[data-k]', li)) { a.hidden = !!kind && a.dataset.k !== kind; any ||= !a.hidden; } li.hidden = !any; }
+        y.hidden = $$('li', y).every((li) => li.hidden) || (!open && !kind && 'more' in y.dataset);
+      }
+      if (more) more.hidden = open || !!kind;
+      for (const b of $$('.aw-k button', aw)) b.setAttribute('aria-pressed', String(b.dataset.k === kind));
+    };
+    aw.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b === more) open = true; else kind = b.dataset.k; draw(); });
+  }
+  const vs = $('#vs-sec');
+  if (vs) fetch(`/api/concept/${season}/teams`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((all) => {
+    const me = all.find((t) => t.n === +vs.dataset.n), q = $('#vs-q'), out = $('.vs', vs), list = $('#vs-l'); if (!me) return;
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), logo = (t) => (t.lg ? `/team-logos/${t.n}.${t.lg}` : `/api/avatar/${t.n}`);
+    const who = (t, c) => `<a class="vs-t ${c}" href="/en/${season}/teams/${t.n}"><img src="${logo(t)}" alt="" width="40" height="40"><span><b>${esc(t.m)}</b><em>#${t.r} in the world</em></span></a>`;
+    const show = (o) => {
+      const wr = (t) => { const g = t.w + t.l + t.t; return g ? Math.round(t.w / g * 100) : null; };
+      const F = [['npOPR', 'np'], ['Autonomous', 'au'], ['TeleOp', 'te'], ['Endgame', 'en'], ['Best match', 'mx'], ['Average', 'avg'], ['Qual win rate', wr, '%']];
+      out.innerHTML = `<div class="vs-h">${who(me, 'l')}${who(o, 'r')}</div>` + F.map(([n, k, u = '']) => { const a = typeof k === 'string' ? me[k] : k(me), b = typeof k === 'string' ? o[k] : k(o), m = Math.max(a ?? 0, b ?? 0, 0.1), v = (x) => (x == null ? '&ndash;' : x + u);
+        return `<div class="cs-r"><b class="${a > b ? 'w' : ''}">${v(a)}</b><i class="me" style="--w:${Math.max(0, a ?? 0) / m}"></i><span>${n}</span><i class="ot" style="--w:${Math.max(0, b ?? 0) / m}"></i><b class="${b > a ? 'w' : ''}">${v(b)}</b></div>`; }).join('');
+      if (move) G.from($$('.cs-r i', out), { scaleX: 0, duration: 0.5, ease: 'expo.out', stagger: 0.02 });
+    };
+    const find = (t) => all.filter((x) => x !== me && (String(x.n).startsWith(t) || x.m.toLowerCase().includes(t)));
+    q.addEventListener('input', () => {
+      const t = q.value.trim().toLowerCase(); if (t.length < 2) return; const num = t.match(/^(\d+)( |$)/)?.[1], hit = all.find((x) => x !== me && String(x.n) === num);
+      if (hit) { show(hit); return; } list.innerHTML = find(t).slice(0, 12).map((x) => `<option value="${x.n} ${esc(x.m)}">`).join('');
+    });
+    q.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const f = find(q.value.trim().toLowerCase())[0]; if (f) show(f); });
+    show(all[me.r === 1 ? 1 : me.r - 2]); vs.hidden = false;
+  }).catch(() => vs.remove());
 }
 
 if (page === 'countries') {
-  const box = $('.wmap-box'), map = $('.wmap');
+  const map = $('.wmap');
   if (map) {
     const rows = $$('.cy').map((d) => ({ i: +d.dataset.i, name: $('.cy-n', d).textContent, n: +$('.cy-v b', d).textContent.replace(/,/g, ''), c: $('.cy-f img', d)?.getAttribute('src').match(/flags\/(\w+)-/)?.[1] ?? null }));
-    // Flat map: each country is cut out of its own flag.
-    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-    defs.innerHTML = rows.filter((r) => r.c).map((r) => {
-      const p = $(`path[data-i="${r.i}"]`, map); if (!p) return '';
-      const b = r.c === 'us' ? { x: 152, y: 106, width: 172, height: 106 } : p.getBBox(); p.style.fill = `url(#fl${r.i})`;
-      return `<pattern id="fl${r.i}" patternUnits="userSpaceOnUse" x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}"><image href="/flags/${r.c}-80.png" width="${b.width}" height="${b.height}" preserveAspectRatio="none"/></pattern>`;
-    }).join(''); map.prepend(defs);
-    const host = document.createElement('div'); host.className = 'g3'; host.id = 'g3'; box.before(host);
-    const sw = document.createElement('div'); sw.className = 'g3-sw'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'View');
-    sw.innerHTML = '<button type="button" aria-pressed="true">Globe</button><button type="button" aria-pressed="false">Flat map</button>'; host.before(sw);
-    const view = (flat) => { host.hidden = flat; box.hidden = !flat; [...sw.children].forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === flat)));
-      if (move) G.fromTo(flat ? box : host, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out', clearProps: 'transform,opacity' }); };
-    sw.addEventListener('click', (e) => { const i = [...sw.children].indexOf(e.target); if (i >= 0) view(i === 1); });
-    box.hidden = true;
-    scene(host, async () => { await (await import('./globe.js')).globe(host, rows.filter((r) => r.n), (i) => { const d = $('#cy-' + i); d.open = true; d.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); }); })
-      .then(() => { if (!host.isConnected) { sw.remove(); box.hidden = false; } });
+    // Flat map: each country is cut out of its own flag. The site has its own tooltip, so the browser's goes.
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs'); map.prepend(defs);
+    import('./flag-map.js').then(({ flagged }) => { for (const r of rows) {
+      const p = $(`path[data-i="${r.i}"]`, map); if (!p || !r.c) continue;
+      const [main, ...far] = flagged(defs, p.getAttribute('d'), r.c); p.style.fill = main.getAttribute('fill');
+      $('title', p)?.remove(); p.setAttribute('aria-label', `${r.name}: ${r.n} teams`);
+      for (const f of far) { f.style.cssText = 'pointer-events:none'; p.after(f); }
+    }
+    // Countries light up from the most teams to the fewest.
+    if (move) G.from(rows.map((r) => $(`path[data-i="${r.i}"]`, map)).filter(Boolean), { opacity: 0, duration: 0.6, stagger: 0.05, ease: 'power2.out', clearProps: 'opacity' });
+    });
   }
 }

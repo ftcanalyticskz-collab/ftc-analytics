@@ -14,7 +14,6 @@ export function tween(o, to) {
 }
 
 export const three = () => import('https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js');
-export const tiles = () => fetch('/ui3/globe.json').then((r) => { if (!r.ok) throw new Error('tiles'); return r.json(); });
 
 /** `tick(dt)` returns true while the scene still moves; `onSeen` runs once, on first sight. */
 export async function stage(host, { fov = 30, label = '' } = {}) {
@@ -56,41 +55,3 @@ export function rayFrom(s) {
 /** Names FIRST uses -> names Natural Earth uses. */
 const ATLAS = { USA: 'United States of America', 'United States': 'United States of America', 'Türkiye': 'Turkey', 'Czech Republic': 'Czechia', 'Chinese Taipei': 'Taiwan' };
 export const atlas = (name) => ATLAS[name] ?? name;
-
-/** Flag colours for land tiles: `codes` maps an atlas name to a flag file code.
- *  Returns (tile) => [r, g, b] 0..1, or null for a country with no teams. Large
- *  countries carry their flag across the map; tiny ones take its main colour. */
-export async function flagPaint(world, codes) {
-  const box = new Map();
-  for (let i = 0; i < world.t.length; i += 3) {
-    const name = world.names[world.t[i + 2]]; if (!codes.get(name)) continue;
-    const x = world.t[i], y = world.t[i + 1], b = box.get(name) ?? { a: x, b: x, c: y, d: y, n: 0 };
-    b.a = Math.min(b.a, x); b.b = Math.max(b.b, x); b.c = Math.min(b.c, y); b.d = Math.max(b.d, y); b.n++; box.set(name, b);
-  }
-  // Alaska and Hawaii would stretch the flag over the Pacific: the stars start at the west coast.
-  const us = box.get('United States of America'); if (us) Object.assign(us, { a: -1250, b: -670, c: 250, d: 490 });
-  await Promise.all([...box].map(async ([name, b]) => { b.px = await flagPixels(codes.get(name)).catch(() => null); }));
-  return (i) => {
-    const b = box.get(world.names[world.t[i * 3 + 2]]); if (!b?.px) return null;
-    if (b.n < 14) return b.px.main;
-    const u = (world.t[i * 3] - b.a) / (b.b - b.a || 1), v = (b.d - world.t[i * 3 + 1]) / (b.d - b.c || 1);
-    return b.px.at(Math.max(0, Math.min(0.999, u)), Math.max(0, Math.min(0.999, v)));
-  };
-}
-
-/** One flag as pixels: `at(u, v)` and its main saturated colour. */
-export async function flagPixels(code) {
-  const img = new Image(); img.src = `/flags/${code.toLowerCase()}-80.png`; await img.decode();
-  const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h).data;
-  // Near-black and navy parts of a flag would vanish on the dark ground.
-  const lift = (r, g, b) => { const m = Math.max(r, g, b); if (m < 24) return [0.36, 0.37, 0.4]; const k = Math.max(1, 168 / m); return [r, g, b].map((x) => Math.min(1, x * k / 255 + (k > 1 ? 0.05 : 0))); };
-  const bins = new Map();
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i], g2 = d[i + 1], b = d[i + 2], hi = Math.max(r, g2, b), lo = Math.min(r, g2, b); if (d[i + 3] < 128 || hi - lo < 60) continue;
-    const k = `${r >> 5},${g2 >> 5},${b >> 5}`, q = bins.get(k) ?? [0, 0, 0, 0]; q[0] += r; q[1] += g2; q[2] += b; q[3]++; bins.set(k, q);
-  }
-  const top = [...bins.values()].sort((a, b) => b[3] - a[3])[0];
-  return { main: top ? lift(top[0] / top[3], top[1] / top[3], top[2] / top[3]) : [0.9, 0.9, 0.9],
-    at: (u, v) => { const i = ((v * h | 0) * w + (u * w | 0)) * 4; return lift(d[i], d[i + 1], d[i + 2]); } };
-}
