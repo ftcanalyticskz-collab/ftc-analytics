@@ -567,7 +567,6 @@ export async function renderTeam(season: number, team: number, concept = false):
   };
   type Ev = (typeof P.events)[number];
   /* Wrapped: данные для картинки (рисует public/ui3/wrapped.js) и рядом то же текстом, со ссылками. */
-  const src = (t: { n: number; m: string; g: string | null }) => ({ n: t.n, m: t.m, src: logo(t.n, t.g) });
   const wrCard = (d: object, label: string, side: string) => `<div class="wr" data-w="${esc(JSON.stringify({ n: P.n, m: P.m, src: logo(P.n, P.g), place: [P.city, P.state, P.country].filter(Boolean).join(', '), em: `/ui3/s/${season}.png`, ...d }))}">
         <canvas width="1080" height="1350" role="img" aria-label="${esc(label)}"></canvas>
         <div class="wr-s"><div class="wr-b"><button type="button">Download PNG</button><button type="button">Share</button></div><p aria-live="polite"></p>${side}</div></div>`;
@@ -577,22 +576,24 @@ export async function renderTeam(season: number, team: number, concept = false):
     for (const m of ms) for (const x of m.with) { const v = mates.get(x.n) ?? { t: x, k: 0, s: 0 }; v.k++; v.s += m.tot!; mates.set(x.n, v); }
     return [...mates.values()].sort((a, b) => b.s / b.k - a.s / a.k)[0];
   };
-  const phasesOf = (o: { au: number | null; te: number | null; en: number | null }) => ([['Auto', o.au], ['TeleOp', o.te], ['Endgame', o.en]] as [string, number | null][]).filter((x) => x[1] != null);
   // Лучший матч без фолов считается вместе с плей-офф, как и рекорд.
   const bestP = (evs: Ev[]) => { const v = evs.flatMap((e) => [e.mx, ...e.matches.map((m) => m.p)]).filter((x): x is number => x != null); return v.length ? Math.max(...v) : null; };
-  const seq = (ms: Ev['matches']) => ms.map((m) => [m.no, m.res]);
-  const prizes = (name?: string) => P.banners.filter((b) => b.season === season && (!name || b.event === name)).map((b) => { const a = awardOf(b); return [a.kind.replace(/ Award$/, ''), a.note]; });
+  const seq = (ms: Ev['matches']) => ms.map((m) => [m.no, m.tot, m.opp]);
+  // Главная цифра постера -- рекорд; у проигрышного турнира -- лучший счёт.
+  const story = (ms: Ev['matches'], where: string, inn: string) => {
+    const c = (r: string) => ms.filter((m) => m.res === r).length, w = c('W'), l = c('L'), top = Math.max(...ms.map((m) => m.tot!));
+    return w > l ? { score: false, hero: rec(ms), line: `${l + c('T') ? `${w} wins` : 'Unbeaten'} ${inn} ${where}` } : { score: true, hero: String(top), line: `Best score ${inn} ${where}` };
+  };
+  const prizes = (name?: string) => [...new Set(P.banners.filter((b) => b.season === season && (!name || b.event === name)).map((b) => awardOf(b).kind.replace(/ Award$/, '')))].join(', ');
   const wrapped = (e: Ev) => {
     const ms = e.matches.filter((m) => m.tot != null && m.opp != null); if (!ms.length) return '';
     const top = ms.reduce((a, b) => (b.p > a.p ? b : a)), near = ms.reduce((a, b) => (Math.abs(b.tot! - b.opp!) < Math.abs(a.tot! - a.opp!) ? b : a));
-    const avg = Math.round(ms.reduce((a, m) => a + m.tot!, 0) / ms.length), mate = bestMate(ms), isRed = top.side === 'red';
-    const mine = { s: top.tot, t: [me, ...top.with].map(src) }, other = { s: top.opp, t: top.vs.map(src) };
+    const avg = Math.round(ms.reduce((a, m) => a + m.tot!, 0) / ms.length), mate = bestMate(ms), told = story(ms, e.name, 'at');
     const li = (k: string, v: string, sm: string) => `<div><dt>${k}</dt><dd>${v}</dd><dd class="rc-s">${sm}</dd></div>`;
     const open = (m: typeof top) => `<button class="mx-open wr-x" type="button" data-ec="${esc(m.ec)}" data-key="${esc(m.key)}" data-title="${m.no.startsWith('Q') ? 'Qualification' : 'Playoff match'} ${m.no.slice(1)}, ${esc(e.name)}"><b>${m.tot}</b> to ${m.opp}</button>`;
     return wrCard({
-      title: e.name, sub: [e.start ? longDate(e.start) : '', e.where].filter(Boolean).join(', '), no: top.no, clean: top.p, red: isRed ? mine : other, blue: isRed ? other : mine,
-      win: top.tot === top.opp ? '' : (top.tot! > top.opp!) === isRed ? 'red' : 'blue', rec: `Record ${rec(ms)}`, seq: seq(ms),
-      facts: [['npOPR', e.np ?? '\u2013', 'this event'], ['Rank', e.rank ?? '\u2013', e.of ? `of ${e.of}` : ''], ['Average score', avg, 'points a match']], parts: phasesOf(e), aw: prizes(e.name),
+      ...told, title: e.name, sub: e.start ? longDate(e.start) : '', seq: seq(ms), aw: prizes(e.name),
+      facts: [['npOPR', e.np ?? '\u2013'], ['Qual rank', e.rank ? `${e.rank}${e.of ? ` of ${e.of}` : ''}` : '\u2013'], told.score ? ['Record', rec(ms)] : ['Best match', `${top.tot}\u2013${top.opp}`]],
     }, `${P.m} at ${e.name}: ${rec(ms)}, npOPR ${e.np ?? 'not known'}, best match ${top.tot} to ${top.opp}`, `<dl class="rc-l">
           ${li('Best match', open(top), top.no)}${li('Closest match', open(near), near.no)}${li('Average score', `<b>${avg}</b> points`, `${ms.length} matches`)}
           ${mate ? li('Best partner', cTeam(mate.t), `${Math.round(mate.s / mate.k)} points a match`) : ''}</dl>`);
@@ -600,12 +601,10 @@ export async function renderTeam(season: number, team: number, concept = false):
   /* То же за сезон: окно по кнопке у списка турниров. */
   const seasonWrapped = () => {
     const evs = P.events.filter((e) => e.matches.some((m) => m.tot != null && m.opp != null)); if (!concept || !r || !evs.length) return '';
-    const ms = evs.flatMap((e) => e.matches).filter((m) => m.tot != null && m.opp != null), mate = bestMate(ms);
-    const ranks = [['World', P.rank.world, P.rank.worldOf], [P.country ?? 'Country', P.rank.country, P.rank.countryOf], [P.state ?? 'State', P.rank.state, P.rank.stateOf]].filter((x) => x[1]).map(([k, v, of]) => [k, n0(v as number), n0(of as number)]);
+    const ms = evs.flatMap((e) => e.matches).filter((m) => m.tot != null && m.opp != null), big = ms.reduce((a, b) => (b.p > a.p ? b : a)), told = story(ms, `${info.game} ${info.years}`, 'in');
     return `<dialog class="ctd wr-d" id="wr-d" aria-label="Season Wrapped"><div class="ctd-card"><button class="ctd-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${wrCard({
-      title: 'Season Wrapped', sub: `${info.game} ${info.years}`, np: r.np.toFixed(1), ranks, parts: phasesOf(r), rec: `Record ${rec(ms)}`, seq: seq(ms),
-      facts: [['Record', rec(ms), `${ms.length} matches`], ['Best match', bestP(evs) ?? '\u2013', 'points without fouls'], ['Events', evs.length, 'played']],
-      bars: evs.filter((e) => e.np != null).map((e) => [e.name, e.np]), mate: mate ? { ...src(mate.t), note: `${Math.round(mate.s / mate.k)} points a match` } : null, aw: prizes(),
+      ...told, title: `season ${info.years}`, sub: `${evs.length} ${evs.length === 1 ? 'event' : 'events'}, ${ms.length} matches`, seq: seq(ms), aw: prizes(),
+      facts: [['npOPR', r.np.toFixed(1)], ['World rank', `#${n0(P.rank.world)}`], told.score ? ['Record', rec(ms)] : ['Best match', `${big.tot}\u2013${big.opp}`]],
     }, `${P.m}, season ${info.years}: npOPR ${r.np.toFixed(1)}, record ${rec(ms)}`, '')}</div></dialog>`;
   };
   const cEvent = (e: Ev, q: Ev['matches'], po: Ev['matches'], i: number) => {
