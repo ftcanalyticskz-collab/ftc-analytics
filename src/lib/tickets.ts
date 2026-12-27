@@ -2,7 +2,7 @@ import { cached } from './cache';
 import { config } from './config';
 import { getEventPage, type EventPage } from './event';
 import { loadSeasonEvents, type SeasonEvent } from './eventList';
-import { advancePoints } from './advancePoints';
+import { eventPoints } from './advancePoints';
 import { readAdminData } from './adminStore';
 import { getOfficialAdvancement, getTeamCapacity } from './officialAdvancement';
 import { eventAdvances, isChampionshipLevel, isNationalChampionshipType } from './eventTypes';
@@ -248,9 +248,6 @@ async function walk(
     const allPages = [page, ...siblingPages[index]];
     const names = new Map(allPages.flatMap((p) => p.teams.map((team) => [team.teamNumber, team.name] as const)));
     const oprs = new Map(allPages.flatMap((p) => p.teams.map((team) => [team.teamNumber, team.opr] as const)));
-    const avgOf = new Map(
-      allPages.flatMap((p) => p.teams.map((team) => [team.teamNumber, team.avgScore ?? null] as const)),
-    );
     /** Несколько наград одной команде -- через запятую, человеку без команды -- мимо. */
     const awardsByTeam = new Map<number, string[]>();
     for (const p of [...allPages, parentPages[index]]) {
@@ -258,33 +255,12 @@ async function walk(
       for (const award of p.awards) {
         if (typeof award.teamNumber !== 'number' || award.person) continue;
         const list = awardsByTeam.get(award.teamNumber);
-        if (list) list.push(award.name);
+        // A division repeats its part of the championship's awards.
+        if (list) { if (!list.includes(award.name)) list.push(award.name); }
         else awardsByTeam.set(award.teamNumber, [award.name]);
       }
     }
-    const points = allPages
-      .flatMap((p) =>
-        advancePoints({
-          awards: p.awards,
-          alliances: p.alliances,
-          matches: p.matches,
-          ranking: p.teams.map((team) => ({
-            teamNumber: team.teamNumber,
-            rank: team.rank ?? null,
-            avgScore: team.avgScore ?? null,
-          })),
-        }),
-      )
-      .sort(
-        (a, b) =>
-          b.total - a.total ||
-          b.award - a.award ||
-          b.playoff - a.playoff ||
-          (b.alliance ?? 0) - (a.alliance ?? 0) ||
-          b.qual - a.qual ||
-          (avgOf.get(b.teamNumber) ?? 0) - (avgOf.get(a.teamNumber) ?? 0) ||
-          a.teamNumber - b.teamNumber,
-      );
+    const points = eventPoints(allPages, parentPages[index]);
 
     let slot = 0;
     for (const row of points) {
@@ -387,7 +363,7 @@ export async function getTickets(
   region: string,
   stage: TicketStage,
 ): Promise<TicketTable> {
-  return cached(`tickets:${season}:${region}:${stage}`, config.ttl.static, async () => {
+  return cached(`tickets:v3:${season}:${region}:${stage}`, config.ttl.static, async () => {
     const all = await loadSeasonEvents(season);
     /**
      * `All` -- это весь мир, а не «ничего не выбрано».
@@ -428,10 +404,14 @@ export async function getTickets(
       const own = event.region ? quotas?.get(event.region)?.houston : undefined;
       if (own != null) return own;
       if (houston !== null) return houston;
-      return fromReport;
+      // FIRST's list is there and this event is not on it: a Premier Event, or a region without a quota yet. It gives no known seats.
+      return eventQuotas?.size ? 0 : fromReport;
     };
 
-    const { rows, assumed } = await walk(season, events, quotaOf, admin, mergeWith, parentOf);
+    const walked = await walk(season, events, quotaOf, admin, mergeWith, parentOf);
+    // Worlds seats read from FIRST's list are never a guess, even where the number happens to equal the default.
+    const known = stage === 'worlds' && !!eventQuotas?.size;
+    const rows = known ? walked.rows.map((row) => ({ ...row, assumed: false })) : walked.rows, assumed = !known && walked.assumed;
 
     let slots = rows.length;
     if (stage === 'nationals' && region !== ALL_REGIONS) {

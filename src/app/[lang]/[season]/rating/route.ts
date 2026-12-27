@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ lang: s
   const year = Number.parseInt(season, 10);
   if (!isKnownSeason(year)) return new Response('Not found', { status: 404 });
   const page = await renderConcept(year);
-  const html = new URL(_req.url).searchParams.has('concept') ? conceptify(page, 'rating') : page;
+  const html = conceptify(page, 'rating');
   return new Response(html, {
     headers: PAGE_HEADERS,
   });

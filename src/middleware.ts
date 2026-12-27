@@ -19,6 +19,7 @@ const hits = new Map<string, { count: number; resetAt: number }>();
 
 function overApiLimit(request: NextRequest): boolean {
   const who =
+    request.headers.get('cf-connecting-ip') ||
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     request.headers.get('x-real-ip') ||
     'unknown';
@@ -38,22 +39,6 @@ function overApiLimit(request: NextRequest): boolean {
 }
 
 /**
- * Страницы, чей ответ зависит от посетителя, а не только от адреса.
- *
- * «Мой хаб» и профиль команды читают куку списка отслеживаемых. Положить
- * такой ответ в общий кэш -- значит показать чужой список следующему
- * зашедшему, поэтому `CDN-Cache-Control` им не выдаётся: заголовок
- * для CDN сильнее обычного `Cache-Control`, и полагаться на то, что Next
- * пометил страницу приватной, здесь нельзя.
- *
- * Лента и разборы здесь же, хотя куки посетителя не читают: они читают куку
- * входа в админку и отдают 404 всем остальным. В общем кэше это значит, что
- * страница, собранная для вошедшего, уйдёт первому зашедшему гостю -- или
- * наоборот, админ минуту будет видеть чужой 404.
- */
-const PERSONAL = /^\/[a-z]{2}\/\d{4}\/(hub|teams\/\d+|today|stories)(\/|$)/;
-
-/**
  * Админка.
  *
  * Её ответ зависит от куки входа, и положить его в общий кэш CDN значило бы
@@ -64,8 +49,7 @@ const ADMIN = /^\/[a-z]{2}\/admin(\/|$)/;
 /**
  * API-ответы, которые CDN кэшировать не должен.
  *
- * `/api/search` сам решает за себя (`no-store`, см. его комментарий про
- * сломанный ключ кэша на Netlify) -- отдельный заголовок роута, выставленный
+ * `/api/search` сам решает за себя (`no-store`) -- отдельный заголовок роута, выставленный
  * ниже по стеку, слабее `CDN-Cache-Control` из миддлвари, так что без
  * исключения здесь кэш на CDN всё равно бы включился и воспроизвёл тот же
  * баг. Остальные -- админка, куки посетителя (`watchlist`, `prefs`) и
@@ -73,6 +57,23 @@ const ADMIN = /^\/[a-z]{2}\/admin(\/|$)/;
  * тоже мимо общего кэша.
  */
 const API_NOT_CACHEABLE = /^\/api\/(search|admin|pulse|scan|prefs|watchlist|upload-schedule|logo-submission)(\/|$)/;
+
+/** Загрузка файлов без входа: страниц, которые ею пользовались, больше нет, а писать в базу мог любой. */
+const CLOSED = /^\/api\/(logo-submission|upload-schedule)(\/|$)/;
+
+/** Страницы нового дизайна. */
+const NEW_PAGE = /^\/[a-z]{2}\/(\d{4}\/(rating|countries|favourites|events(\/[A-Za-z0-9-]+)?|teams\/\d+)|about|legal|terms|cookies)$/;
+
+/** Куда переехал адрес удалённой страницы; незнакомый адрес возвращается как есть и получает 404. */
+function moved(path: string): string {
+  return path
+    .replace(/^(\/[a-z]{2}\/\d{4})\/team\/(\d+)$/, '$1/teams/$2')
+    .replace(/^(\/[a-z]{2}\/\d{4}\/events\/[A-Za-z0-9-]+)\/matches\/.*$/, '$1')
+    .replace(/^(\/[a-z]{2}\/\d{4})\/(hub|my-team)$/, '$1/favourites')
+    .replace(/^(\/[a-z]{2}\/\d{4}\/countries)\/tickets$/, '$1')
+    .replace(/^(\/[a-z]{2}\/\d{4})\/(teams|records|compare|predictions|match-calc|scouting|today|stories(\/.*)?)$/, '$1/rating')
+    .replace(/^(\/[a-z]{2})\/(api-docs|methodology)$/, '$1/about');
+}
 
 /**
  * Приведение адреса к виду `/{язык}/{сезон}/...` и session id.
@@ -88,6 +89,7 @@ export function middleware(request: NextRequest): NextResponse {
 
   // API не знает языков и не редиректится -- только считается.
   if (path.startsWith('/api/')) {
+    if (CLOSED.test(path)) return NextResponse.json({ error: 'closed' }, { status: 410 });
     /**
      * Аватарки не считаются.
      *
@@ -113,6 +115,20 @@ export function middleware(request: NextRequest): NextResponse {
       apiResponse.headers.set('CDN-Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     }
 
+    /**
+     * Session id нужен только списку избранного и заводится на его запросе, который мимо общего кэша.
+     * На страницах его быть не должно: ответ с `Set-Cookie` CDN не хранит, и профиль команды собирался заново каждому.
+     */
+    if (path === '/api/watchlist' && !request.cookies.get(SESSION_COOKIE)) {
+      apiResponse.cookies.set(SESSION_COOKIE, crypto.randomUUID(), {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 180,
+        secure: process.env.NODE_ENV === 'production',
+      });
+    }
+
     return apiResponse;
   }
 
@@ -134,13 +150,13 @@ export function middleware(request: NextRequest): NextResponse {
     return NextResponse.redirect(url);
   }
 
-  // Концепт страниц турниров: старые страницы на этих адресах -- React, рядом с ней route.ts не положить.
-  if (request.nextUrl.searchParams.has('concept')) {
+  // Старых страниц больше нет: их адреса ведут на ближайшую новую. `?concept` -- адрес времён концепта, он разослан.
+  const to = moved(path);
+  if (to !== path || (request.nextUrl.searchParams.has('concept') && !ADMIN.test(path))) {
     const url = request.nextUrl.clone();
-    if (/^\/[a-z]{2}\/\d{4}\/events(\/[A-Za-z0-9-]+)?$/.test(path)) url.pathname = path.replace('/events', '/events-concept');
-    // Текстовые страницы собраны статикой и параметра не видят -- у концепта свой адрес.
-    if (/^\/[a-z]{2}\/(about|legal|terms|cookies)$/.test(path)) url.pathname = path.replace(/\/([a-z]+)$/, '/doc-concept/$1');
-    if (url.pathname !== path) return NextResponse.rewrite(url);
+    url.pathname = to;
+    url.searchParams.delete('concept');
+    return NextResponse.redirect(url);
   }
 
   const response = NextResponse.next({ request: { headers: request.headers } });
@@ -153,36 +169,12 @@ export function middleware(request: NextRequest): NextResponse {
    * `Cache-Control` именно затем, чтобы кэшировал только CDN, а браузер
    * по-прежнему спрашивал свежее.
    *
-   * Заголовок именно такой, потому что сайт живёт на Vercel. До переезда тут
-   * стояли `Netlify-CDN-Cache-Control` и `Netlify-Vary: query`, и на Vercel
-   * они не значат ничего: он их просто не читает, и страницы не кэшировались
-   * вовсе. Аналог `Netlify-Vary` не нужен -- Vercel и так считает ключ кэша
-   * по полному адресу с параметрами, так что `?tab=rankings` и
-   * `?tab=bracket` не могут обменяться ответами.
+   * Ключ кэша обязан учитывать весь адрес с параметрами, иначе
+   * `?tab=rankings` и `?tab=bracket` обменяются ответами.
    */
-  if (!PERSONAL.test(path) && !ADMIN.test(path)) {
+  // Страницы нового дизайна сами говорят, сколько их держать (`PAGE_HEADERS`), и посетителя не читают.
+  if (!NEW_PAGE.test(path) && !ADMIN.test(path)) {
     response.headers.set('CDN-Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
-  }
-
-  /**
-   * Session id заводится только там, где он нужен.
-   *
-   * Раньше он ставился на каждый ответ -- и каждый ответ получал `Set-Cookie`,
-   * а ответ с `Set-Cookie` CDN не кэширует вовсе. Из-за одной строки ни одна
-   * страница сайта не могла попасть в кэш, даже «О проекте», которая
-   * одинакова для всех и не меняется месяцами.
-   *
-   * Нужен он списку отслеживаемых команд -- то есть ровно тем страницам, что
-   * и так приватные. Там он и заводится, при первом заходе.
-   */
-  if (PERSONAL.test(path) && !request.cookies.get(SESSION_COOKIE)) {
-    response.cookies.set(SESSION_COOKIE, crypto.randomUUID(), {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 180,
-      secure: process.env.NODE_ENV === 'production',
-    });
   }
 
   return response;

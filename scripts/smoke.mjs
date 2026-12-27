@@ -34,28 +34,16 @@ const TIMEOUT_MS = 90_000;
  * the embedded dictionary or by any other serialised data.
  */
 const CHECKS = [
-  // Корень уводит на рейтинг команд, а не на прежний лендинг: «Active teams»
-  // там больше нет, и ждать её -- значит каждый прогон врать красным.
-  { path: '/', want: ['FTC ANALYTICS', 'Team Rating'], avoid: ['could not be loaded'] },
-  { path: '/events', want: ['Events', 'on the calendar'] },
-  { path: '/events?tab=upcoming', want: ['Upcoming'] },
-  { path: '/teams', want: ['Team Rating', 'World rankings'] },
+  { path: '/', want: ['World ranking', 'npOPR'] },
+  { path: '/events', want: ['Events'] },
+  { path: '/countries', want: ['Countries', 'United States'] },
+  { path: '/favourites', want: ['Favourites'] },
   { path: '/teams/32728', want: ['Celestial'] },
-  // Место в мире и разбор OPR живут на вкладке статистики, а не на обзоре.
-  { path: '/teams/32728?tab=stats', want: ['World standing', 'OPR breakdown'] },
-  { path: '/teams/32728?tab=matches', want: ['Celestial'] },
-  { path: '/events/2026/KZBUQ?tab=advance', want: ['Who advances', 'Inspire'] },
-  { path: '/events?q=astana', want: ['Events', 'Astana'] },
-  { path: '/compare', want: ['Team comparison', 'Add a team'] },
-  { path: '/compare?teams=32728,21229', want: ['Team comparison', 'npOPR', 'Win rate', '32728', '21229'] },
-  { path: '/predictions', want: ['Predictions', 'Alliance simulator'] },
-  { path: '/records', want: ['Season Records'] },
-  { path: '/hub', want: ['Team Hub'] },
-  { path: '/scouting', want: ['Scouting'] },
-  // /robogame-guide убран в parked/ -- проверять нечего, пока не вернут.
   { path: '/legal', want: ['Legal'] },
   { path: '/about', want: ['About'] },
-  { path: '/api-docs', want: ['API'] },
+  // The old pages are gone, their addresses lead to the new ones.
+  { path: '/en/2026/records', want: ['World ranking'] },
+  { path: '/en/2026/hub', want: ['Favourites'] },
   { path: '/events/2026/KZASN1', want: ['AI & Digital Bridge Cup'] },
 
   // The shapes that are easy to break and silent when broken.

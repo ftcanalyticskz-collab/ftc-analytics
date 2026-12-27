@@ -1,5 +1,5 @@
 import { parseTypes } from './eventTypes';
-import { cached } from './cache';
+import { STALE, cached } from './cache';
 import { config } from './config';
 import * as events from './providers/ftcEvents';
 
@@ -30,6 +30,8 @@ export interface SeasonEvent {
   activity: 'live' | 'upcoming' | 'completed';
   /** The organisers' broadcast, when they published one. Most never do. */
   stream: string | null;
+  /** League the event belongs to, by FIRST's code. */
+  league: string | null;
 }
 
 export interface EventFilters {
@@ -140,10 +142,11 @@ export async function loadSeasonEvents(season: number): Promise<SeasonEvent[]> {
           region: event.regionCode,
           activity,
           stream: event.liveStreamUrl,
+          league: event.leagueCode || null,
         };
       })
       .sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
-  });
+  }, undefined, STALE);
 }
 
 /**

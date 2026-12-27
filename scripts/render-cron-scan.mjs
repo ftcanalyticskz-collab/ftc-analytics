@@ -2,11 +2,7 @@
  * Render Cron Job that calls `/api/scan`, the job that actually recomputes
  * Team Rating (standings, records) and writes it to Postgres.
  *
- * Missing until now: `vercel.json` has had a cron for this since the site
- * ran on Vercel, but `render.yaml` only ever replaced the Vercel cron for
- * `/api/pulse` (season snapshot deltas) -- `/api/pulse` never touches the
- * rating. On Render alone, nothing was calling `/api/scan` at all, so the
- * rating stayed exactly as it was the day of the last manual call.
+ * `/api/pulse` never touches the rating: without this job it stays as it was.
  */
 const origin = process.env.APP_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:3000';
 const secret = process.env.CRON_SECRET ?? '';

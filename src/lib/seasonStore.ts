@@ -1,4 +1,4 @@
-import { cached, cacheInvalidate } from './cache';
+import { STALE, cached, cacheInvalidate } from './cache';
 import { config } from './config';
 import { liveDb } from './db';
 import { createEpa } from './epa';
@@ -180,6 +180,8 @@ export async function refreshSeason(
       // Турнир, который FIRST сейчас не отдал, просто остаётся в очереди.
       return;
     }
+    // FIRST went quiet: an empty answer must not wipe matches already stored; the event stays queued.
+    if (!result.alliances.length && state.get(event.code)?.matches) return;
 
     const teamRows = result.teams.map((row) => ({
       season,
@@ -387,15 +389,16 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
     config.ttl.static,
     async () => {
     try {
-      const rows = await db.seasonTeamStat.findMany({
-        where: { season, ...regionWhere(region) },
-      });
+      // База далеко: два чтения идут вместе, а не друг за другом.
+      const [rows, epaRows] = await Promise.all([
+        // 99901 and up are FIRST's demo teams.
+        db.seasonTeamStat.findMany({ where: { season, teamNumber: { lt: 99900 }, ...regionWhere(region) } }),
+        db.seasonTeamEpa.findMany({ where: { season } }),
+      ]);
       if (rows.length === 0) return null;
 
       // EPA одна на команду за сезон, поэтому её кладём на каждую строку команды.
-      const epa = new Map(
-        (await db.seasonTeamEpa.findMany({ where: { season } })).map((row) => [row.teamNumber, row]),
-      );
+      const epa = new Map(epaRows.map((row) => [row.teamNumber, row]));
 
       return rows.map((row) => ({
         teamNumber: row.teamNumber,
@@ -641,7 +644,7 @@ export async function seasonHighlights(season: number, fallbackRegion: string): 
       } catch {
         return null;
       }
-    }, (value) => (value === null ? config.ttl.live : config.ttl.static));
+    }, (value) => (value === null ? config.ttl.live : config.ttl.static), STALE);
 
     if (stored) return stored;
   }
@@ -727,7 +730,7 @@ export async function worldRanking(season: number): Promise<Map<number, WorldRan
     const outOf = ordered.length;
 
     return new Map(ordered.map(([teamNumber], index) => [teamNumber, { rank: index + 1, outOf }]));
-  }, (value) => (value.size === 0 ? config.ttl.live : config.ttl.static));
+  }, (value) => (value.size === 0 ? config.ttl.live : config.ttl.static), STALE);
 }
 
 /** Сколько команд с результатами в регионе и в мире. */
@@ -800,7 +803,7 @@ export async function metricStandings(
     }
 
     return out;
-  }, (out) => (WORLD_METRICS.every((metric) => out[metric].size === 0) ? config.ttl.live : config.ttl.static));
+  }, (out) => (WORLD_METRICS.every((metric) => out[metric].size === 0) ? config.ttl.live : config.ttl.static), STALE);
 
   const empty: MetricStanding = { value: null, rank: null, outOf: null, percentile: null };
   const place = (value: number, rank: number, outOf: number): MetricStanding => ({

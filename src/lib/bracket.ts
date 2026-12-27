@@ -1,184 +1,83 @@
 import type { AllianceSelectionRow, MatchRecord } from './types';
 
 /**
- * Сетка плей-офф, собранная из того, что действительно известно.
+ * The double-elimination bracket of an FTC playoff.
  *
- * В расписании матч плей-офф -- это четыре номера команд и счёт. Какой это
- * альянс по посеву, кто кого выбрал и откуда альянс пришёл в этот матч, там
- * не написано. Номера посева есть только у FIRST (`/alliances`), и без ключа
- * к их API сетку рисовать не из чего -- тогда эта функция возвращает null, и
- * вкладка не появляется. Пустая сетка честнее придуманной.
- *
- * Раунд не берётся из шаблона турнира, а выводится из самих результатов: в
- * двойном выбывании альянс без поражений играет в верхней сетке, с одним
- * поражением -- в нижней, а матч, где сходятся альянс без поражения и альянс
- * с поражением, -- это финал. Поэтому сетка одинаково верна и для четырёх
- * альянсов, и для восьми, и не ломается, если организаторы сыграли свой
- * вариант.
+ * A match's series is its number in the bracket; a tie is replayed inside the
+ * same series. Where a winner and a loser go next was read from the 211
+ * playoffs of 2026-27 and is the same in every one of them.
  */
-export type BracketRound = 'winners' | 'losers' | 'final';
+type Feed = [from: 'W' | 'L', match: number];
+interface Slot { col: number; row: number; low?: boolean; red?: Feed; blue?: Feed }
+const W = (n: number): Feed => ['W', n], L = (n: number): Feed => ['L', n];
+const PLANS: Record<number, { up: number; low: number; cols: number; last: number; m: Record<number, Slot> }> = {
+  4: { up: 2, low: 1, cols: 3, last: 6, m: {
+    1: { col: 0, row: 0 }, 2: { col: 0, row: 1 }, 4: { col: 1, row: .5, red: W(1), blue: W(2) },
+    3: { col: 0, row: 0, low: true, red: L(1), blue: L(2) }, 5: { col: 1, row: 0, low: true, red: L(4), blue: W(3) } } },
+  6: { up: 2, low: 2, cols: 4, last: 10, m: {
+    1: { col: 0, row: 0 }, 2: { col: 0, row: 1 }, 3: { col: 1, row: 0, blue: W(1) }, 4: { col: 1, row: 1, blue: W(2) }, 7: { col: 2, row: .5, red: W(3), blue: W(4) },
+    5: { col: 0, row: 0, low: true, red: L(3), blue: L(2) }, 6: { col: 0, row: 1, low: true, red: L(4), blue: L(1) }, 8: { col: 1, row: .5, low: true, red: W(6), blue: W(5) }, 9: { col: 2, row: .5, low: true, red: L(7), blue: W(8) } } },
+  8: { up: 4, low: 2, cols: 5, last: 14, m: {
+    1: { col: 0, row: 0 }, 2: { col: 0, row: 1 }, 3: { col: 0, row: 2 }, 4: { col: 0, row: 3 }, 7: { col: 1, row: .5, red: W(1), blue: W(2) }, 8: { col: 1, row: 2.5, red: W(3), blue: W(4) }, 11: { col: 2, row: 1.5, red: W(7), blue: W(8) },
+    5: { col: 0, row: 0, low: true, red: L(1), blue: L(2) }, 6: { col: 0, row: 1, low: true, red: L(3), blue: L(4) }, 10: { col: 1, row: 0, low: true, red: L(8), blue: W(5) }, 9: { col: 1, row: 1, low: true, red: L(7), blue: W(6) }, 12: { col: 2, row: .5, low: true, red: W(10), blue: W(9) }, 13: { col: 3, row: .5, low: true, red: L(11), blue: W(12) } } },
+};
 
-export interface BracketSlot {
-  /** Номер посева, если альянс удалось опознать. */
-  alliance: number | null;
-  teams: number[];
-  score: number | null;
-  won: boolean;
-  /** Матч, из которого альянс сюда пришёл, и чем тот кончился. */
-  from: { series: number; won: boolean } | null;
-}
+interface Side { a: number | null; teams: number[]; score: number | null; won: boolean; wait: string }
+export interface BracketMatch { n: number; col: number; y: number; part: 'up' | 'low' | 'final'; title: string; red: Side; blue: Side; key: string | null; replayed: boolean; champion: boolean }
+export interface Bracket { cols: number; height: number; lowY: number; matches: BracketMatch[]; lines: { from: number; to: number }[] }
 
-export interface BracketMatch {
-  key: string;
-  label: string;
-  series: number;
-  round: BracketRound;
-  played: boolean;
-  red: BracketSlot;
-  blue: BracketSlot;
-}
+export const BOX = 94, SLOT = 134, HEAD = 50;
 
-export interface Bracket {
-  matches: BracketMatch[];
-  /** Сколько альянсов участвовало -- для подписи над сеткой. */
-  allianceCount: number;
-}
+/** Null when the event does not follow a known plan: then the list of matches is all there is to show. */
+export function buildBracket(playoff: MatchRecord[], alliances: AllianceSelectionRow[]): Bracket | null {
+  const plan = PLANS[alliances.length];
+  if (!plan) return null;
+  const of = new Map<number, number>();
+  for (const a of alliances) for (const t of [a.captain, ...a.picks, a.backup]) if (t) of.set(t, a.number);
+  const games = new Map<number, MatchRecord[]>();
+  for (const m of playoff) games.set(m.series, [...(games.get(m.series) ?? []), m]);
+  if ([...games.keys()].some((n) => !plan.m[n] && n !== plan.last && n !== plan.last + 1)) return null;
 
-/** Номер альянса для каждой команды: капитан, выборы и запасная. */
-function allianceByTeam(alliances: AllianceSelectionRow[]): Map<number, number> {
-  const map = new Map<number, number>();
+  const won = new Map<number, number>(), lost = new Map<number, number>();
+  const line = (m: MatchRecord | undefined, c: 'red' | 'blue') => (m?.participants ?? []).filter((x) => x.alliance === c).sort((a, b) => a.station - b.station).map((x) => x.teamNumber);
+  const lowY = HEAD + plan.up * SLOT + 8;
+  const make = (n: number, s: Slot, part: BracketMatch['part'], y: number, title: string): BracketMatch | null => {
+    const list = (games.get(n) ?? []).sort((a, b) => a.matchNumber - b.matchNumber), m = list.filter((x) => x.played).at(-1) ?? list.at(-1);
+    const done = !!m?.played && m.red.total != null && m.blue.total != null && m.red.total !== m.blue.total;
+    const side = (c: 'red' | 'blue'): Side | null => {
+      const teams = line(m, c), feed = s[c], due = feed && (feed[0] === 'W' ? won : lost).get(feed[1]);
+      const a = teams.length ? of.get(teams[0]) ?? null : due ?? null;
+      // Another plan than ours: say nothing rather than draw a wrong line.
+      if (teams.length && (a === null || (due != null && due !== a))) return null;
+      const alliance = alliances.find((x) => x.number === a);
+      return { a, teams: teams.length ? teams : alliance ? [alliance.captain, ...alliance.picks].filter((x): x is number => !!x).slice(0, 2) : [], score: m?.played ? m[c].total : null, won: done && (c === 'red' ? m!.red.total! > m!.blue.total! : m!.blue.total! > m!.red.total!), wait: feed ? `${feed[0] === 'W' ? 'Winner' : 'Loser'} of match ${feed[1]}` : 'To be decided' };
+    };
+    const red = side('red'), blue = side('blue');
+    if (!red || !blue) return null;
+    if (done && red.a !== null && blue.a !== null) { won.set(n, red.won ? red.a : blue.a); lost.set(n, red.won ? blue.a : red.a); }
+    return { n, col: s.col, y, part, title, red, blue, key: m ? `playoff:${m.series ?? 0}:${m.matchNumber}` : null, replayed: list.length > 1, champion: false };
+  };
 
-  for (const row of alliances) {
-    for (const team of [row.captain, ...row.picks, row.backup]) {
-      if (typeof team === 'number') map.set(team, row.number);
-    }
+  const matches: BracketMatch[] = [];
+  for (const n of Object.keys(plan.m).map(Number).sort((a, b) => a - b)) {
+    const s = plan.m[n], x = make(n, s, s.low ? 'low' : 'up', (s.low ? lowY + HEAD : HEAD) + s.row * SLOT, `Match ${n}`);
+    if (!x) return null;
+    matches.push(x);
   }
-
-  return map;
-}
-
-/**
- * Какой альянс вышел на эту сторону поля.
- *
- * Берётся самый частый номер среди команд стороны, а не номер первой: если
- * одну команду заменили запасной из другого альянса, большинство всё равно
- * укажет правильный альянс.
- */
-function sideAlliance(teams: number[], byTeam: Map<number, number>): number | null {
-  const votes = new Map<number, number>();
-
-  for (const team of teams) {
-    const number = byTeam.get(team);
-    if (number === undefined) continue;
-    votes.set(number, (votes.get(number) ?? 0) + 1);
+  const by = (n: number) => matches.find((x) => x.n === n)!;
+  const ups = matches.filter((x) => x.part === 'up').at(-1)!.n, lows = matches.filter((x) => x.part === 'low').at(-1)!.n;
+  const slot: Slot = { col: plan.cols - 1, row: 0, red: W(ups), blue: W(lows) }, second = games.has(plan.last + 1);
+  const mid = (by(ups).y + by(lows).y) / 2, first = make(plan.last, slot, 'final', second ? mid - SLOT / 2 : mid, second ? 'Final 1' : 'Final');
+  if (!first) return null;
+  matches.push(first);
+  if (second) {
+    const x = make(plan.last + 1, { col: slot.col, row: 0 }, 'final', mid + SLOT / 2, 'Final 2');
+    if (!x) return null;
+    matches.push(x);
   }
-
-  let best: number | null = null;
-  let bestCount = 0;
-  for (const [number, count] of votes) {
-    if (count > bestCount) {
-      best = number;
-      bestCount = count;
-    }
-  }
-
-  return best;
-}
-
-export function buildBracket(
-  matches: MatchRecord[],
-  alliances: AllianceSelectionRow[],
-): Bracket | null {
-  if (alliances.length === 0) return null;
-
-  const playoff = matches
-    .filter((match) => match.level !== 'qualification' && match.level !== 'practice')
-    .sort((a, b) => a.series - b.series || a.matchNumber - b.matchNumber);
-
-  if (playoff.length === 0) return null;
-
-  const byTeam = allianceByTeam(alliances);
-
-  /** Сколько поражений у альянса к этому моменту, и в каком матче он играл. */
-  const losses = new Map<number, number>();
-  const last = new Map<number, { series: number; won: boolean }>();
-
-  /**
-   * Пара альянсов, дошедшая до финала.
-   *
-   * Финал играется до двух побед, и ко второму матчу у обоих альянсов уже по
-   * поражению -- по одному счёту поражений он неотличим от нижней сетки.
-   * Поэтому повтор финальной пары остаётся финалом.
-   */
-  let finalPair: string | null = null;
-  const pairKey = (a: number | null, b: number | null) =>
-    a === null || b === null ? null : [a, b].sort((x, y) => x - y).join('-');
-
-  const result: BracketMatch[] = [];
-
-  for (const match of playoff) {
-    const redTeams = match.participants.filter((p) => p.alliance === 'red').map((p) => p.teamNumber);
-    const blueTeams = match.participants.filter((p) => p.alliance === 'blue').map((p) => p.teamNumber);
-
-    const redAlliance = sideAlliance(redTeams, byTeam);
-    const blueAlliance = sideAlliance(blueTeams, byTeam);
-
-    const redScore = match.red.total;
-    const blueScore = match.blue.total;
-    const decided = match.played && redScore !== null && blueScore !== null && redScore !== blueScore;
-    const redWon = decided && (redScore ?? 0) > (blueScore ?? 0);
-    const blueWon = decided && (blueScore ?? 0) > (redScore ?? 0);
-
-    const redLosses = redAlliance === null ? 0 : losses.get(redAlliance) ?? 0;
-    const blueLosses = blueAlliance === null ? 0 : losses.get(blueAlliance) ?? 0;
-
-    const pair = pairKey(redAlliance, blueAlliance);
-    const round: BracketRound =
-      finalPair !== null && pair === finalPair
-        ? 'final'
-        : redLosses === 0 && blueLosses === 0
-          ? 'winners'
-          : redLosses > 0 && blueLosses > 0
-            ? 'losers'
-            : 'final';
-
-    if (round === 'final' && finalPair === null) finalPair = pair;
-
-    result.push({
-      key: match.key,
-      label: match.label,
-      series: match.series,
-      round,
-      played: match.played,
-      red: {
-        alliance: redAlliance,
-        teams: redTeams,
-        score: redScore,
-        won: redWon,
-        from: redAlliance === null ? null : last.get(redAlliance) ?? null,
-      },
-      blue: {
-        alliance: blueAlliance,
-        teams: blueTeams,
-        score: blueScore,
-        won: blueWon,
-        from: blueAlliance === null ? null : last.get(blueAlliance) ?? null,
-      },
-    });
-
-    // Поражения считаются после матча: иначе матч сам себя отправил бы в
-    // нижнюю сетку.
-    if (decided) {
-      if (redAlliance !== null) {
-        last.set(redAlliance, { series: match.series, won: redWon });
-        if (!redWon) losses.set(redAlliance, redLosses + 1);
-      }
-      if (blueAlliance !== null) {
-        last.set(blueAlliance, { series: match.series, won: blueWon });
-        if (!blueWon) losses.set(blueAlliance, blueLosses + 1);
-      }
-    }
-  }
-
-  return { matches: result, allianceCount: alliances.length };
+  // The upper side has a life to spare: beaten once in the final, it plays a second match.
+  const end = matches.at(-1)!, title = won.get(end.n);
+  end.champion = title != null && (second || title === won.get(ups));
+  const lines = matches.flatMap((x) => { const s = x.n === plan.last ? slot : plan.m[x.n]; return s ? [s.red, s.blue].filter((f): f is Feed => f?.[0] === 'W').map((f) => ({ from: f[1], to: x.n })) : []; });
+  return { cols: plan.cols, height: lowY + HEAD + plan.low * SLOT - (SLOT - BOX) + 24, lowY, matches, lines };
 }

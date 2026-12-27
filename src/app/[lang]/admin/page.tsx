@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import Form from 'next/form';
 import { getShellContext } from '@/lib/prefs.server';
 import { isLang } from '@/lib/i18n';
 import { getEventPage } from '@/lib/event';
@@ -35,7 +36,12 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
   const query = await searchParams;
   const { t, season } = await getShellContext(query.season, isLang(routeLang) ? routeLang : undefined);
 
-  const admin = isAdminToken((await cookies()).get(ADMIN_COOKIE)?.value);
+  /**
+   * Пароль спрашивается при каждом открытии страницы: по адресу, по ссылке, при обновлении.
+   * Вход действует только внутри уже открытой страницы -- её собственные запросы браузер помечает `empty`.
+   */
+  const inside = (await headers()).get('sec-fetch-dest') === 'empty';
+  const admin = inside && isAdminToken((await cookies()).get(ADMIN_COOKIE)?.value);
 
   if (!admin) {
     return (
@@ -77,9 +83,8 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
         <AdminToday season={season} t={t} />
 
         <Panel title={t.admin.eventLabel} bodyClassName="space-y-2">
-          {/* Обычная форма на GET: код турнира остаётся в адресе, и страницу
-              можно открыть ссылкой или обновить, не вводя его заново. */}
-          <form method="get" className="flex flex-wrap items-end gap-2">
+          {/* Переход без перезагрузки: иначе после выбора турнира пароль спросили бы снова. */}
+          <Form action={`/${routeLang}/admin`} className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1">
               <input
                 name="event"
@@ -95,7 +100,7 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
             >
               {t.admin.load}
             </button>
-          </form>
+          </Form>
           <p className="text-[12px] text-dim">{t.admin.eventHint}</p>
         </Panel>
 

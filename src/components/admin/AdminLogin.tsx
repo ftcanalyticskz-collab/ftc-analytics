@@ -38,7 +38,7 @@ export function AdminLogin({ configured, t }: { configured: boolean; t: Dict }) 
       return;
     }
 
-    setError(response?.status === 503 ? t.admin.notConfigured : t.admin.wrongPassword);
+    setError(response?.status === 503 ? t.admin.notConfigured : response?.status === 429 ? 'Too many tries. Wait 15 minutes.' : t.admin.wrongPassword);
   }
 
   return (

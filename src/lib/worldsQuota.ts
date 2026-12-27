@@ -24,6 +24,9 @@ export interface WorldsQuota {
  * всюду у FIRST, поэтому они суммируются в страну той же функцией, что
  * группирует регион в выбор по странам.
  */
+/** An empty map means the official page did not answer, so it is asked again in a minute. */
+const ttlFor = (m: Map<string, unknown>) => (m.size ? config.ttl.static : 60);
+
 export interface RegionQuota {
   total: number;
   houston: number;
@@ -37,7 +40,7 @@ export interface RegionQuota {
  * на один вопрос, который там задают.
  */
 export async function getRegionQuotas(season: number): Promise<Map<string, RegionQuota>> {
-  return cached(`regionQuota:${season}`, config.ttl.static, async () => (await fetchQuotas(season)).byRegion);
+  return cached(`regionQuota:${season}`, config.ttl.static, async () => (await fetchQuotas(season)).byRegion, ttlFor);
 }
 
 /**
@@ -46,7 +49,7 @@ export async function getRegionQuotas(season: number): Promise<Map<string, Regio
  * NW и SE), и региональное число нельзя просто отдать каждому целиком.
  */
 export async function getEventQuotas(season: number): Promise<Map<string, RegionQuota>> {
-  return cached(`eventQuota:${season}`, config.ttl.static, async () => (await fetchQuotas(season)).byEvent);
+  return cached(`eventQuota:${season}`, config.ttl.static, async () => (await fetchQuotas(season)).byEvent, ttlFor);
 }
 
 async function fetchQuotas(season: number): Promise<{ byRegion: Map<string, RegionQuota>; byEvent: Map<string, RegionQuota> }> {
@@ -139,5 +142,5 @@ export async function getWorldsQuotas(season: number): Promise<Map<string, World
       });
     }
     return result;
-  });
+  }, ttlFor);
 }

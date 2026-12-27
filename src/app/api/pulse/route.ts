@@ -11,7 +11,7 @@ import { refreshPulse } from '@/lib/pulseSync';
  * копирует: их сайт читает у провайдера на каждый запрос, и своя копия
  * породила бы вопрос, что показывать при расхождении с официальным источником.
  *
- * Вызывает его расписание Netlify (`netlify/functions/pulse.mjs`). Руками его
+ * Вызывает его расписание Render (`scripts/render-cron-pulse.mjs`). Руками его
  * тоже можно вызвать -- это безопасно, слепок перезаписывается целиком, -- но
  * каждый вызов стоит провайдеру около ста тридцати запросов в одном пакете,
  * поэтому при заданном `CRON_SECRET` он закрыт.
@@ -21,7 +21,7 @@ import { refreshPulse } from '@/lib/pulseSync';
 export const dynamic = 'force-dynamic';
 
 /**
- * Пятьдесят секунд -- под предел функции Netlify.
+ * Пятьдесят секунд -- предел ожидания.
  *
  * Полный проход -- сводка сезона, рейтинг и сто двадцать восемь счётчиков по
  * регионам, -- на холодном экземпляре занимает около двадцати секунд. Предел
@@ -33,9 +33,8 @@ export const maxDuration = 50;
 
 function authorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET ?? '';
-  // Секрет не задан -- маршрут открыт: так он работает на машине разработчика
-  // без настройки. На живом сайте секрет задан.
-  if (!secret) return true;
+  // Секрет не задан: на машине разработчика маршрут открыт, на живом сайте закрыт.
+  if (!secret) return process.env.NODE_ENV !== 'production';
 
   const header = request.headers.get('authorization') ?? '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -57,7 +56,7 @@ export async function GET(request: NextRequest) {
      * В ответе -- что именно заметили, а не только «готово».
      *
      * Задача работает без присмотра, и единственный способ узнать, что она
-     * действительно что-то делает, -- увидеть её ответ в журнале Netlify.
+     * действительно что-то делает, -- увидеть её ответ в журнале хостинга.
      * «ok: true» об этом не говорит ничего.
      */
     return NextResponse.json({

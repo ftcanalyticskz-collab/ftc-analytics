@@ -1,8 +1,8 @@
 /**
  * In-process TTL cache: the only cache the provider data passes through.
  *
- * Next's own data cache used to hold each provider response as well, and on
- * Vercel that cache outlives a deployment. So a release could go out and the
+ * Next's own data cache used to hold each provider response as well, and that
+ * cache can outlive a deployment. So a release could go out and the
  * site would keep assembling pages from answers fetched up to fifteen minutes
  * earlier -- the change was live, but the numbers behind it were not, which
  * read as "the update only works a few minutes later". The provider fetches now
@@ -17,10 +17,14 @@
 interface Entry<T> {
   value: T;
   expiresAt: number;
+  /** До этого времени просроченный ответ ещё годится, пока новый собирается. */
+  staleUntil: number;
 }
 
-const store = new Map<string, Entry<unknown>>();
-const inflight = new Map<string, Promise<unknown>>();
+// One store for the whole process: a module-level Map was a copy per route in development and was lost on every recompile,
+// so a page that had just opened in 0.1 s took 3-10 s again.
+const shared = globalThis as unknown as { ftcCache?: { store: Map<string, Entry<unknown>>; inflight: Map<string, Promise<unknown>> } };
+const { store, inflight } = (shared.ftcCache ??= { store: new Map(), inflight: new Map() });
 
 /**
  * Сколько ответов держать.
@@ -44,7 +48,7 @@ export function cacheGet<T>(key: string): T | undefined {
   const entry = store.get(key) as Entry<T> | undefined;
   if (!entry) return undefined;
   if (entry.expiresAt < Date.now()) {
-    store.delete(key);
+    if (entry.staleUntil < Date.now()) store.delete(key);
     return undefined;
   }
 
@@ -63,7 +67,10 @@ export function cacheGet<T>(key: string): T | undefined {
   return entry.value;
 }
 
-export function cacheSet<T>(key: string, value: T, ttlSeconds: number): void {
+/** Сколько отдавать вчерашнюю таблицу сезона, пока новая собирается: для больших сводок, не для живых матчей. */
+export const STALE = 3600;
+
+export function cacheSet<T>(key: string, value: T, ttlSeconds: number, staleSeconds = 0): void {
   if (store.size >= MAX_ENTRIES) {
     /**
      * Сначала отдаём просроченное, и только потом трогаем живое: протухшая
@@ -89,7 +96,8 @@ export function cacheSet<T>(key: string, value: T, ttlSeconds: number): void {
   // Переложить, а не перезаписать: иначе обновлённая запись осталась бы на
   // своём старом месте в очереди и вылетела бы первой, едва протухнув.
   store.delete(key);
-  store.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+  const expiresAt = Date.now() + ttlSeconds * 1000;
+  store.set(key, { value, expiresAt, staleUntil: expiresAt + staleSeconds * 1000 });
 }
 
 /** Snapshot for the admin Data Health panel -- this process's own copy only. */
@@ -127,16 +135,21 @@ export async function cached<T>(
    * from a good one says so here and the poor one is dropped quickly.
    */
   ttlFor?: (value: T) => number,
+  /** Столько секунд после срока отдавать прежний ответ сразу и собирать новый в фоне. Живым данным (короткий срок) -- нисколько. */
+  staleSeconds = ttlSeconds >= 300 ? STALE : 0,
 ): Promise<T> {
   const hit = cacheGet<T>(key);
   if (hit !== undefined) return hit;
 
+  const old = store.get(key) as Entry<T> | undefined;
   const pending = inflight.get(key) as Promise<T> | undefined;
-  if (pending) return pending;
+  if (pending) return old ? old.value : pending;
 
   const promise = build()
     .then((value) => {
-      cacheSet(key, value, ttlFor ? ttlFor(value) : ttlSeconds);
+      const life = ttlFor ? ttlFor(value) : ttlSeconds;
+      // Неполный ответ (короткий срок) после срока не отдаём: его и держат недолго, чтобы скорее заменить.
+      cacheSet(key, value, life, life < ttlSeconds ? 0 : staleSeconds);
       return value;
     })
     .finally(() => {
@@ -144,5 +157,8 @@ export async function cached<T>(
     });
 
   inflight.set(key, promise);
-  return promise;
+  if (!old) return promise;
+  // Обновление в фоне не удалось -- прежний ответ остаётся до следующей попытки.
+  promise.catch(() => {});
+  return old.value;
 }

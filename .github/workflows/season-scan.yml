@@ -1,29 +1,17 @@
 name: Season scan
 
-# Vercel's own Hobby-plan cron can only call /api/scan once a day, which is
-# too slow to keep up with ~1700 events a season (see /api/scan's own doc
-# comment). This calls the same endpoint far more often from outside Vercel,
-# where that once-a-day limit doesn't apply.
+# Render refreshes the data on a schedule (render.yaml). This is a manual spare.
 
 on:
-  schedule:
-    # Полный проход -- раз в полчаса: дочитывает всё, что ещё не занесено.
-    - cron: '*/30 * * * *'
-    # Быстрый проход -- раз в пять минут: только турниры, идущие сегодня
-    # (секунды на вызов, см. /api/scan), чтобы счёт на живом турнире не стоял
-    # по 30-60 минут между полными проходами.
-    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - name: Call /api/scan (live)
-        if: github.event.schedule == '*/5 * * * *' || github.event_name == 'workflow_dispatch'
+      - name: Call /api/scan (live, then full)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS "https://ftcanalytics.kz/api/scan?live=1&key=${{ secrets.CRON_SECRET }}"
-      - name: Call /api/scan (full)
-        if: github.event.schedule == '*/30 * * * *' || github.event_name == 'workflow_dispatch'
-        run: |
-          curl -fsS "https://ftcanalytics.kz/api/scan?key=${{ secrets.CRON_SECRET }}"
+          curl -fsS -H "Authorization: Bearer $CRON_SECRET" "https://ftcanalytics.kz/api/scan?live=1"
+          curl -fsS -H "Authorization: Bearer $CRON_SECRET" "https://ftcanalytics.kz/api/scan"

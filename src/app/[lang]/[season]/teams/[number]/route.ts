@@ -9,12 +9,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ lang: s
   const { season, number } = await params;
   const year = Number.parseInt(season, 10), team = Number.parseInt(number, 10);
   if (!isKnownSeason(year) || !Number.isInteger(team) || team <= 0 || team > 99999) return new Response('Not found', { status: 404 });
-  const v2 = new URL(_req.url).searchParams.has('concept');
-  const html = await renderTeam(year, team, v2);
+  const html = await renderTeam(year, team, true);
   // Сезона у команды нет в базе (например, 2025 загружен не весь) -- её текущий сезон.
-  if (!html && year !== CURRENT_SEASON) return Response.redirect(new URL(`/en/${CURRENT_SEASON}/teams/${team}${v2 ? '?concept' : ''}`, _req.url), 307);
+  if (!html && year !== CURRENT_SEASON) return Response.redirect(new URL(`/en/${CURRENT_SEASON}/teams/${team}`, _req.url), 307);
   if (!html) return new Response('No such team this season', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-  return new Response(v2 ? conceptify(html, 'team') : html, {
+  return new Response(conceptify(html, 'team'), {
     headers: PAGE_HEADERS,
   });
 }

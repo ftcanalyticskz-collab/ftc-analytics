@@ -1,6 +1,10 @@
 {
  "note": "lon/lat per city, keyed city|state|country. Natural Earth plus Nominatim for the rest.",
  "coords": {
+  "Irving|TX|USA": [
+   -96.9442,
+   32.8295
+  ],
   "Portland|OR|USA": [
    -122.6742,
    45.5202

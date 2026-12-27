@@ -26,8 +26,8 @@ export const maxDuration = 60;
 
 function authorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET ?? '';
-  // Секрет не задан -- маршрут открыт: так он работает на машине разработчика.
-  if (!secret) return true;
+  // Секрет не задан: на машине разработчика маршрут открыт, на живом сайте закрыт.
+  if (!secret) return process.env.NODE_ENV !== 'production';
 
   const header = request.headers.get('authorization') ?? '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';

@@ -22,7 +22,7 @@
 
 Всё из официальных источников — FTC Events и FTC Scout.
 
-Бесплатно, без регистрации: ftc-analytics-kz.netlify.app
+Бесплатно, без регистрации: ftcanalytics.kz
 
 Сделано командой 32728 Celestial 🇰🇿
 
@@ -41,7 +41,7 @@ with the sound from the field. The game guide.
 
 All from the official sources — FTC Events and FTC Scout.
 
-Free, no sign-up: ftc-analytics-kz.netlify.app
+Free, no sign-up: ftcanalytics.kz
 
 Built by team 32728 Celestial 🇰🇿
 
@@ -56,7 +56,7 @@ Built by team 32728 Celestial 🇰🇿
 
 Снять кадры:
 
-    node "C:\Users\Aldos\AppData\Local\Temp\claude\bbe3c22480895618\40e5f6db-e6b8-437c-a287-3b7647262718\scratchpad\capture.mjs" "http://localhost:3000/intro?lang=en&event=KZBUQ&controls=off&hold=4000&home=ftc-analytics-kz.netlify.app" 72
+    node "C:\Users\Aldos\AppData\Local\Temp\claude\bbe3c22480895618\40e5f6db-e6b8-437c-a287-3b7647262718\scratchpad\capture.mjs" "http://localhost:3000/intro?lang=en&event=KZBUQ&controls=off&hold=4000&home=ftcanalytics.kz" 72
 
 Собрать файл:
 

@@ -3,21 +3,14 @@
  *
  * A sitemap and the canonical tags have to name the site in full, and the
  * answer differs between a local run, a preview build and production. The
- * explicit variable wins; `VERCEL_PROJECT_PRODUCTION_URL` is what production
- * is reachable at, whichever deployment is currently promoted.
+ * explicit variable wins; `RENDER_EXTERNAL_URL` is the address Render gives the service.
  */
 export function siteOrigin(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
   if (explicit) return explicit.replace(/\/+$/, '');
 
-  // Netlify сам сообщает адрес сайта: `URL` -- постоянный адрес продакшена,
-  // `DEPLOY_PRIME_URL` -- адрес конкретного превью. Без этого превью-сборка
-  // называла бы себя продакшеном и уводила бы туда поисковик.
-  const netlify = process.env.URL ?? process.env.DEPLOY_PRIME_URL;
-  if (netlify) return netlify.replace(/\/+$/, '');
-
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
-  if (vercel) return `https://${vercel}`;
+  const render = process.env.RENDER_EXTERNAL_URL;
+  if (render) return render.replace(/\/+$/, '');
 
   return 'http://localhost:3000';
 }

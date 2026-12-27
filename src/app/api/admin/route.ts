@@ -73,6 +73,13 @@ function cleanSlots(value: unknown): number | null {
   return n;
 }
 
+/**
+ * Пять неверных паролей с одного адреса -- и четверть часа перерыва.
+ * shortcut: счёт в памяти одного экземпляра; если админов станет больше одного, вынести в базу.
+ */
+const TRIES = 5, PAUSE_MS = 15 * 60_000;
+const wrong = new Map<string, { n: number; until: number }>();
+
 export async function POST(request: Request): Promise<NextResponse> {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = typeof body.action === 'string' ? body.action : '';
@@ -87,10 +94,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (adminPassword() === null) {
       return NextResponse.json({ error: 'notConfigured' }, { status: 503 });
     }
+    // На Render адрес посетителя ставит прокси, подделать его нельзя; x-forwarded-for -- запасной.
+    const who = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local', now = Date.now();
+    const seen = wrong.get(who), tries = seen && seen.until > now ? seen.n : 0;
+    if (tries >= TRIES) return NextResponse.json({ error: 'tooManyTries' }, { status: 429 });
     if (!isAdminPassword(body.password)) {
+      if (wrong.size > 5000) wrong.clear();
+      wrong.set(who, { n: tries + 1, until: now + PAUSE_MS });
+      await new Promise((r) => setTimeout(r, 700));
       return NextResponse.json({ error: 'wrongPassword' }, { status: 401 });
     }
 
+    wrong.delete(who);
     const response = NextResponse.json({ admin: true });
     response.cookies.set({
       name: ADMIN_COOKIE,

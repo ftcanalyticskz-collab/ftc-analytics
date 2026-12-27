@@ -18,38 +18,17 @@ const EVENT = 'KZBUQ';
 const TEAM = '32728';
 
 /** Страницы без сезона в адресе. */
-const SEASONLESS = ['/about', '/api-docs', '/legal'];
+const SEASONLESS = ['/about', '/legal'];
 
 const PAGES = [
   '',
-  '/teams',
+  '/rating',
   `/teams/${TEAM}`,
-  `/teams/${TEAM}?tab=stats`,
-  `/teams/${TEAM}?tab=matches`,
-  `/teams/${TEAM}?tab=awards`,
   '/events',
-  '/events?tab=upcoming',
-  '/events?tab=recent',
-  '/events?tab=championship',
-  '/events?tab=all',
   `/events/${EVENT}`,
-  `/events/${EVENT}?tab=playoff`,
-  `/events/${EVENT}?tab=bracket`,
-  `/events/${EVENT}?tab=rankings`,
-  `/events/${EVENT}?tab=insights`,
-  `/events/${EVENT}?tab=awards`,
-  `/events/${EVENT}?tab=advance`,
-  `/events/${EVENT}?tab=teams`,
-  '/predictions',
-  '/compare',
-  `/compare?teams=${TEAM},21229`,
-  '/records',
-  '/match-calc',
-  '/hub',
-  '/my-team',
-  '/scouting',
+  '/countries',
+  '/favourites',
   '/about',
-  '/api-docs',
   '/legal',
 ];
 

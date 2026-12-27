@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getWatchlist, setWatchlist } from '@/lib/persistence';
+import { findWatchlist, setWatchlist } from '@/lib/persistence';
 import { hasPersistence } from '@/lib/db';
 import {
   WATCHLIST_COOKIE,
@@ -24,7 +24,7 @@ function sessionFrom(request: Request): string | undefined {
 
 /** The teams this session follows. */
 export async function GET(request: Request): Promise<NextResponse> {
-  const stored = hasPersistence() ? await getWatchlist(sessionFrom(request)) : [];
+  const stored = (hasPersistence() ? await findWatchlist(sessionFrom(request)) : []) ?? [];
   const teams = stored.length > 0 ? stored : parseWatchlist(cookieFrom(request, WATCHLIST_COOKIE));
   return NextResponse.json({ teams });
 }
@@ -57,11 +57,13 @@ export async function POST(request: Request): Promise<NextResponse> {
    * following a team work whatever state the database is in; the database stays
    * the better home for it when it does work.
    */
-  const stored = hasPersistence() && session ? await getWatchlist(session) : [];
+  const found = hasPersistence() && session ? await findWatchlist(session) : [];
+  const stored = found ?? [];
   const current = stored.length > 0 ? stored : parseWatchlist(cookieFrom(request, WATCHLIST_COOKIE));
   const teams = remove ? withoutTeam(current, team) : withTeam(current, team);
 
-  if (hasPersistence() && session) {
+  // База не ответила -- что в ней лежит, неизвестно, и писать поверх нельзя: останется кука.
+  if (found && hasPersistence() && session) {
     // Best effort: a database that cannot take it must not fail the request.
     await setWatchlist(session, teams).catch(() => null);
   }

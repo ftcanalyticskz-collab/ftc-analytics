@@ -15,12 +15,12 @@ tsconfig.tsbuildinfo
 .pgdata/
 pg/
 
+# Leftovers of old hosting on a developer machine: may hold secrets, never commit.
 .vercel
-
-# Local Netlify folder
+.env.vercel
 .netlify
 
-# Admin overrides written locally when Netlify Blobs are not available.
+# Admin overrides written locally when there is no database.
 .data
 
 # Video and press output: tens of megabytes of generated media, not part of the build.
@@ -32,7 +32,6 @@ reel-radar/
 press/
 graphify-out/
 New folder/
-.env.vercel
 
 # Выгрузки, снятые перед удалением данных: доказательство, не источник.
 .backup/

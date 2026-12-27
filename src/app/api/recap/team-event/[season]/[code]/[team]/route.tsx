@@ -37,7 +37,7 @@ interface MatchLineData {
  * (`EventRecap` в `TeamEventCard.tsx`). Рендерится Satori (`next/og`), как
  * два других recap-PNG: headless Chromium (прежний рендер через
  * `htmlCardRender.ts`) требовал системных библиотек, которых не было в
- * серверлес-окружении Vercel -- см. git-историю этого файла.
+ * серверлес-окружении -- см. git-историю этого файла.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

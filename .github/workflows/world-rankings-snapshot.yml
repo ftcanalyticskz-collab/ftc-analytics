@@ -6,8 +6,6 @@ name: World rankings snapshot
 # Раз в день достаточно -- рейтинг и рекорды не меняются внутри часа.
 
 on:
-  schedule:
-    - cron: '0 3 * * *'
   workflow_dispatch:
 
 jobs:

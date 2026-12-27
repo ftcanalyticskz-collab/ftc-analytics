@@ -11,23 +11,10 @@ import { CURRENT_SEASON } from '@/lib/seasons';
  * out. Those pages are reachable from these, which is what a crawler needs.
  */
 const PATHS: { path: string; priority: number; frequency: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
-  { path: '', priority: 1, frequency: 'daily' },
-  { path: '/rating', priority: 0.9, frequency: 'daily' },
+  { path: '/rating', priority: 1, frequency: 'daily' },
   { path: '/events', priority: 0.9, frequency: 'daily' },
-  /**
-   * Ленты (`/today`) и разборов (`/stories/*`) здесь нет намеренно.
-   *
-   * Они закрыты админкой и каждому постороннему отвечают `notFound()`. В
-   * карте они обещали поисковику семь страниц с осмысленными заголовками, а
-   * отдавали экран «не найдено»: для Google это мягкий 404, и платит за него
-   * доверием весь домен. Вернуть их сюда следует в тот же день, когда они
-   * откроются всем, и ни днём раньше.
-   */
-  { path: '/predictions', priority: 0.7, frequency: 'weekly' },
-  { path: '/hub', priority: 0.6, frequency: 'weekly' },
-  { path: '/scouting', priority: 0.5, frequency: 'monthly' },
+  { path: '/countries', priority: 0.7, frequency: 'daily' },
   { path: '/about', priority: 0.4, frequency: 'monthly' },
-  { path: '/api-docs', priority: 0.4, frequency: 'monthly' },
   { path: '/legal', priority: 0.2, frequency: 'yearly' },
 ];
 
@@ -41,7 +28,7 @@ const PATHS: { path: string; priority: number; frequency: MetadataRoute.Sitemap[
  * иначе они конкурируют друг с другом в выдаче как дубликаты.
  */
 /** Страницы, у которых сезона в адресе нет. */
-const SEASONLESS = ['/about', '/legal', '/api-docs'];
+const SEASONLESS = ['/about', '/legal'];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const origin = siteOrigin();

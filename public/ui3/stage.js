@@ -1,6 +1,8 @@
 /* Shared by the concept's three.js scenes: renderer, sizing, visibility and an
  * on-demand loop. A scene draws only while something moves and it is on screen. */
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Wide enough for the 3D maps: a computer, also with a narrow window. */
+export const wide = matchMedia('(min-width: 900px), (min-width: 701px) and (hover: hover)');
 export const phone = () => innerWidth < 760;
 export const INK = 0xf2f1ec, MUTE = 0x5b5f66, BASE = 0x25282d, RED = 0xeb6263, BLUE = 0x4b8df0;
 export const n0 = (n) => Number(n).toLocaleString('en-US');

@@ -52,6 +52,10 @@ const nextConfig = {
         { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
       ],
+    }, {
+      // Ответы API -- данные и картинки: открытые по прямой ссылке, они не должны ничего выполнять.
+      source: '/api/:path*',
+      headers: [{ key: 'Content-Security-Policy', value: "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox" }],
     }];
   },
   // Концепт стал главной страницей; старый адрес ведёт на неё.

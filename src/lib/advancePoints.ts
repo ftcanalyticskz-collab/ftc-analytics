@@ -216,12 +216,15 @@ export function advancePoints({
   alliances,
   matches,
   ranking,
+  finalWinners,
 }: {
   awards: AwardRow[];
   alliances: AllianceSelectionRow[];
   matches: MatchRecord[];
   /** Команды турнира с местом в квалификации и средним счётом за матч. */
   ranking: { teamNumber: number; rank: number | null; avgScore?: number | null }[];
+  /** For a division: who won the final of the whole championship. */
+  finalWinners?: Set<number>;
 }): AdvancePointsRow[] {
   const ranked = ranking.filter((row) => row.rank !== null);
   const field = ranked.length;
@@ -257,7 +260,9 @@ export function advancePoints({
         const qual = qualificationPoints(row.rank ?? field, field);
 
         const seed = seedOf.get(row.teamNumber) ?? null;
-        const place = seed !== null ? places.get(seed) ?? null : null;
+        const own = seed !== null ? places.get(seed) ?? null : null;
+        // Only the final gives first and second place; everybody else in a division stands one place lower.
+        const place = own === null || !finalWinners ? own : finalWinners.has(row.teamNumber) ? 1 : own + 1;
 
         const alliance = fromAlliance.get(row.teamNumber) ?? null;
         const playoff = place !== null ? PLAYOFF_BY_PLACE[place - 1] ?? 0 : 0;
@@ -291,4 +296,33 @@ export function advancePoints({
           a.teamNumber - b.teamNumber,
       )
   );
+}
+
+type PointsPage = {
+  awards: AwardRow[];
+  alliances: AllianceSelectionRow[];
+  matches: MatchRecord[];
+  teams: { teamNumber: number; rank: number | null; avgScore: number | null }[];
+};
+
+/**
+ * One event, or every division of one championship as a single list.
+ * shortcut: checked against FIRST's reports for two divisions, check again when a championship has more.
+ */
+export function eventPoints(pages: PointsPage[], parent?: PointsPage | null): AdvancePointsRow[] {
+  const won = pages.length > 1 && parent ? parent.awards.filter((award) => /^Winning Alliance/.test(award.name)).map((award) => award.teamNumber) : [];
+  const finalWinners = won.length ? new Set(won) : undefined;
+  const average = new Map(pages.flatMap((page) => page.teams.map((team) => [team.teamNumber, team.avgScore ?? 0] as const)));
+  return pages
+    .flatMap((page) => advancePoints({ awards: page.awards, alliances: page.alliances, matches: page.matches, ranking: page.teams, finalWinners }))
+    .sort(
+      (a, b) =>
+        b.total - a.total ||
+        b.award - a.award ||
+        b.playoff - a.playoff ||
+        (b.alliance ?? 0) - (a.alliance ?? 0) ||
+        b.qual - a.qual ||
+        (average.get(b.teamNumber) ?? 0) - (average.get(a.teamNumber) ?? 0) ||
+        a.teamNumber - b.teamNumber,
+    );
 }

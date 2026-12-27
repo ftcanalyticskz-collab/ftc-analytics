@@ -3,7 +3,7 @@ import { persist, hasPersistence } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-const ACCEPTED = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml', 'image/gif']);
+const ACCEPTED = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif']);
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /**

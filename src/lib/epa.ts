@@ -95,7 +95,8 @@ export interface EpaRun {
   rows(): Map<number, EpaRow>;
 }
 
-export function createEpa(): EpaRun {
+/** `prior`: how strong a team was last season, 1 being the average team. It only sets where the team starts. */
+export function createEpa(prior?: Map<number, number>): EpaRun {
   const epa = new Map<number, number>();
   const autoEpa = new Map<number, number>();
   const endgameEpa = new Map<number, number>();
@@ -106,6 +107,8 @@ export function createEpa(): EpaRun {
   const runningEnd: Running = { sum: 0, count: 0 };
 
   const num = (value: number): number => (Number.isFinite(value) ? value : 0);
+  // Half of last season's lead over the average carries over: the best share on the matches of September to November 2026.
+  const start = (team: number): number => baseline(running) * (1 + 0.5 * ((prior?.get(team) ?? 1) - 1));
 
   return {
     observe(match: EpaMatch): void {
@@ -118,7 +121,7 @@ export function createEpa(): EpaRun {
       // Новичков сажаем на текущий уровень поля до того, как считать ошибку.
       for (const team of match.lineup) {
         if (!epa.has(team)) {
-          epa.set(team, baseline(running));
+          epa.set(team, start(team));
           autoEpa.set(team, baseline(runningAuto));
           endgameEpa.set(team, baseline(runningEnd));
           played.set(team, 0);
@@ -151,7 +154,7 @@ export function createEpa(): EpaRun {
     },
 
     get(team: number): number | undefined {
-      return epa.get(team);
+      return epa.get(team) ?? (running.count && prior?.has(team) ? start(team) : undefined);
     },
 
     rows(): Map<number, EpaRow> {

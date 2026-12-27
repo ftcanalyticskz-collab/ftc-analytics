@@ -1,7 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
 import { persist } from './db';
-import { cacheInvalidate, cached } from './cache';
-import { config } from './config';
 import type {
   AllianceAnalysis,
   AllianceSelectionRow,
@@ -526,17 +524,17 @@ interface WatchlistSettings {
 const WATCHLIST_BUDGET_MS = 1200;
 
 export async function getWatchlist(sessionKey: string | undefined): Promise<number[]> {
-  if (!sessionKey) return [];
-  return cached(`watchlist:${sessionKey}`, config.ttl.live, () => readWatchlist(sessionKey));
+  return (await findWatchlist(sessionKey, WATCHLIST_BUDGET_MS)) ?? [];
 }
 
-async function readWatchlist(sessionKey: string): Promise<number[]> {
-  const teams = await Promise.race([
+/** Список из базы; `null` -- база не ответила за `budget` мс. Это не пустой список: его нельзя ни запоминать, ни записывать поверх. */
+export async function findWatchlist(sessionKey: string | undefined, budget = 6000): Promise<number[] | null> {
+  if (!sessionKey) return [];
+  // Без кэша: он у каждого маршрута свой, и после записи соседний маршрут отдавал прежний список.
+  return Promise.race([
     readWatchlistRow(sessionKey),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), WATCHLIST_BUDGET_MS)),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), budget)),
   ]);
-
-  return teams ?? [];
 }
 
 async function readWatchlistRow(sessionKey: string): Promise<number[] | null> {
@@ -563,8 +561,6 @@ export async function setWatchlist(sessionKey: string | undefined, teams: number
     0,
     WATCHLIST_LIMIT,
   );
-
-  cacheInvalidate(`watchlist:${sessionKey}`);
 
   await persist('setWatchlist', async (db) => {
     await ensureTeams(db, unique.map((number) => ({ number })));

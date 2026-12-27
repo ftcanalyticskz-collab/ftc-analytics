@@ -1,3 +1,4 @@
+import { loadSeasonEvents } from './eventList';
 import { cached } from './cache';
 import * as events from './providers/ftcEvents';
 import { config } from './config';
@@ -84,6 +85,23 @@ async function loadEventAwards(season: number, code: string): Promise<AwardRow[]
     }));
 }
 
+/** " - Marie Curie Division": a division's name continues the name of its championship. */
+export const DIVISION = / - ([^-]+) Division$/;
+
+/**
+ * FIRST records every award of a split championship on the championship itself, and none on its divisions.
+ * A division gets its own winners and finalists, and the judged awards of its own teams.
+ */
+async function divisionAwards(season: number, name: string, teams: Set<number>): Promise<AwardRow[]> {
+  const division = DIVISION.exec(name)?.[1];
+  if (!division) return [];
+  const parent = (await loadSeasonEvents(season).catch(() => [])).find((event) => event.name === name.replace(DIVISION, ''));
+  if (!parent) return [];
+  return (await loadEventAwards(season, parent.code)).filter((award) =>
+    / Alliance\b/.test(award.name) ? award.name.startsWith(`${division} Division `) : teams.has(award.teamNumber),
+  );
+}
+
 function computeStatistics(matches: MatchRecord[], teamCount: number): EventStatistics {
   const played = matches.filter((match) => match.played);
   const totals: number[] = [];
@@ -140,7 +158,7 @@ export async function getEventPage(season: number, code: string): Promise<EventP
     const event = await officialEventSummary(stats, season, code).catch(() => null);
     if (!event) return null;
 
-    const awards = await loadEventAwards(season, code);
+    const ownAwards = await loadEventAwards(season, code);
 
     const [rankings, matches, alliances] = await Promise.all([
       loadRankings(stats, season, code),
@@ -156,7 +174,8 @@ export async function getEventPage(season: number, code: string): Promise<EventP
     const opr = oprFromMatches(matches);
     const spread = spreadFromMatches(matches);
 
-    const teams: EventTeamRow[] = rankings.length
+    // FIRST can send a ranking of zeros days before the first match is even scheduled (CNGUQ1): that is a sign-up list, not a ranking.
+    const teams: EventTeamRow[] = rankings.length && (matches.length || rankings.some((row) => row.matchesPlayed > 0))
       ? (() => {
           const fromRankings = rankings.map((ranking) => {
             const o = opr.get(ranking.teamNumber);
@@ -288,6 +307,8 @@ export async function getEventPage(season: number, code: string): Promise<EventP
           }))
           .sort((a, b) => a.teamNumber - b.teamNumber);
 
+    const awards = ownAwards.length ? ownAwards : await divisionAwards(season, event.name, new Set(teams.map((team) => team.teamNumber)));
+
     return {
       event,
       teams,
@@ -298,7 +319,7 @@ export async function getEventPage(season: number, code: string): Promise<EventP
       statistics: computeStatistics(matches, teams.length || rankings.length),
       warnings: [...new Set(stats.warnings)],
     };
-  });
+  }, (page) => (page?.event.endDate && Date.now() - Date.parse(page.event.endDate) > 3 * 864e5 ? 3600 : config.ttl.live), 60); // over for three days: an hour; live: 25 s
 }
 
 /** One match, for the match page. */

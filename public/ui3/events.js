@@ -1,40 +1,47 @@
-/* Events page: the whole season is in the page, so every filter answers at once. */
+/* Events page: tabs by state, then one plain list, week under week.
+ * The whole season is in the page, so every filter answers at once. */
 import { fav, paint, star } from './fav.js';
-const D = JSON.parse(document.getElementById('ev-data').textContent), PER = 20, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const D = JSON.parse(document.getElementById('ev-data').textContent), PER = 50, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id), at = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), n0 = (n) => n.toLocaleString('en-US');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DAY = 864e5;
-const ms = (iso) => Date.parse(iso + 'T00:00:00Z'), today = ms(new Date().toISOString().slice(0, 10));
+const ms = (iso) => Date.parse(iso + 'T00:00:00Z'), today = ms(new Date().toLocaleDateString('en-CA'));
 const monday = (t) => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
 const dm = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
-const NAME = { USA: 'United States' }, TITLE = { all: 'All events', completed: 'Finished events', live: 'Live now', upcoming: 'Upcoming events', ch: 'Championships' };
+const week = (t) => { const a = new Date(t), b = new Date(t + 6 * DAY); return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}&ndash;${dm(t + 6 * DAY)}` : `${dm(t)} &ndash; ${dm(t + 6 * DAY)}`; };
+const NAME = { USA: 'United States' };
 for (const r of D.rows) r.w = r.a ? monday(ms(r.a)) : null;
+// Place among all events of the season; those where most teams have no npOPR yet stay out.
+D.rows.filter((r) => r.av && !r.pr && r.g !== 'social').sort((a, b) => b.av - a.av).forEach((r, i) => { r.rk = i + 1; });
 
-const url = new URLSearchParams(location.search), S = { v: url.get('tab') ?? '', co: url.get('country') ?? '', s: url.get('state') ?? '', f: url.has('fav'), q: url.get('q') ?? '', w: +url.get('week') || 0, p: 1 };
+const TABS = { live: (r) => r.v === 'live', next: (r) => r.v === 'upcoming', done: (r) => r.v === 'completed', top: (r) => r.rk, ch: (r) => r.ch, all: () => true };
+const url = new URLSearchParams(location.search), first = ['live', 'next', 'done'].find((k) => D.rows.some((r) => r.g !== 'social' && TABS[k](r))) ?? 'all';
+const S = { tab: TABS[url.get('tab')] ? url.get('tab') : first, co: url.get('country') ?? '', s: url.get('state') ?? '', f: url.has('fav'), q: url.get('q') ?? '', w: +(url.get('week') ?? 0) || 0, p: 1 };
 // Kickoffs, demos and sign-ups are not competitions: off until someone asks for them.
 let types = url.get('type') ? new Set(url.get('type').split('|')) : null;
 const social = (r) => r.g === 'social', typed = (r) => (types ? types.has(r.t) : !social(r));
-const scope = (r, no) => (!S.f || fav.event.has(r.k)) && (no === 'co' || !S.co || r.co === S.co) && (no === 's' || !S.s || r.s === S.s) && (no === 't' || typed(r))
+const scope = (r, no) => (no === 'tab' || TABS[S.tab](r)) && (no === 'tab' || no === 'w' || !S.w || r.w === S.w) && (!S.f || fav.event.has(r.k)) && (no === 'co' || !S.co || r.co === S.co) && (no === 's' || !S.s || r.s === S.s) && (no === 't' || typed(r))
   && (!S.q || `${r.n} ${r.k} ${r.ci}`.toLowerCase().includes(S.q.toLowerCase()));
-const inTab = (r, v) => v === 'all' || (v === 'ch' ? r.ch : r.v === v);
 
 /* --- filters ---------------------------------------------------------- */
 const FLAG = new Map(D.rows.filter((r) => r.co && r.c).map((r) => [r.co, r.c]));
-$('ev-season').innerHTML = D.seasons.map((x) => `<option value="${x.y}"${x.y === D.season ? ' selected' : ''}>${at(x.t)}</option>`).join('');
 const tally = (k, no) => { const m = new Map(); for (const r of D.rows) if (r[k] && scope(r, no)) m.set(r[k], (m.get(r[k]) ?? 0) + 1); return m; };
 const fill = (id, all, k, by = (a, b) => b[1] - a[1]) => {
   $(id).innerHTML = `<option value="">${all}</option>` + [...tally(k, k)].sort(by).map(([v, n]) => `<option value="${at(v)}"${v === S[k] ? ' selected' : ''}>${at(NAME[v] ?? v)} (${n0(n)})</option>`).join('');
 };
-const dd = { season: window.ftcDD($('ev-season'), (v) => D.seasons.find((x) => String(x.y) === v)?.l) };
+const dd = {};
 const lists = () => {
-  fill('ev-co', 'All countries', 'co'); fill('ev-st', 'All', 's', (a, b) => a[0].localeCompare(b[0])); $('ev-st').disabled = !S.co;
-  dd.co ??= window.ftcDD($('ev-co'), (v) => (!v ? 'globe' : FLAG.get(v) ? `/flags/${FLAG.get(v)}-80.png` : ''));
+  fill('ev-co', 'All countries', 'co'); fill('ev-st', 'All', 's', (a, b) => a[0].localeCompare(b[0])); $('ev-st').closest('.fsel').hidden = !S.co || $('ev-st').options.length < 3;
+  dd.co ??= window.ftcDD($('ev-co'), (v) => (!v ? 'globe' : FLAG.get(v) ? `/flags/${FLAG.get(v).toLowerCase()}-80.png` : ''));
   dd.st ??= window.ftcDD($('ev-st'), (v) => (v && S.co === 'USA' ? `/flags/us-${v.toLowerCase()}-80.png` : ''));
-  dd.co.sync(); dd.st.sync();
+  const per = new Map(); for (const r of D.rows) if (r.w && scope(r, 'w')) per.set(r.w, (per.get(r.w) ?? 0) + 1);
+  if (S.w && !per.has(S.w)) per.set(S.w, 0);
+  $('ev-w').innerHTML = `<option value="0">All weeks</option>` + [...per].sort((a, b) => (S.tab === 'done' ? b[0] - a[0] : a[0] - b[0])).map(([t, n]) => `<option value="${t}"${t === S.w ? ' selected' : ''}>${week(t)} (${n0(n)})</option>`).join('');
+  dd.w ??= window.ftcDD($('ev-w'), () => '');
+  dd.co.sync(); dd.st.sync(); dd.w.sync();
 };
-$('ev-season').addEventListener('change', (e) => { location.href = `/en/${e.target.value}/events?concept`; });
-for (const [id, k] of [['ev-co', 'co'], ['ev-st', 's']]) $(id).addEventListener('change', (e) => { S[k] = e.target.value; if (k === 'co') S.s = ''; S.p = 1; draw(); });
-$('ev-q').value = S.q; $('ev-q').addEventListener('input', (e) => { S.q = e.target.value.trim(); S.p = 1; draw(); });
-$('ev-clear').addEventListener('click', () => { Object.assign(S, { co: '', s: '', q: '', w: 0, p: 1, f: false }); types = null; $('ev-q').value = ''; draw(); });
+for (const [id, k] of [['ev-co', 'co'], ['ev-st', 's'], ['ev-w', 'w']]) $(id).addEventListener('change', (e) => { S[k] = k === 'w' ? +e.target.value : e.target.value; if (k === 'co') S.s = ''; S.p = 1; draw(); });
+$('ev-q').value = S.q; $('ev-q').addEventListener('input', (e) => { S.q = e.target.value.trim(); if (S.q) S.tab = 'all'; S.p = 1; draw(); });
+$('ev-clear').addEventListener('click', () => { Object.assign(S, { co: '', s: '', q: '', w: 0, f: false, p: 1 }); types = null; $('ev-q').value = ''; draw(); });
 
 /* --- event types: groups, a badge and a count for each, applied together --- */
 const GROUP = { official: 'Official events', nonOfficial: 'Unofficial events', social: 'Kickoffs and demos', other: 'Other' }, kinds = new Map();
@@ -58,72 +65,75 @@ ft.addEventListener('click', (e) => { if (e.target === ft || e.target.closest('.
 ft.addEventListener('submit', () => { const on = [...ft.querySelectorAll('input:not([data-g]):checked')].map((x) => x.value), def = [...kinds.values()].filter((k) => !social(k));
   types = on.length === def.length && def.every((k) => on.includes(k.t)) ? null : new Set(on); S.p = 1; draw(); });
 
-/* --- favourites and the number of teams -------------------------------- */
-$('ev-fv').addEventListener('click', () => { S.f = !S.f; S.p = 1; if (S.f) S.v = 'all'; draw(); });
+/* --- tabs and favourites ------------------------------------------------ */
+const tabs = [...$('ev-tabs').querySelectorAll('button')], go = (b) => { S.tab = b.dataset.t; S.w = 0; S.p = 1; draw(); };
+$('ev-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b); });
+$('ev-tabs').addEventListener('keydown', (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; const b = tabs[(tabs.indexOf(document.activeElement) + d + tabs.length) % tabs.length]; go(b); b.focus(); });
+$('ev-fv').addEventListener('click', () => { S.f = !S.f; if (S.f) S.tab = 'all'; S.p = 1; draw(); });
 document.addEventListener('fav', () => { if (S.f) draw(); else tellFav(); });
 const tellFav = () => { $('ev-fv').setAttribute('aria-pressed', String(S.f)); $('ev-fv').querySelector('b').textContent = D.rows.filter((r) => fav.event.has(r.k)).length; };
-const size = new Map();
-const sizes = (list) => { const need = list.filter((r) => !size.has(r.k)).map((r) => r.k); if (!need.length) return;
-  fetch(`/api/event-teams/${D.season}?codes=${need.join(',')}`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => {
-    for (const k of need) if (j[k] != null) size.set(k, j[k]);
-    for (const c of document.querySelectorAll('.ev-c[data-k]')) if (size.has(c.dataset.k)) c.textContent = n0(size.get(c.dataset.k)); }).catch(() => {}); };
 
-/* --- season calendar: a bar a week ------------------------------------- */
-const ws = D.rows.filter((r) => r.w).map((r) => r.w), W0 = ws.reduce((a, b) => Math.min(a, b)), W1 = ws.reduce((a, b) => Math.max(a, b)), weeks = [];
-for (let t = W0; t <= W1; t += 7 * DAY) weeks.push(t);
-$('ev-weeks').innerHTML = weeks.map((t) => `<button type="button" data-w="${t}" class="${t + 6 * DAY < today ? 'past' : t <= today ? 'now' : ''}"><i></i></button>`).join('');
-$('ev-months').innerHTML = weeks.map((t, i) => { const m = new Date(t).getUTCMonth(); const first = i === 0 || new Date(weeks[i - 1]).getUTCMonth() !== m, room = i > 0 || [1, 2].every((k) => new Date(weeks[k] ?? t).getUTCMonth() === m); return `<span>${first && room ? MON[m] : ''}</span>`; }).join('');
-$('ev-weeks').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.w = S.w === +b.dataset.w ? 0 : +b.dataset.w; S.p = 1; if (S.w) S.v = 'all'; draw(); });
+/* --- who won: the winning alliance from FIRST's awards; a league meet has none, so it shows its best robot --- */
+const won = new Map(), face = (t) => `<img src="${t.g ? `/team-logos/${t.n}.${t.g}` : `/api/avatar/${t.n}`}" alt="" width="32" height="32" loading="lazy">`;
+const line = (l, m, how) => `<span>${l.map(face).join('')}<b>${m}</b><small>${how}</small></span>`;
+const result = (r) => { const w = won.get(r.k); return w?.length ? line(w, w.slice(0, 2).map((t) => at(t.m)).join(', ') + (w.length > 2 ? ` +${w.length - 2}` : ''), 'won') : r.b1 ? line([r.b1], at(r.b1.m), 'best robot') : ''; };
+const winners = (list) => { const need = list.filter((r) => r.v === 'completed' && r.x !== 'LM' && !social(r) && !won.has(r.k)).map((r) => r.k); if (!need.length) return;
+  for (let i = 0; i < need.length; i += 20) fetch(`/api/concept/${D.season}/winners?codes=${need.slice(i, i + 20).map(encodeURIComponent).join(',')}`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => {
+    for (const [k, w] of Object.entries(j)) { won.set(k, w); const c = document.querySelector(`.ei-w[data-k="${CSS.escape(k)}"]`), r = D.rows.find((x) => x.k === k); if (c && w.length) c.innerHTML = result(r); } }).catch(() => {}); };
 
-/* --- tabs and pages ---------------------------------------------------- */
-const tabs = $('ev-tabs'), pager = $('ev-pager');
-tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.v = b.dataset.v; S.p = 1; draw(); } });
-tabs.addEventListener('keydown', (e) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const a = [...tabs.querySelectorAll('button')], b = a[(a.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : a.length - 1)) % a.length]; b.focus(); b.click(); });
-pager.addEventListener('click', (e) => { const g = e.target.closest('button')?.dataset.go; if (!g) return; S.p = { first: 1, prev: S.p - 1, next: S.p + 1, last: 1e6 }[g]; draw(); $('ev-bar').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
+/* --- on the field now: up to two events with their last scored match, saved ones first --- */
+const live = D.rows.filter((r) => r.v === 'live' && !social(r)), box = $('ev-live');
+const side = (m, c) => { const o = c === 'red' ? 'blue' : 'red'; return `<p class="${c}${m[c].total > m[o].total ? ' win' : ''}"><b>${m[c].total}</b><span>${m.participants.filter((t) => t.alliance === c).map((t) => `<i><em>${t.teamNumber}</em> ${at(t.teamName)}</i>`).join('')}</span></p>`; };
+const field = (e) => { const all = e.matches, done = all.filter((m) => m.played && m.red && m.blue), m = done.at(-1), next = all.find((x) => !x.played);
+  return m ? `<small>${at(m.label)}, ${done.length} of ${all.length} matches played</small>${side(m, 'red')}${side(m, 'blue')}` : `<small>${next?.scheduledAt ? `First match at ${next.scheduledAt.slice(11, 16)} local time` : 'No scores yet'}</small>`; };
+const showLive = () => { if (!live.length) return; const pickd = [...live].sort((a, b) => fav.event.has(b.k) - fav.event.has(a.k) || 'ghml'.indexOf(a.o) - 'ghml'.indexOf(b.o)).slice(0, 2);
+  box.hidden = false; box.innerHTML = `<div class="lv-h"><h2>Live now</h2>${live.length > 2 ? `<button type="button" id="lv-all">All ${live.length}</button>` : ''}</div><div class="lv">${pickd.map((r) => `<a href="/en/${D.season}/events/${encodeURIComponent(r.k)}" data-k="${at(r.k)}"><b class="lv-n">${at(r.n)}</b><span class="er-l">${place(r)}</span><div><small>Loading the last match&hellip;</small></div></a>`).join('')}</div>`;
+  $('lv-all')?.addEventListener('click', () => { S.tab = 'live'; S.p = 1; draw(); $('ev-f').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); });
+  const ask = () => { for (const a of box.querySelectorAll('.lv a')) fetch(`/api/events/${D.season}/${encodeURIComponent(a.dataset.k)}`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((e) => { const h = field(e), d = a.querySelector('div'); d.style.minHeight = h.includes('<p') ? '' : 0; if (d.innerHTML !== h) d.innerHTML = h; }).catch(() => { const s = a.querySelector('div small'); if (/Loading/.test(s?.textContent)) s.textContent = 'The score is not loading. Open the event for more.'; }); };
+  ask(); setInterval(() => { if (!document.hidden) ask(); }, 60000); };
+const place = (r) => `${r.c ? `<img src="/flags/${r.c.toLowerCase()}-80.png" alt="${at(NAME[r.co] ?? r.co)}" width="22" height="15" loading="lazy">` : ''}<span>${at([r.ci, r.s && r.s !== r.ci ? r.s : null].filter(Boolean).join(', ') || r.co)}</span>`;
 
-const span = (r) => { if (!r.a) return ['Date', 'to come']; const a = ms(r.a), b = ms(r.b ?? r.a), x = new Date(a), y = new Date(b);
-  const n = Math.round((b - a) / DAY) + 1, yr = x.getUTCFullYear();
-  return [(b === a ? dm(a) : x.getUTCMonth() === y.getUTCMonth() ? `${x.getUTCDate()}&ndash;${dm(b)}` : `${dm(a)} &ndash; ${dm(b)}`) + (yr === new Date(today).getUTCFullYear() ? '' : ` ${yr}`), `${r.wk == null ? '' : `Week ${r.wk}, `}${n} day${n === 1 ? '' : 's'}`]; };
-const state = (r) => { if (r.v === 'live') return '<b class="live">Live now</b>'; if (r.v === 'completed') return 'Finished'; const d = Math.round((ms(r.a) - today) / DAY); return d === 1 ? '<b>Tomorrow</b>' : d < 15 ? `<b>In ${d} days</b>` : `In ${Math.round(d / 7)} weeks`; };
+/* --- how many teams are signed up: FIRST answers event by event, so only the rows on screen are asked --- */
+const ahead = new Map(), EARLY = ', by the teams signed up so far', lvl = (n, why = '') => n ? `<i class="lvl l${n}" title="Level ${n} of 10${why}">${n}</i>` : '<i class="lvl l0" title="No level yet: too few teams here have an npOPR" aria-label="No level yet">\u2013</i>';
+const signed = new Map(), teams = (list) => { const need = list.filter((r) => !r.tm && !signed.has(r.k)).map((r) => r.k);
+  for (let i = 0; i < need.length; i += 20) fetch(`/api/event-teams/${D.season}?codes=${need.slice(i, i + 20).map(encodeURIComponent).join(',')}`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => {
+    for (const [k, [n, lv]] of Object.entries(j)) { signed.set(k, n); ahead.set(k, lv); const c = document.querySelector(`.ei-t[data-k="${CSS.escape(k)}"]`); if (c) { c.textContent = n || '\u2013'; c.nextElementSibling.innerHTML = lvl(lv, EARLY); } } none(); }).catch(none); };
+// FIRST gave no team list for these: a dash, because 0 would say nobody signed up.
+const none = () => { for (const c of document.querySelectorAll('.ei-t .wt')) { c.parentElement.title = 'FIRST has not sent the team list'; c.replaceWith('\u2013'); } };
 
-const center = () => { const c = tabs.querySelector('[aria-selected="true"]'); tabs.scrollLeft = c.offsetLeft - (tabs.clientWidth - c.offsetWidth) / 2; };
-document.fonts?.ready.then(() => center());
+/* --- the list: week under week ------------------------------------------ */
+const pager = $('ev-pager'), WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+pager.addEventListener('click', (e) => { const g = e.target.closest('button')?.dataset.go; if (!g) return; S.p = { first: 1, prev: S.p - 1, next: S.p + 1, last: 1e6 }[g]; draw(); $('ev-f').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
+const when = (r) => { if (!r.a) return '<b>To come</b>'; const a = ms(r.a), b = ms(r.b ?? r.a), A = new Date(a);
+  return `<b>${a === b ? dm(a) : A.getUTCMonth() === new Date(b).getUTCMonth() ? `${A.getUTCDate()}&ndash;${dm(b)}` : `${dm(a)} &ndash; ${dm(b)}`}</b><span>${r.v === 'live' ? '<i class="on">Live now</i>' : a === today ? 'Today' : a === today + DAY ? 'Tomorrow' : WD[A.getUTCDay()]}</span>`; };
+const item = (r) => { const n = r.tm || (signed.get(r.k) ?? null), top = S.tab === 'top'; return `<div class="ei"><div class="ei-d">${top ? `<b class="ei-rk${r.rk < 4 ? ` pl${r.rk}` : ''}">${n0(r.rk)}</b>` : when(r)}</div><div class="ei-y">${badge(r)}</div>
+  <div class="ei-n"><a href="/en/${D.season}/events/${encodeURIComponent(r.k)}">${at(r.n)}</a><small>${place(r)}${top ? `<span>${dm(ms(r.a))}</span>` : r.st && r.v !== 'completed' ? '<span class="ei-st">Stream</span>' : ''}</small></div>
+  <div class="ei-t" data-k="${at(r.k)}">${n === 0 ? '\u2013' : n ?? '<i class="wt" aria-label="Loading"></i>'}</div><div class="ei-l">${r.lv ? lvl(r.lv, r.pr ? '. Early: most teams have no npOPR yet' : '') : lvl(ahead.get(r.k), EARLY)}${top ? `<b>${r.av.toFixed(1)}</b>` : ''}</div>
+  <div class="ei-w" data-k="${at(r.k)}">${r.v === 'completed' ? result(r) : ''}</div>${star('event', r.k, r.n)}</div>`; };
+const EMPTY = { live: 'No event is being played right now.', next: 'No events ahead match these filters.', top: 'No ranked events match these filters.', done: 'No finished events match these filters.', ch: 'No championships match these filters.', all: 'No events match these filters.' };
+
+const LEGEND = $('ev-lg').textContent;
 function draw() {
-  const base = D.rows.filter((r) => scope(r));
-  if (!S.v || !TITLE[S.v]) S.v = ['live', 'upcoming', 'completed'].find((v) => base.some((r) => r.v === v)) ?? 'all';
-  const here = S.w ? base.filter((r) => r.w === S.w) : base;
-  for (const b of tabs.querySelectorAll('button')) { const on = b.dataset.v === S.v; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; const n = here.filter((r) => inTab(r, b.dataset.v)).length; b.firstChild.textContent = n0(n); b.classList.toggle('none', !n); }
-  center();
-  say(); tellFav();
-  const list = here.filter((r) => inTab(r, S.v)), RANK = { live: 0, upcoming: 1, completed: 2 };
-  // Live first, then what comes next, then the latest results; one picked week simply runs in date order.
-  list.sort((x, y) => (S.w ? 0 : RANK[x.v] - RANK[y.v]) || (!S.w && x.v === 'completed' ? -1 : 1) * (x.a ?? '9').localeCompare(y.a ?? '9') || x.n.localeCompare(y.n));
+  say(); tellFav(); lists();
+  for (const b of tabs) { const on = b.dataset.t === S.tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.querySelector('b').textContent = n0(D.rows.filter((r) => scope(r, 'tab') && TABS[b.dataset.t](r)).length); }
+  // Finished runs from the latest back, everything else from the nearest on. A day opens with its biggest events.
+  const rank = S.tab === 'top', back = S.tab === 'done' ? -1 : 1, TOP = 'ghml', list = D.rows.filter((r) => scope(r)).sort((x, y) => (rank ? x.rk - y.rk : 0) || back * ((x.w ?? 9e15) - (y.w ?? 9e15)) || back * (x.a ?? '9').localeCompare(y.a ?? '9') || TOP.indexOf(x.o) - TOP.indexOf(y.o) || x.n.localeCompare(y.n));
   const pages = Math.max(1, Math.ceil(list.length / PER)); S.p = Math.max(1, Math.min(pages, S.p));
-  lists();
-
-  const per = new Map(); for (const r of base) per.set(r.w, (per.get(r.w) ?? 0) + 1);
-  const peak = Math.max(1, ...per.values());
-  for (const b of $('ev-weeks').children) { const t = +b.dataset.w, n = per.get(t) ?? 0; b.firstChild.style.transform = `scaleY(${n ? Math.max(0.03, n / peak) : 0})`; b.setAttribute('aria-pressed', String(S.w === t)); b.disabled = !n && S.w !== t;
-    b.dataset.tip = `${dm(t)} – ${dm(t + 6 * DAY)}: ${n0(n)} event${n === 1 ? '' : 's'}`; b.setAttribute('aria-label', b.dataset.tip); }
-
-  $('ev-h').textContent = TITLE[S.v] + (S.w ? `, ${dm(S.w)} – ${dm(S.w + 6 * DAY)}` : '');
-  $('ev-n').textContent = list.length ? `${S.w ? `${dm(S.w)} – ${dm(S.w + 6 * DAY)}: ` : ''}${n0((S.p - 1) * PER + 1)}–${n0(Math.min(list.length, S.p * PER))} of ${n0(list.length)}` : '';
-  $('ev-clear').hidden = !(S.co || S.s || types || S.q || S.w || S.f);
-  $('ev-rows').innerHTML = list.slice((S.p - 1) * PER, S.p * PER).map((r) => { const [d, y] = span(r); return `
-    <div class="ev-r">${star('event', r.k, r.n)}
-      <span class="ev-d"><b>${d}</b><small>${y}</small></span>
-      <span class="ev-e"><a href="/en/${D.season}/events/${encodeURIComponent(r.k)}"><b title="${at(r.n)}">${at(r.n)}</b></a><small>${at(r.k)}</small></span>
-      <span class="ev-t">${badge(r)}</span>
-      <span class="ev-g">${r.lv ? `<span class="lvl l${r.lv}" title="Field level ${r.lv} of 10${r.pr ? ', early: most teams have no npOPR yet' : ''}">${r.lv}</span>` : '<span class="lvl no" title="No results yet">&ndash;</span>'}</span>
-      <span class="ev-l">${r.c ? `<img src="/flags/${r.c}-80.png" alt="${at(NAME[r.co] ?? r.co)}" width="20" height="14" loading="lazy">` : ''}<span>${at([r.ci, r.s && r.s !== r.ci ? r.s : null].filter(Boolean).join(', ') || r.co)}</span></span>
-      <span class="ev-c" data-k="${at(r.k)}">${size.has(r.k) ? n0(size.get(r.k)) : ''}</span>
-      <span class="ev-s">${state(r)}</span></div>`; }).join('') || `<p class="ev-none">${S.v === 'live' && !S.w ? 'No event is being played today.' : S.f && !fav.event.size ? 'No favourite events yet. Press the star next to an event to keep it here.' : 'No events match these filters.'}</p>`;
-  paint(); sizes(list.slice((S.p - 1) * PER, S.p * PER));
-  if (window.gsap && !calm) window.gsap.fromTo('#ev-rows .ev-r', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out', stagger: 0.012, clearProps: 'transform,opacity' });
+  $('ev-clear').hidden = !(S.co || S.s || S.w || types || S.q || S.f);
+  const shown = list.slice((S.p - 1) * PER, S.p * PER), n = new Map(), by = new Map(); for (const r of list) n.set(r.w, (n.get(r.w) ?? 0) + 1); for (const r of shown) by.set(r.w, [...(by.get(r.w) ?? []), r]);
+  $('ev-rows').classList.toggle('no-w', !shown.some((r) => r.v === 'completed'));
+  $('ev-rows').classList.toggle('rk', rank);
+  $('ev-lg').textContent = rank ? 'Strength is half the average npOPR of the three best robots, half the middle npOPR of all teams. An event needs four rated teams.' : LEGEND;
+  $('ev-rows').innerHTML = shown.length ? `<div class="ei ei-h" aria-hidden="true"><span>${rank ? 'Place' : 'Date'}</span><span>Type</span><span>Event</span><span>Teams</span><span>${rank ? 'Strength' : 'Level'}</span><span class="ei-w">${rank ? 'Winner or best robot' : 'Winner'}</span></div>` + (rank ? shown.map(item).join('') : [...by].map(([w, l]) => `<section><h3>${w ? week(w) : 'Date to come'}${w === monday(today) ? '<em>This week</em>' : ''}<small>${n0(n.get(w))} event${n.get(w) === 1 ? '' : 's'}</small></h3>${l.map(item).join('')}</section>`).join(''))
+    : `<p class="ev-none">${S.f && !fav.event.size ? 'No favourite events yet. Press the star next to an event to keep it here.' : EMPTY[S.tab]}</p>`;
+  const per = new Map(); for (const r of list) if (r.co) per.set(r.co, { n: (per.get(r.co)?.n ?? 0) + 1, c: r.c }); window.__ground = per; dispatchEvent(new Event('ground'));
+  paint(); winners(shown); teams(shown);
+  // The rows on screen come in one after another, top to bottom.
+  if (!calm) [...$('ev-rows').querySelectorAll('.ei:not(.ei-h)')].slice(0, 12).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 25, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
   pager.hidden = pages < 2; $('ev-pg').textContent = S.p; $('ev-pgs').textContent = pages;
   for (const b of pager.querySelectorAll('button')) b.disabled = /first|prev/.test(b.dataset.go) ? S.p === 1 : S.p === pages;
 
-  const u = new URLSearchParams({ concept: '' }); for (const [k, v] of [['tab', S.v], ['country', S.co], ['state', S.s], ['type', types ? [...types].join('|') : ''], ['fav', S.f ? 1 : ''], ['q', S.q], ['week', S.w]]) if (v) u.set(k, v);
-  history.replaceState(null, '', `?${u}`.replace('concept=', 'concept'));
+  const u = new URLSearchParams(); for (const [k, v] of [['tab', S.tab === first ? '' : S.tab], ['country', S.co], ['state', S.s], ['type', types ? [...types].join('|') : ''], ['fav', S.f ? 1 : ''], ['q', S.q], ['week', S.w || '']]) if (v) u.set(k, v);
+  history.replaceState(null, '', u.size ? `?${u}` : location.pathname);
 }
-draw();
+draw(); showLive();

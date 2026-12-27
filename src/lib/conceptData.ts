@@ -1,13 +1,21 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { cached } from './cache';
+import { STALE, cached } from './cache';
 import { conceptDb } from './db';
 import { countryCode } from './flags';
 import { CURRENT_SEASON, SEASONS } from './seasons';
 import { getMatchScores, getRankings, getTeamAwards, getTeamEvents } from './providers/ftcEvents';
+import { loadSeasonEvents } from './eventList';
 import { scanProgress } from './seasonStore';
 import { getTickets } from './tickets';
 import { robotPhoto, teamInstagram } from './teamMedia';
+
+/** Season results without FIRST's own "Off-Season Demo Team" entries (99901, 99902, 99999). */
+const STATS = '(SELECT * FROM season_team_stats WHERE "teamNumber" < 99900)';
+/** Qualification record of a team at one event, counted from its matches: for a league meet FIRST's own ranking gives the record of the whole league. */
+const REC = `(SELECT "eventCode", (x->>'number')::int "teamNumber", COUNT(*) FILTER (WHERE "totalPoints" > "opponentTotal")::int w,
+    COUNT(*) FILTER (WHERE "totalPoints" < "opponentTotal")::int l, COUNT(*) FILTER (WHERE "totalPoints" = "opponentTotal")::int t
+   FROM season_match_stats, jsonb_array_elements(teams::jsonb) x WHERE season = $1 AND level = 'qualification' GROUP BY 1, 2)`;
 
 /**
  * Данные главной страницы (концепта) за один сезон -- из нашей базы, которую
@@ -48,8 +56,10 @@ export interface ConceptData {
   progress: { scanned: number; total: number } | null;
   top: ConceptTeam[];
   mt: ConceptMatch[];
+  /** Наибольшее значение каждого столбца Top Matches: по нему длина полосы. */
+  mm: MatchMax | null;
   rec: { wins: ConceptRecord[]; auto: ConceptRecord[]; avg: ConceptRecord[] };
-  latest: { d: string; e: string; c: string | null; n: number; m: string; o: number }[];
+  latest: { k: string; d: string; e: string; c: string | null; n: number; m: string; o: number; g: string | null }[];
   pulse: [string, number][];
   countries: { name: string; teams: number; c: string | null }[];
   leader: {
@@ -95,7 +105,7 @@ const waiting: (() => void)[] = [];
 async function slot<T>(run: () => Promise<T>): Promise<T> {
   if (busy >= 3) await new Promise<void>((r) => waiting.push(r));
   busy++;
-  try { return await run(); } finally { busy--; waiting.shift()?.(); }
+  try { return await run().catch((e: { code?: string }) => { if (!/^P10(01|17)$/.test(e?.code ?? '')) throw e; return new Promise<void>((r) => setTimeout(r, 1000)).then(run); }); } finally { busy--; waiting.shift()?.(); }
 }
 
 function within<T>(p: Promise<T>, ms = 8000): Promise<T | null> {
@@ -106,10 +116,10 @@ const num = (v: unknown) => (typeof v === 'bigint' ? Number(v) : (v as number));
 export function getConceptData(season: number): Promise<ConceptData> {
   // Не успели досчитать места на Houston или прогресс -- держим такой ответ
   // 15 с, а не 5 минут, чтобы следующий заход получил полный.
-  return cached(`concept:${season}`, 300, () => build(season),
+  return cached(`concept-3:${season}`, 300, () => build(season),
     // Пустой ответ тоже держим коротко: чаще всего это база не ответила на
     // проверку, а не сезон без данных, -- и пустая главная висела 5 минут.
-    (d) => (d.empty || !d.progress ? 15 : 300));
+    (d) => (d.empty || !d.progress ? 15 : 300), STALE);
 }
 
 /*
@@ -119,14 +129,14 @@ export function getConceptData(season: number): Promise<ConceptData> {
  */
 function houstonSeats(season: number) {
   return cached(`concept-hou:${season}`, 3600,
-    () => getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })));
+    () => getTickets(season, 'All', 'worlds').then((t) => ({ secured: t.secured, slots: t.slots })), undefined, STALE);
 }
 
 async function build(season: number): Promise<ConceptData> {
   const db = conceptDb();
   const blank: ConceptData = {
     season, empty: true, teams: 0, events: 0, alliances: 0, asOf: null, houston: null, progress: null,
-    top: [], mt: [], rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
+    top: [], mt: [], mm: null, rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
   };
   if (!db) return blank;
   const q = <T = Row>(sql: string, ...args: unknown[]) => slot(() => db.$queryRawUnsafe<T[]>(sql, ...args));
@@ -139,12 +149,12 @@ async function build(season: number): Promise<ConceptData> {
   const topP = q(
     // Лучшее выступление каждой команды по npOPR, и её сезон целиком рядом.
     `WITH best AS (
-       SELECT DISTINCT ON ("teamNumber") * FROM season_team_stats
+       SELECT DISTINCT ON ("teamNumber") * FROM ${STATS} x
         WHERE season = $1 AND "npOpr" IS NOT NULL
         ORDER BY "teamNumber", "npOpr" DESC),
      agg AS (
-       SELECT "teamNumber", SUM(wins) w, SUM(losses) l, SUM(ties) t, COUNT(*) e
-         FROM season_team_stats WHERE season = $1 GROUP BY "teamNumber")
+       SELECT "teamNumber", COALESCE(SUM(m.w), 0) w, COALESCE(SUM(m.l), 0) l, COALESCE(SUM(m.t), 0) t, COUNT(m.w) e
+         FROM ${STATS} x LEFT JOIN ${REC} m USING ("teamNumber", "eventCode") WHERE season = $1 GROUP BY "teamNumber")
      SELECT b.*, a.w, a.l, a.t, a.e FROM best b JOIN agg a USING ("teamNumber")
       ORDER BY b."npOpr" DESC LIMIT 30`, season);
   // История лидера стартует, как только известен лидер, -- не ждёт остальных.
@@ -154,31 +164,31 @@ async function build(season: number): Promise<ConceptData> {
 
   const recBy = (col: string) => q(
     `SELECT DISTINCT ON (s."teamNumber") s."teamNumber", s.name, s.country, s.state, s."eventName", s.${col} v
-       FROM season_team_stats s WHERE season = $1 AND s.${col} IS NOT NULL
+       FROM ${STATS} s WHERE season = $1 AND s.${col} IS NOT NULL
       ORDER BY s."teamNumber", s.${col} DESC`, season)
     .then((rows) => rows.sort((a, b) => num(b.v) - num(a.v)).slice(0, 5));
 
   const [[totals], top, history, matches, wins, auto, avg, latest, pulse, countries, houston, progress] = await Promise.all([
     q(`SELECT COUNT(DISTINCT "teamNumber") FILTER (WHERE "npOpr" IS NOT NULL) teams,
-              COUNT(DISTINCT "eventCode") events, MAX("eventEnd") last
-         FROM season_team_stats WHERE season = $1`, season),
+              (SELECT COUNT(DISTINCT "eventCode") FROM season_match_stats WHERE season = $1) events, MAX("eventEnd") FILTER (WHERE "npOpr" IS NOT NULL) last
+         FROM ${STATS} x WHERE season = $1`, season),
     topP,
     historyP,
     getConceptMatches(season, 1),
     // Больше всего побед на одном турнире без единого поражения.
-    q(`SELECT DISTINCT ON ("teamNumber") "teamNumber", name, country, state, "eventName", wins v
-         FROM season_team_stats WHERE season = $1 AND losses = 0 AND wins > 0
-        ORDER BY "teamNumber", wins DESC`, season)
+    q(`SELECT DISTINCT ON ("teamNumber") "teamNumber", name, country, state, "eventName", m.w v
+         FROM ${STATS} x JOIN ${REC} m USING ("teamNumber", "eventCode") WHERE season = $1 AND m.l = 0 AND m.w > 0
+        ORDER BY "teamNumber", m.w DESC`, season)
       .then((rows) => rows.sort((a, b) => num(b.v) - num(a.v)).slice(0, 5)),
     recBy('"autoOpr"'),
     recBy('"npAvg"'),
     // Последние сыгранные турниры и лучший робот каждого.
     q(`SELECT DISTINCT ON ("eventEnd", "eventCode") "eventEnd", "eventCode", "eventName", country, "teamNumber", name, "npOpr"
-         FROM season_team_stats WHERE season = $1 AND "eventEnd" IS NOT NULL AND "npOpr" IS NOT NULL
+         FROM ${STATS} x WHERE season = $1 AND "eventEnd" IS NOT NULL AND "npOpr" IS NOT NULL
         ORDER BY "eventEnd" DESC, "eventCode", "npOpr" DESC LIMIT 14`, season),
-    q(`SELECT "eventEnd" d, COUNT(DISTINCT "eventCode") n FROM season_team_stats
+    q(`SELECT "eventEnd" d, COUNT(DISTINCT "eventCode") n FROM ${STATS} x
         WHERE season = $1 AND "eventEnd" IS NOT NULL GROUP BY "eventEnd" ORDER BY "eventEnd" DESC LIMIT 10`, season),
-    q(`SELECT country, COUNT(DISTINCT "teamNumber") n FROM season_team_stats
+    q(`SELECT country, COUNT(DISTINCT "teamNumber") n FROM ${STATS} x
         WHERE season = $1 AND country IS NOT NULL AND "npOpr" IS NOT NULL
         GROUP BY country ORDER BY n DESC`, season),
     // Эти два идут через API FIRST и на холодную могут считаться минуту.
@@ -214,12 +224,12 @@ async function build(season: number): Promise<ConceptData> {
     houston,
     progress,
     top: teamRows,
-    mt: matches.rows,
+    mt: matches.rows, mm: matches.max,
     rec: { wins: rec(wins, (v) => String(v)), auto: rec(auto, (v) => v.toFixed(1)), avg: rec(avg, (v) => v.toFixed(1)) },
     latest: latest.map((e) => {
       const [, mo, d] = String(e.eventEnd).split('-');
-      return { d: `${+d} ${MON[+mo - 1]}`, e: String(e.eventName), c: flag(e.country as string | null),
-        n: num(e.teamNumber), m: String(e.name), o: round1(e.npOpr as number) };
+      return { k: String(e.eventCode), d: `${+d} ${MON[+mo - 1]}`, e: String(e.eventName), c: flag(e.country as string | null),
+        n: num(e.teamNumber), m: String(e.name), o: round1(e.npOpr as number), g: logoExt(num(e.teamNumber)) };
     }),
     pulse: pulse.reverse().map((p, i, all) => {
       const [, mo, d] = String(p.d).split('-');
@@ -260,6 +270,8 @@ export interface ConceptTeamFull extends ConceptTeam {
   bv: number | null; bve: string | null;
   /** Больше всего побед на одном турнире без поражений, и турнир. */
   uw: number; uwe: string | null;
+  /** Место неделю назад; null -- тогда ещё не играла. Нет поля -- сезон не текущий. */
+  pr?: number | null;
 }
 
 /**
@@ -267,22 +279,27 @@ export interface ConceptTeamFull extends ConceptTeam {
  * дальше сортировка, поиск и листание идут без сервера, как у FTSee.
  */
 export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
-  return cached(`concept-all:${season}`, 300, async () => {
+  return cached(`concept-all-2:${season}`, 300, async () => {
     const db = conceptDb();
     if (!db) return [];
+    // Неделю назад: те же ивенты без закончившихся за последние 7 дней.
+    const cut = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), live = season === CURRENT_SEASON;
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
-      `WITH s AS (SELECT * FROM season_team_stats WHERE season = $1),
+      `WITH s AS (SELECT * FROM ${STATS} x WHERE season = $1), rec AS MATERIALIZED ${REC},
        best AS (SELECT DISTINCT ON ("teamNumber") * FROM s WHERE "npOpr" IS NOT NULL ORDER BY "teamNumber", "npOpr" DESC),
-       agg AS (SELECT "teamNumber", SUM(wins) w, SUM(losses) l, SUM(ties) t, COUNT(*) e FROM s GROUP BY "teamNumber"),
+       agg AS (SELECT "teamNumber", COALESCE(SUM(m.w), 0) w, COALESCE(SUM(m.l), 0) l, COALESCE(SUM(m.t), 0) t, COUNT(m.w) e FROM s LEFT JOIN rec m USING ("teamNumber", "eventCode") GROUP BY "teamNumber"),
        ba AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "autoOpr" v, "eventName" ev FROM s WHERE "autoOpr" IS NOT NULL ORDER BY "teamNumber", "autoOpr" DESC),
        bv AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "npAvg" v, "eventName" ev FROM s WHERE "npAvg" IS NOT NULL ORDER BY "teamNumber", "npAvg" DESC),
-       uw AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", wins v, "eventName" ev FROM s WHERE losses = 0 AND wins > 0 ORDER BY "teamNumber", wins DESC)
+       uw AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", m.w v, "eventName" ev FROM s JOIN rec m USING ("teamNumber", "eventCode") WHERE m.l = 0 AND m.w > 0 ORDER BY "teamNumber", m.w DESC),
+       pr AS (SELECT "teamNumber", ROW_NUMBER() OVER (ORDER BY MAX("npOpr") DESC, "teamNumber") v FROM s
+               WHERE "npOpr" IS NOT NULL AND COALESCE("eventEnd", "eventStart") <= $2 GROUP BY "teamNumber")
        SELECT b."teamNumber", b.name, b.city, b.state, b.country, b."eventName", b."eventStart", b."eventEnd",
               b."npOpr", b."autoOpr", b."teleOpr", b."endgameOpr", b."npMax", b."npAvg",
-              a.w, a.l, a.t, a.e, ba.v ba, ba.ev bae, bv.v bv, bv.ev bve, uw.v uw, uw.ev uwe
+              a.w, a.l, a.t, a.e, ba.v ba, ba.ev bae, bv.v bv, bv.ev bve, uw.v uw, uw.ev uwe, pr.v pr
          FROM best b JOIN agg a USING ("teamNumber")
          LEFT JOIN ba USING ("teamNumber") LEFT JOIN bv USING ("teamNumber") LEFT JOIN uw USING ("teamNumber")
-        ORDER BY b."npOpr" DESC`, season));
+         LEFT JOIN pr USING ("teamNumber")
+        ORDER BY b."npOpr" DESC, b."teamNumber"`, season, cut));
     return rows.map((r, i) => ({
       r: i + 1, n: num(r.teamNumber), m: String(r.name), c: flag(r.country as string | null), co: (r.country as string | null) ?? null,
       s: (r.state as string | null) ?? null, ct: (r.city as string | null) ?? null,
@@ -295,34 +312,75 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
       ba: r.ba == null ? null : round1(r.ba as number), bae: r.bae === r.eventName ? null : ((r.bae as string | null) ?? null),
       bv: r.bv == null ? null : round1(r.bv as number), bve: r.bve === r.eventName ? null : ((r.bve as string | null) ?? null),
       uw: r.uw == null ? 0 : num(r.uw), uwe: r.uwe === r.eventName ? null : ((r.uwe as string | null) ?? null),
+      ...(live && { pr: r.pr == null ? null : num(r.pr) }),
     }));
-  }, (rows) => (rows.length ? 300 : 15));
+  }, (rows) => (rows.length ? 300 : 15), STALE);
 }
 
-/** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
-/** by='tot' -- по счёту с пенальти (рекорд с фолами), иначе без них. */
-export function getConceptMatches(season: number, page: number, country = '', by: 'np' | 'tot' = 'np'): Promise<{ rows: ConceptMatch[]; total: number }> {
-  const col = by === 'tot' ? '"totalPoints"' : '"npPoints"';
-  return cached(`concept-mt:${season}:${page}:${country}:${by}`, 300, async () => {
-    const db = conceptDb();
-    if (!db) return { rows: [], total: 0 };
-    // Фильтр по стране: альянс, в котором есть команда этой страны.
-    const where = country ? ` AND teams::jsonb @> $3::jsonb` : '';
-    const extra = country ? [JSON.stringify([{ country }])] : [];
-    const [total] = await slot(() => db.$queryRawUnsafe<Row[]>(
-      `SELECT COUNT(*) n FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0${where.replace('$3', '$2')}`, season, ...extra));
-    const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
-      `SELECT m.*, o."npPoints" opp, o.teams oteams, o."autoPoints" oau, o."endgamePoints" oen, o."totalPoints" otot FROM (
-         SELECT * FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0${where}
-          ORDER BY ${col} DESC NULLS LAST, "eventCode", "matchKey" LIMIT 10 OFFSET $2) m
-       LEFT JOIN LATERAL (
+/** Столбцы, по которым сортируется Top Matches. TeleOp -- без эндгейма, как в строке. Только эти выражения попадают в SQL. */
+const MATCH_COL = {
+  np: '"npPoints"', tot: '"totalPoints"', au: '"autoPoints"', en: '"endgamePoints"',
+  te: '("npPoints" - COALESCE("autoPoints", 0) - COALESCE("endgamePoints", 0))',
+  // TeleOp together with the endgame: the TeleOp column of Top Matches.
+  tn: '("npPoints" - COALESCE("autoPoints", 0))',
+} as const;
+export type MatchSort = keyof typeof MATCH_COL;
+export type MatchMax = Record<MatchSort, number>;
+export const isMatchSort = (x: string): x is MatchSort => Object.hasOwn(MATCH_COL, x);
+const MATCH_MAX = (Object.entries(MATCH_COL)).map(([k, e]) => `MAX(${e}) "${k}"`).join(', ');
+/** Второй альянс того же матча -- к строке m. */
+const OTHER_SIDE = `LEFT JOIN LATERAL (
          SELECT "npPoints", teams, "autoPoints", "endgamePoints", "totalPoints" FROM season_match_stats o
           WHERE o.season = m.season AND o."eventCode" = m."eventCode" AND o.alliance <> m.alliance
             AND regexp_replace(o."matchKey", ':[a-z]+$', '') = regexp_replace(m."matchKey", ':[a-z]+$', '')
-          LIMIT 1) o ON true
-       ORDER BY m.${col} DESC NULLS LAST, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * 10, ...extra));
-    return { rows: rows.map(toMatch), total: num(total?.n ?? 0) };
-  }, (r) => (r.rows.length ? 300 : 15));
+          LIMIT 1) o ON true`;
+const WITH_OTHER = 'm.*, o."npPoints" opp, o.teams oteams, o."autoPoints" oau, o."endgamePoints" oen, o."totalPoints" otot';
+
+/** What a column lists: No penalty -- matches where neither side was given a penalty point; With penalty -- scores that
+    hold penalty points; Auto and TeleOp -- every match, these points never include penalties. `m` is the row's alias. */
+const FOULS = (by: MatchSort) => (by === 'tot' ? ` AND m."totalPoints" > m."npPoints"` : by === 'np' ? ` AND COALESCE(m."totalPoints", m."npPoints") = m."npPoints"
+          AND NOT EXISTS (SELECT 1 FROM season_match_stats f WHERE f.season = m.season AND f."eventCode" = m."eventCode" AND f."totalPoints" > f."npPoints"
+            AND f."matchKey" = regexp_replace(m."matchKey", ':[a-z]+$', '') || CASE m.alliance WHEN 'red' THEN ':blue' ELSE ':red' END)` : '');
+
+/** Лучший матч каждой страны (у США и Канады -- штата, провинции): альянс, где играла команда оттуда. */
+export function getRegionMatches(season: number, by: MatchSort = 'np'): Promise<(ConceptMatch & { rc: string; rs: string })[]> {
+  const col = MATCH_COL[by];
+  return cached(`concept-mreg-2:${season}:${by}`, 900, async () => {
+    const db = conceptDb();
+    if (!db) return [];
+    const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
+      `WITH t AS (SELECT DISTINCT ON ("teamNumber") "teamNumber" n, country rc, CASE WHEN country IN ('USA', 'Canada') THEN COALESCE(state, '') ELSE '' END rs
+                    FROM ${STATS} x WHERE season = $1 AND country IS NOT NULL ORDER BY "teamNumber"),
+       best AS (SELECT DISTINCT ON (t.rc, t.rs) m.*, ${col} sortv, t.rc, t.rs
+                  FROM season_match_stats m CROSS JOIN LATERAL jsonb_array_elements(m.teams::jsonb) x JOIN t ON t.n = (x->>'number')::int
+                 WHERE m.season = $1 AND m."npPoints" >= 0${FOULS(by)}
+                 ORDER BY t.rc, t.rs, sortv DESC NULLS LAST, m."npPoints" DESC, m."eventCode", m."matchKey")
+       SELECT ${WITH_OTHER} FROM best m ${OTHER_SIDE} ORDER BY m.sortv DESC NULLS LAST, m.rc, m.rs`, season));
+    return rows.map((r) => ({ ...toMatch(r), rc: String(r.rc), rs: String(r.rs) }));
+  }, (r) => (r.length ? 900 : 15), STALE);
+}
+
+/** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
+export function getConceptMatches(season: number, page: number, country = '', by: MatchSort = 'np', size: 10 | 100 = 10): Promise<{ rows: ConceptMatch[]; total: number; max: MatchMax | null }> {
+  const col = MATCH_COL[by];
+  return cached(`concept-mt-2:${season}:${page}:${country}:${by}:${size}`, 300, async () => {
+    const db = conceptDb();
+    if (!db) return { rows: [], total: 0, max: null };
+    // Фильтр по стране: альянс, в котором есть команда этой страны.
+    const where = country ? ` AND teams::jsonb @> $3::jsonb` : '';
+    const extra = country ? [JSON.stringify([{ country }])] : [];
+    // Число и максимумы одни для любой сортировки и страницы: считаем раз, рядом со строками.
+    const totals = cached(`concept-mt-max:${season}:${country}`, 300, () => slot(() => db.$queryRawUnsafe<Row[]>(
+      `SELECT COUNT(*) n, ${MATCH_MAX} FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0${where.replace('$3', '$2')}`, season, ...extra)));
+    const [[total], rows] = await Promise.all([totals, slot(() => db.$queryRawUnsafe<Row[]>(
+      `SELECT ${WITH_OTHER} FROM (
+         SELECT *, ${col} sortv FROM season_match_stats m WHERE season = $1 AND "npPoints" >= 0${where}${FOULS(by)}
+          ORDER BY sortv DESC NULLS LAST, "npPoints" DESC, "eventCode", "matchKey" LIMIT ${size} OFFSET $2) m
+       ${OTHER_SIDE}
+       ORDER BY m.sortv DESC NULLS LAST, m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * size, ...extra))]);
+    const max = Object.fromEntries(Object.keys(MATCH_COL).map((k) => [k, num(total?.[k] ?? 0)])) as MatchMax;
+    return { rows: rows.map(toMatch), total: num(total?.n ?? 0), max };
+  }, (r) => (r.rows.length ? 300 : 15), STALE);
 }
 
 type T = { number: number; name: string | null }[];
@@ -359,7 +417,7 @@ export function getConceptCountries(season: number): Promise<ConceptCountry[]> {
     // Место в мире -- то же, что в рейтинге: лучший npOPR команды за сезон.
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
       `WITH best AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", name, country, "npOpr"
-                       FROM season_team_stats WHERE season = $1 AND "npOpr" IS NOT NULL
+                       FROM ${STATS} x WHERE season = $1 AND "npOpr" IS NOT NULL
                       ORDER BY "teamNumber", "npOpr" DESC),
             r AS (SELECT *, ROW_NUMBER() OVER (ORDER BY "npOpr" DESC) wr FROM best)
        SELECT country, COUNT(*) n, AVG("npOpr") avg, SUM((wr <= 100)::int) top100,
@@ -371,7 +429,7 @@ export function getConceptCountries(season: number): Promise<ConceptCountry[]> {
       best: ((r.best as { n: number; m: string | null; v: number; r: number }[]) ?? []).slice(0, 10)
         .map((t) => ({ n: num(t.n), m: t.m ?? `Team ${t.n}`, v: Math.round(num(t.v) * 10) / 10, r: num(t.r), g: logoExt(num(t.n)) })),
     }));
-  }, (r) => (r.length ? 300 : 15));
+  }, (r) => (r.length ? 300 : 15), STALE);
 }
 
 /*
@@ -386,11 +444,27 @@ function seasonBests(season: number): Promise<Bests> {
     if (!db) return [];
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT "teamNumber", MAX("npOpr") np, MAX("autoOpr") au, MAX("dcOpr") te, MAX("endgameOpr") en
-         FROM season_team_stats WHERE season = $1 AND "npOpr" IS NOT NULL GROUP BY "teamNumber"`, season));
+         FROM ${STATS} x WHERE season = $1 AND "npOpr" IS NOT NULL GROUP BY "teamNumber"`, season));
     // Без промежуточного округления: иначе 189.449 -> 189.45 -> 189.5, а в шапке 189.4.
     const f = (v: unknown) => (v == null ? null : num(v));
     return rows.map((r) => ({ n: num(r.teamNumber), np: f(r.np), au: f(r.au), te: f(r.te), en: f(r.en) }));
-  }, (r) => (r.length ? 300 : 15));
+  }, (r) => (r.length ? 300 : 15), STALE);
+}
+
+/* World rank by best npOPR in every season, from FTCScout: our own base holds the current season only. */
+function teamRanks(team: number): Promise<ConceptTeamPage['ranks']> {
+  let whole = true;
+  return cached(`concept-ranks:${team}`, 86400, async () => {
+    const all = await Promise.all(SEASONS.map(async ({ season }) => {
+      try {
+        const r = await fetch(`https://api.ftcscout.org/rest/v1/teams/${team}/quick-stats?season=${season}`, { signal: AbortSignal.timeout(5000) });
+        if (!r.ok) { if (r.status !== 404) whole = false; return null; }
+        const j = await r.json() as { tot?: { rank?: number }; count?: number }, rank = j.tot?.rank, of = j.count;
+        return Number.isInteger(rank) && Number.isInteger(of) && rank! > 0 && rank! <= of! ? { season, rank: rank!, of: of! } : null;
+      } catch { whole = false; return null; }
+    }));
+    return all.filter((x) => x != null).sort((a, b) => a.season - b.season);
+  }, () => (whole ? 86400 : 60));
 }
 
 /* Сведения о команде с открытого API FTCScout; держатся сутки. */
@@ -475,6 +549,8 @@ export interface ConceptTeamMatch {
 }
 export interface ConceptTeamEvent {
   code: string; name: string; start: string | null; rank: number | null; w: number; l: number; t: number;
+  /** Place in the league: a league meet has no ranking of its own. Taken from FIRST, it moves after every later meet; the stored one is the fallback. */
+  lr: number | null;
   np: number | null; au: number | null; te: number | null; en: number | null; mx: number | null; avg: number | null;
   matches: ConceptTeamMatch[];
   /** Средний ranking score команды на турнире (sortOrder1 у FIRST). */
@@ -499,7 +575,9 @@ export interface ConceptTeamPage {
   /** Места по той же цифре в мире, стране и штате. */
   places: Record<string, (number | null)[]>;
   /** Все награды за все сезоны, с турниром. */
-  banners: { season: number; name: string; series: number; event: string }[];
+  banners: { season: number; name: string; series: number; event: string; type: string | null }[];
+  /** World rank by best npOPR, season by season, oldest first (FTCScout). */
+  ranks: { season: number; rank: number; of: number }[];
   /** Турниры сезона из API, когда в базе по нему нет строк. */
   apiEvents: { code: string; name: string; start: string | null }[];
   /** Что команда пишет о себе (FTCScout): год основания, школа, сайт, спонсоры. */
@@ -518,18 +596,18 @@ export interface ConceptTeamPage {
  */
 type Career = { seasons: number[]; banners: ConceptTeamPage['banners']; events: Record<number, ConceptTeamPage['upcoming']> };
 function teamCareerApi(team: number): Promise<Career> {
-  return cached(`concept-career:${team}`, 86400, async () => {
+  return cached(`concept-career-3:${team}`, 86400, async () => {
     const per = await Promise.all(SEASONS.map(async ({ season }) => {
       const [evs, aws] = await Promise.all([
         within(getTeamEvents(season, team), 8000).then((v) => v ?? []).catch(() => []),
         within(getTeamAwards(season, team), 8000).then((v) => v ?? []).catch(() => []),
       ]);
-      const name = new Map(evs.map((e) => [e.code, e.name]));
+      const at = new Map(evs.map((e) => [e.code, e]));
       return {
         season, played: evs.length > 0,
         events: evs.map((e) => ({ code: e.code, name: e.name, start: (e as { dateStart?: string }).dateStart?.slice(0, 10) ?? null,
           where: [e.venue, e.city, e.stateprov].filter(Boolean).join(', ') || null })),
-        banners: aws.filter((a) => a.teamNumber === team).map((a) => ({ season, name: a.name, series: a.series, event: name.get(a.eventCode ?? '') ?? a.eventCode ?? '' })),
+        banners: aws.filter((a) => a.teamNumber === team).map((a) => ({ season, name: a.name, series: a.series, event: at.get(a.eventCode ?? '')?.name ?? a.eventCode ?? '', type: at.get(a.eventCode ?? '')?.typeName ?? null })),
       };
     }));
     return {
@@ -541,7 +619,7 @@ function teamCareerApi(team: number): Promise<Career> {
 }
 
 export function getConceptTeam(season: number, team: number): Promise<ConceptTeamPage | null> {
-  return cached(`concept-team:${season}:${team}`, 300, async () => {
+  return cached(`concept-team-3:${season}:${team}`, 300, async () => {
     const db = conceptDb();
     if (!db) return null;
     const [all, evs, ms, past, api] = await Promise.all([
@@ -549,7 +627,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       slot(() => db.$queryRawUnsafe<Row[]>(
         `SELECT "eventCode", "eventName", "eventStart", name, city, state, country, rank, wins, losses, ties,
                 "npOpr", "autoOpr", "teleOpr", "endgameOpr", "npMax", "npAvg"
-           FROM season_team_stats WHERE season = $1 AND "teamNumber" = $2 ORDER BY "eventStart", "eventCode"`, season, team)),
+           FROM ${STATS} x WHERE season = $1 AND "teamNumber" = $2 ORDER BY "eventStart", "eventCode"`, season, team)),
       slot(() => db.$queryRawUnsafe<Row[]>(
         `SELECT "eventCode", "matchKey", level, "matchNumber", series, alliance, "npPoints", "totalPoints", "opponentTotal", teams, opponents
            FROM season_match_stats WHERE season = $1 AND teams::jsonb @> $2::jsonb
@@ -557,11 +635,11 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       db.teamCareerSeason.findMany({ where: { teamNumber: team }, orderBy: { season: 'asc' } }).catch(() => []),
       teamCareerApi(team),
     ]);
-    const [bests, info] = await Promise.all([seasonBests(season).catch(() => [] as Bests), within(teamInfo(team), 3000)]);
+    const [bests, info, ranks] = await Promise.all([seasonBests(season).catch(() => [] as Bests), within(teamInfo(team), 3000), within(teamRanks(team), 4000)]);
     const codes = evs.map((e) => String(e.eventCode));
     const sizes = codes.length ? await slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT t."eventCode", COUNT(*) n, COUNT(t."npOpr") o, COUNT(*) FILTER (WHERE t."npOpr" > m."npOpr") up
-         FROM season_team_stats t JOIN season_team_stats m ON m.season = t.season AND m."eventCode" = t."eventCode" AND m."teamNumber" = $3
+         FROM ${STATS} t JOIN ${STATS} m ON m.season = t.season AND m."eventCode" = t."eventCode" AND m."teamNumber" = $3
         WHERE t.season = $1 AND t."eventCode" = ANY($2::text[]) GROUP BY t."eventCode"`,
       season, codes, team)).catch(() => []) : [];
     const size = new Map(sizes.map((r) => [String(r.eventCode), num(r.n)])), opr = new Map(sizes.map((r) => [String(r.eventCode), { r: num(r.up) + 1, of: num(r.o) }]));
@@ -582,6 +660,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
     }) : [];
     const mini = (j: unknown): Mini[] => ((j as T) ?? []).map((t) => ({ n: t.number, m: t.name ?? `Team ${t.number}`, g: logoExt(t.number) }));
     const det = new Map(await Promise.all(codes.map(async (c) => [c, await within(getEventDetail(season, c), 8000).catch(() => null)] as const)));
+    const meets = new Set((await loadSeasonEvents(season).catch(() => [])).filter((e) => e.type === 'League Meet').map((e) => e.code));
     const byEvent = new Map<string, ConceptTeamMatch[]>();
     for (const m of ms) {
       const lvl = String(m.level);
@@ -620,14 +699,16 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       events: evs.map((e) => ({
         code: String(e.eventCode), name: String(e.eventName), start: (e.eventStart as string) ?? null,
         of: det.get(String(e.eventCode))?.teams || size.get(String(e.eventCode)) || null, where: apiEv.get(String(e.eventCode))?.where ?? null,
-        rs: det.get(String(e.eventCode))?.ranks[team]?.rs ?? null,
+        rs: meets.has(String(e.eventCode)) ? null : det.get(String(e.eventCode))?.ranks[team]?.rs ?? null,
         oprRank: e.npOpr == null ? null : opr.get(String(e.eventCode))?.r ?? null, oprOf: opr.get(String(e.eventCode))?.of ?? null,
-        rank: e.rank == null ? null : num(e.rank), w: num(e.wins), l: num(e.losses), t: num(e.ties),
+        rank: e.rank == null || meets.has(String(e.eventCode)) ? null : num(e.rank), lr: e.rank != null && meets.has(String(e.eventCode)) ? det.get(String(e.eventCode))?.ranks[team]?.rank ?? num(e.rank) : null,
+        ...((l) => ({ w: l('W'), l: l('L'), t: l('T') }))((r: string) => (byEvent.get(String(e.eventCode)) ?? []).filter((m) => m.no.startsWith('Q') && m.res === r).length),
         np: f1(e.npOpr), au: f1(e.autoOpr), te: f1(e.teleOpr), en: f1(e.endgameOpr), mx: e.npMax == null ? null : num(e.npMax), avg: f1(e.npAvg),
         matches: byEvent.get(String(e.eventCode)) ?? [],
       })),
       career: past.map((p) => ({ season: p.season, events: p.events, w: p.wins, l: p.losses, t: p.ties, peak: p.peakPlacement,
         awards: ((p.awards as { type: string }[]) ?? []).map((a) => a.type) })),
+      ranks: ranks ?? [],
       info: info ?? { rookie: null, school: null, website: null, sponsors: [] },
       seasons: [...new Set([...api.seasons, ...(row || me ? [season] : [])])].sort((a, b) => b - a),
       metrics, places: Object.fromEntries((['np', 'au', 'te'] as const).map((k) => [k, [among(null, k), among(inCountry, k), row?.s ? among(inState, k) : null]])),

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Dict } from '@/lib/i18n';
 import type { PendingLogo } from '@/lib/adminStore';
 import { Panel } from '../ui';
@@ -16,6 +16,13 @@ import { Panel } from '../ui';
 export function LogoSubmissions({ logos, t }: { logos: PendingLogo[]; t: Dict }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+
+  // Кнопка «назад» достаёт страницу из памяти браузера уже открытой: перезагружаем, чтобы снова спросили пароль.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
 
   async function act(action: 'reviewLogo' | 'approveLogo', id: string) {
     setBusy(id);

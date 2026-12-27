@@ -37,6 +37,7 @@ export interface EventsEvent {
   fieldCount: number | null;
   remote: boolean;
   liveStreamUrl: string | null;
+  leagueCode: string | null;
   website: string | null;
 }
 
@@ -55,6 +56,8 @@ export interface EventsRanking {
   qualAverage: number;
   dq: number;
   matchesPlayed: number;
+  /** A league counts only the best matches of a team. */
+  matchesCounted?: number;
 }
 
 export interface EventsScheduleTeam {
@@ -288,6 +291,16 @@ export async function getEvent(season: number, code: string): Promise<EventsEven
 export async function getRankings(season: number, code: string): Promise<EventsRanking[]> {
   const data = await get<{ rankings: EventsRanking[] }>(`/${season}/rankings/${code}`, config.ttl.live);
   return data?.rankings ?? [];
+}
+
+/** Standings of a league over all its meets, with the league's own name. */
+export async function getLeague(season: number, region: string, code: string): Promise<{ name: string; rankings: EventsRanking[] } | null> {
+  const [all, table] = await Promise.all([
+    get<{ leagues: { region: string; code: string; name: string }[] }>(`/${season}/leagues`, config.ttl.static),
+    get<{ rankings: EventsRanking[] }>(`/${season}/leagues/rankings/${encodeURIComponent(region)}/${encodeURIComponent(code)}`, config.ttl.live),
+  ]);
+  if (!table?.rankings?.length) return null;
+  return { name: all?.leagues.find((l) => l.region === region && l.code === code)?.name ?? code, rankings: table.rankings };
 }
 
 /**

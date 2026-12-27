@@ -416,8 +416,9 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
    */
   const endgameOf = (side: events.EventsAllianceScore | null): number | null => {
     if (!side) return null;
-    const value = side.teleopParkPoints;
-    return typeof value === 'number' ? value : null;
+    // 2026 park, 2025 base, 2024 park and ascent.
+    const parts = [side.teleopParkPoints, side.teleopBasePoints, side.teleopAscentPoints].filter((v): v is number => typeof v === 'number');
+    return parts.length ? parts.reduce((a, b) => a + b, 0) : null;
   };
 
   const byKey = new Map(records.map((record) => [`${record.level}:${record.matchNumber}`, record]));

@@ -90,10 +90,10 @@ export const config = {
 
 /**
  * Identifies this deployment, so a cached provider answer cannot outlive the
- * release that fetched it. Vercel sets the first; the fallback keeps a local
+ * release that fetched it. Render sets the commit; the fallback keeps a local
  * run from sharing a key with anything else.
  */
 export const BUILD_TAG =
-  process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev';
+  process.env.RENDER_GIT_COMMIT ?? 'dev';
 
 export const USER_AGENT = 'FTC-Team-Command-Center/1.0 (+team-intelligence-dashboard)';
