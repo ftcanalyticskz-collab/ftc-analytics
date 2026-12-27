@@ -928,13 +928,19 @@ export async function renderTeam(season: number, team: number, concept = false):
   // As on FIRST's own team page, a banner is for an Inspire Award (first place) or a Winning Alliance. Other awards go in the list below.
   type Won = (typeof P.banners)[number];
   const tier = (b: Won) => { const t = (b.type ?? '').toLowerCase().replace(/[^a-z]/g, ''); return t === 'firstchampionship' ? 'FIRST Championship' : t.startsWith('premier') ? 'Premier Event' : ''; };
-  const place = (b: Won) => b.event.replace(/^FIRST Championship - FIRST Tech Challenge( - )?/, '') || 'World final';
+  const place = (b: Won) => { const div = /[^-,]*? Division$/.exec(b.event)?.[0].trim(), name = b.event.replace(/ - [^-]* Division$/, '');
+    if (tier(b) === 'FIRST Championship') return [/Houston|Detroit|St\. Louis/.exec(name)?.[0], div].filter(Boolean).join(', ') || 'World final';
+    return [tier(b) ? name.replace(/ Premier Event.*$/, '') : name, div].filter(Boolean).join(', '); };
   const isWin = (b: Won) => { const k = awardOf(b).kind; return k === 'Winning Alliance' || (k === 'Inspire Award' && b.series <= 1); };
-  const weight = (b: Won) => (tier(b) === 'FIRST Championship' ? 0 : isWin(b) ? (awardOf(b).kind === 'Inspire Award' ? 1 : 2) : /^Inspire/.test(b.name) ? 3 : /Finalist/.test(b.name) ? 4 : 5);
+  const weight = (b: Won) => (tier(b) === 'FIRST Championship' ? (place(b) === 'World final' ? -1 : 0) : isWin(b) ? (awardOf(b).kind === 'Inspire Award' ? 1 : 2) : /^Inspire/.test(b.name) ? 3 : /Finalist/.test(b.name) ? 4 : 5);
+  /** A pennant: orange for a win at the FIRST Championship or a Premier Event, dark for everything else. */
   const winBanner = (b: Won) => {
-    const { kind, note } = awardOf(b), top = tier(b), si = seasonInfo(b.season), div = /^[^,]* Division/.exec(note)?.[0];
-    return `<li><div class="bnr ${kind === 'Inspire Award' ? 'i' : 'w'}${top === 'Premier Event' ? ' pe' : ''}" title="${esc(`${kind}, ${b.event}`)}"><img src="${si.logo}" alt="${esc(si.game)}" width="84" height="64" loading="lazy">${top ? `<em>${top}</em>` : ''}<strong>${kind === 'Inspire Award' ? 'Inspire Award' : kind}</strong><span>${div ? `${esc(div)}, ` : ''}${esc(place(b))}</span><b>${esc(si.years)}</b></div></li>`;
+    const { kind, note } = awardOf(b), top = tier(b), si = seasonInfo(b.season), at = place(b), div = /^[^,]* Division/.exec(note)?.[0], al = / Alliance$/.test(kind);
+    const role = al ? '' : b.series === 2 ? ', 2nd' : b.series === 3 ? ', 3rd' : '';
+    return `<li><div class="bnr${top && isWin(b) ? ' top' : ''}" title="${esc(`${kind}, ${b.event}`)}"><img src="/ui3/s/mark-${b.season}.png" alt="${esc(si.game)}" width="112" height="64" loading="lazy">${top ? `<em>${top.replace('FIRST', '<i>FIRST</i>')}</em>` : ''}<span>${div && !at.includes(div) ? `${at === 'World final' ? '' : `${esc(at)}, `}${esc(div)}` : esc(at)}</span><strong>${kind === 'Winning Alliance' && top ? 'Winner' : esc(kind.replace(/ Award( Winner)?$/, ''))}${role}</strong><b>${esc(si.years)}</b></div></li>`;
   };
+  const big = P.banners.filter((b) => tier(b)).sort((a, b) => b.season - a.season || Number(isWin(b)) - Number(isWin(a)) || weight(a) - weight(b));
+  const topAwards = big.length ? `<section class="wrap tp-sec" id="top-aw"><div class="ta-p"><div class="sec-head"><h2>Worlds and Premier Events</h2><span class="rule"></span></div><ul class="bnr-w">${big.map(winBanner).join('')}</ul></div></section>` : '';
   /* Карьера по сезонам: сезон раскрывается, внутри его награды. */
   const played2 = P.events.flatMap((e) => e.matches), cnt = (x: string) => played2.filter((m) => m.res === x).length;
   const years = new Map(career.map((c) => [c.season, { events: c.events, w: c.w, l: c.l, t: c.t }]));
@@ -1002,6 +1008,7 @@ export async function renderTeam(season: number, team: number, concept = false):
     </section>
     <section class="wrap tp-sec">${stats}</section>
     ${metricsBlock}
+    ${concept ? topAwards : ''}
     <section class="wrap tp-sec">
       <div class="sec-head"><h2>Events this season</h2><span class="rule"></span><span class="note">${P.events.length || P.apiEvents.length} events${P.events.length ? ` &middot; ${P.events.reduce((a, e) => a + e.matches.length, 0)} matches` : ''}</span></div>
       ${concept ? cCareer : ''}<div class="tp-evs">${upcoming}${erHead}${events || (P.apiEvents.length ? P.apiEvents.slice().sort((x, y) => String(y.start).localeCompare(String(x.start))).map((e, i) => `

@@ -596,7 +596,7 @@ export interface ConceptTeamPage {
  */
 type Career = { seasons: number[]; banners: ConceptTeamPage['banners']; events: Record<number, ConceptTeamPage['upcoming']> };
 function teamCareerApi(team: number): Promise<Career> {
-  return cached(`concept-career-3:${team}`, 86400, async () => {
+  return cached(`concept-career-4:${team}`, 86400, async () => {
     const per = await Promise.all(SEASONS.map(async ({ season }) => {
       const [evs, aws] = await Promise.all([
         within(getTeamEvents(season, team), 8000).then((v) => v ?? []).catch(() => []),
@@ -606,7 +606,7 @@ function teamCareerApi(team: number): Promise<Career> {
       return {
         season, played: evs.length > 0,
         events: evs.map((e) => ({ code: e.code, name: e.name, start: (e as { dateStart?: string }).dateStart?.slice(0, 10) ?? null,
-          where: [e.venue, e.city, e.stateprov].filter(Boolean).join(', ') || null })),
+          where: [e.venue, e.city, e.stateprov].filter((x) => x && x !== '-').join(', ') || null })),
         banners: aws.filter((a) => a.teamNumber === team).map((a) => ({ season, name: a.name, series: a.series, event: at.get(a.eventCode ?? '')?.name ?? a.eventCode ?? '', type: at.get(a.eventCode ?? '')?.typeName ?? null })),
       };
     }));
@@ -619,7 +619,7 @@ function teamCareerApi(team: number): Promise<Career> {
 }
 
 export function getConceptTeam(season: number, team: number): Promise<ConceptTeamPage | null> {
-  return cached(`concept-team-3:${season}:${team}`, 300, async () => {
+  return cached(`concept-team-4:${season}:${team}`, 300, async () => {
     const db = conceptDb();
     if (!db) return null;
     const [all, evs, ms, past, api] = await Promise.all([
@@ -712,7 +712,9 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
       info: info ?? { rookie: null, school: null, website: null, sponsors: [] },
       seasons: [...new Set([...api.seasons, ...(row || me ? [season] : [])])].sort((a, b) => b - a),
       metrics, places: Object.fromEntries((['np', 'au', 'te'] as const).map((k) => [k, [among(null, k), among(inCountry, k), row?.s ? among(inState, k) : null]])),
-      banners: api.banners.sort((a, b) => b.season - a.season || (a.name.startsWith('Inspire') ? -1 : 0) - (b.name.startsWith('Inspire') ? -1 : 0)),
+      // FIRST lists a division's winners twice: at the division and again at the whole event. The division keeps the award.
+      banners: api.banners.filter((x) => { const m = /^(.+ Division) (Winning|Finalist) Alliance/.exec(x.name);
+        return !m || x.event.endsWith(m[1]) || !api.banners.some((o) => o !== x && o.season === x.season && o.event.endsWith(m[1]) && o.name.includes(`${m[2]} Alliance`)); }).sort((a, b) => b.season - a.season || (a.name.startsWith('Inspire') ? -1 : 0) - (b.name.startsWith('Inspire') ? -1 : 0)),
       apiEvents: evs.length ? [] : api.events[season] ?? [],
       upcoming: (api.events[season] ?? []).filter((e) => !codes.includes(e.code) && (e.start ?? '') > new Date().toISOString().slice(0, 10))
         .sort((a, b) => String(a.start).localeCompare(String(b.start))),
