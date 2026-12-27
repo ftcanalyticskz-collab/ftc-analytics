@@ -1,4 +1,5 @@
 import { getEventQuotas, getWorldsQuotas, type WorldsQuota } from './worldsQuota';
+import { awardBanner } from './awardBanner';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import cityCoords from './cityCoords.json';
@@ -933,14 +934,18 @@ export async function renderTeam(season: number, team: number, concept = false):
     return [tier(b) ? name.replace(/ Premier Event.*$/, '') : name, div].filter(Boolean).join(', '); };
   const isWin = (b: Won) => { const k = awardOf(b).kind; return k === 'Winning Alliance' || (k === 'Inspire Award' && b.series <= 1); };
   const weight = (b: Won) => (tier(b) === 'FIRST Championship' ? (place(b) === 'World final' ? -1 : 0) : isWin(b) ? (awardOf(b).kind === 'Inspire Award' ? 1 : 2) : /^Inspire/.test(b.name) ? 3 : /Finalist/.test(b.name) ? 4 : 5);
-  /** A pennant: orange for a win at the FIRST Championship or a Premier Event, dark for everything else. */
+  const div = (b: Won) => /[^-,]*? Division$/.exec(b.event)?.[0].trim() ?? /^[^,]* Division/.exec(awardOf(b).note)?.[0] ?? '';
+  const nth = (b: Won) => (/ Alliance$/.test(awardOf(b).kind) || b.series < 2 ? '' : b.series === 2 ? ' 2nd' : ' 3rd');
+  /** Worlds and Premier Events hang as banners that open large; every other win is a pennant, as on the official site; the rest are trophies. */
   const winBanner = (b: Won) => {
-    const { kind, note } = awardOf(b), top = tier(b), si = seasonInfo(b.season), at = place(b), div = /^[^,]* Division/.exec(note)?.[0], al = / Alliance$/.test(kind);
-    const role = al ? '' : b.series === 2 ? ', 2nd' : b.series === 3 ? ', 3rd' : '';
-    return `<li><div class="bnr${top && isWin(b) ? ' top' : ''}" title="${esc(`${kind}, ${b.event}`)}"><img src="/ui3/s/mark-${b.season}.png" alt="${esc(si.game)}" width="112" height="64" loading="lazy">${top ? `<em>${top.replace('FIRST', '<i>FIRST</i>')}</em>` : ''}<span>${div && !at.includes(div) ? `${at === 'World final' ? '' : `${esc(at)}, `}${esc(div)}` : esc(at)}</span><strong>${kind === 'Winning Alliance' && top ? 'Winner' : esc(kind.replace(/ Award( Winner)?$/, ''))}${role}</strong><b>${esc(si.years)}</b></div></li>`;
+    const { kind } = awardOf(b), years = seasonInfo(b.season).years, say = `${kind}${nth(b)}, ${b.event}, ${years}`;
+    if (tier(b)) return `<li><button class="abn" type="button" aria-haspopup="dialog" aria-label="${esc(say)}" data-name="${esc(`${P.n}-${b.season}-${kind}${nth(b)}-${b.event}`)}">${awardBanner({ worlds: tier(b) === 'FIRST Championship', event: b.event.replace(/ Premier Event.*$/, '').replace(' - ', ' '), division: div(b) || (tier(b) === 'FIRST Championship' && / Alliance$/.test(kind) ? 'World Final' : ''), award: `${kind}${nth(b)}`, years })}</button></li>`;
+    if (!isWin(b)) return `<li><div class="trp" title="${esc(say)}"><img src="/ui3/aw/${/ Alliance$/.test(kind) ? 'alliance' : 'judged'}.webp" alt="" width="300" height="${/ Alliance$/.test(kind) ? 480 : 320}" loading="lazy"><strong>${esc(kind.replace(/ Award$/, ''))}${nth(b)}</strong><span>${esc(b.event.replace(/ - [^-]* Division$/, ''))}</span><b>${esc(years)}</b></div></li>`;
+    return `<li><div class="bnr${kind === 'Inspire Award' ? ' i' : ''}" title="${esc(say)}"><b>${esc(years)}</b><strong>${esc(kind.replace(/ Award$/, '').toUpperCase())}</strong><span>${esc(b.event.replace(/ - [^-]* Division$/, ''))}${div(b) ? `, ${esc(div(b))}` : ''}</span></div></li>`;
   };
-  const big = P.banners.filter((b) => tier(b)).sort((a, b) => b.season - a.season || Number(isWin(b)) - Number(isWin(a)) || weight(a) - weight(b));
-  const topAwards = big.length ? `<section class="wrap tp-sec" id="top-aw"><div class="ta-p"><div class="sec-head"><h2>Worlds and Premier Events</h2><span class="rule"></span></div><ul class="bnr-w">${big.map(winBanner).join('')}</ul></div></section>` : '';
+  const big = P.banners.filter((b) => b.season === season).sort((a, b) => Number(!tier(a)) - Number(!tier(b)) || Number(isWin(b)) - Number(isWin(a)) || weight(a) - weight(b));
+  const topAwards = big.length ? `<section class="wrap tp-sec" id="top-aw"><div class="ta-p"><div class="sec-head"><h2>Awards</h2><span class="rule"></span></div><ul class="bnr-w" tabindex="0" aria-label="Awards this season">${big.map(winBanner).join('')}</ul></div></section>` : '';
+  const bannerWin = P.banners.some((b) => tier(b)) ? `<dialog class="ctd abn-d" aria-label="Banner"><div class="ctd-card"><button class="ctd-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="abn-v"></div><button class="abn-s" type="button">Save PNG</button></div></dialog>` : '';
   /* Карьера по сезонам: сезон раскрывается, внутри его награды. */
   const played2 = P.events.flatMap((e) => e.matches), cnt = (x: string) => played2.filter((m) => m.res === x).length;
   const years = new Map(career.map((c) => [c.season, { events: c.events, w: c.w, l: c.l, t: c.t }]));
@@ -1008,7 +1013,7 @@ export async function renderTeam(season: number, team: number, concept = false):
     </section>
     <section class="wrap tp-sec">${stats}</section>
     ${metricsBlock}
-    ${concept ? topAwards : ''}
+    ${concept ? topAwards + bannerWin : ''}
     <section class="wrap tp-sec">
       <div class="sec-head"><h2>Events this season</h2><span class="rule"></span><span class="note">${P.events.length || P.apiEvents.length} events${P.events.length ? ` &middot; ${P.events.reduce((a, e) => a + e.matches.length, 0)} matches` : ''}</span></div>
       ${concept ? cCareer : ''}<div class="tp-evs">${upcoming}${erHead}${events || (P.apiEvents.length ? P.apiEvents.slice().sort((x, y) => String(y.start).localeCompare(String(x.start))).map((e, i) => `

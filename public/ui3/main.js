@@ -77,6 +77,28 @@ for (const b of $$('.st-b[data-src]')) b.addEventListener('click', () => {
   d.onclick = (e) => { if (e.target === d || e.target.closest('.ctd-x')) d.close(); };
 });
 
+/* A banner opens large and saves as a PNG. */
+const abd = $('.abn-d');
+if (abd) {
+  let name = '';
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('.abn'); if (!b) return; name = b.dataset.name; $('.abn-v', abd).replaceChildren($('svg', b).cloneNode(true)); abd.showModal(); });
+  abd.addEventListener('click', (e) => { if (e.target === abd || e.target.closest('.ctd-x')) abd.close(); });
+  $('.abn-s', abd).addEventListener('click', async () => {
+    // Canvas can use the font the page has loaded, a picture cannot: the drawing goes in as a picture, the words as canvas text.
+    const svg = $('.abn-v svg', abd).cloneNode(true), words = $$('text', svg), K = 4, cv = document.createElement('canvas'), c = cv.getContext('2d'), img = new Image();
+    words.forEach((t) => t.remove()); svg.setAttribute('width', cv.width = 300 * K); svg.setAttribute('height', cv.height = 390 * K);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg)); await img.decode(); c.drawImage(img, 0, 0);
+    const face = (t, it) => `${it ? 'italic ' : ''}700 ${t.getAttribute('font-size') * K}px "Instrument Sans", Arial, sans-serif`;
+    await Promise.all([document.fonts.load('700 40px "Instrument Sans"'), document.fonts.load('italic 700 40px "Instrument Sans"')]).catch(() => {});
+    for (const t of words) {
+      const runs = [...t.childNodes].map((r) => { c.font = face(t, r.nodeType === 1); return { s: r.textContent, f: c.font, w: c.measureText(r.textContent).width }; });
+      let x = (300 * K - runs.reduce((a, r) => a + r.w, 0)) / 2; c.fillStyle = t.getAttribute('fill');
+      for (const r of runs) { c.font = r.f; c.fillText(r.s, x, t.getAttribute('y') * K); x += r.w; }
+    }
+    cv.toBlob((blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
+  });
+}
+
 /* Wrapped pictures are drawn when they come on screen. */
 for (const b of $$('.sw-b')) {
   const wd = b.nextElementSibling?.matches('.wr-d') ? b.nextElementSibling : $$('.wr-d').find((d) => !d.closest('.et-h'));
