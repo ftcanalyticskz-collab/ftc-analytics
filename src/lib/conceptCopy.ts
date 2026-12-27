@@ -9,7 +9,7 @@ type Pair = [from: string, to: string];
 const COMMON: Pair[] = [
   ['they are not provided or checked by <i>FIRST</i>.', '<i>FIRST</i> does not provide or check them.'],
   ['<span class="ln"><span>Where the teams</span></span><span class="ln"><span><span class="acc">come from.</span></span></span>', '<span class="ln"><span>Countries</span></span>'],
-  [/* one family for the whole site: Instrument Sans */ 'family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&', 'family=Instrument+Sans:ital,wdth,wght@0,75..100,400..700;1,75..100,400..700&'],
+  [/* two families, one face per role: see "Type by role" in concept.css. */ 'family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&', 'family=Oswald:wght@500;600&family=Roboto:ital,wdth,wght@0,75..100,400..700;1,75..100,400..700&family=Roboto+Mono:wght@400;600&family=Roboto+Slab:wght@600&'],
 ];
 
 const RATING: Pair[] = [

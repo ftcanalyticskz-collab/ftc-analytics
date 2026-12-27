@@ -619,7 +619,7 @@ function teamCareerApi(team: number): Promise<Career> {
 }
 
 export function getConceptTeam(season: number, team: number): Promise<ConceptTeamPage | null> {
-  return cached(`concept-team-4:${season}:${team}`, 300, async () => {
+  return cached(`concept-team-5:${season}:${team}`, 300, async () => {
     const db = conceptDb();
     if (!db) return null;
     const [all, evs, ms, past, api] = await Promise.all([
@@ -690,7 +690,7 @@ export function getConceptTeam(season: number, team: number): Promise<ConceptTea
     return {
       n: team, m: String(me?.name ?? row?.m ?? (known as { m?: string; name?: string } | undefined)?.m ?? (known as { name?: string } | undefined)?.name ?? `Team ${team}`), city: (me?.city as string) ?? row?.ct ?? null, state: (me?.state as string) ?? row?.s ?? null,
       country: COUNTRY_NAME[String(me?.country)] ?? ((me?.country as string) ?? null), c, g: logoExt(team),
-      photo: robotPhoto(team), instagram: teamInstagram(team), row,
+      photo: robotPhoto(team), instagram: teamInstagram(team, info?.website), row,
       rank: {
         world: row?.r ?? 0, worldOf: all.length,
         country: row ? inCountry.findIndex((r) => r.n === team) + 1 : 0, countryOf: inCountry.length,

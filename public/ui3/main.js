@@ -88,8 +88,8 @@ if (abd) {
     const svg = $('.abn-v svg', abd).cloneNode(true), words = $$('text', svg), K = 4, cv = document.createElement('canvas'), c = cv.getContext('2d'), img = new Image();
     words.forEach((t) => t.remove()); svg.setAttribute('width', cv.width = 300 * K); svg.setAttribute('height', cv.height = 390 * K);
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg)); await img.decode(); c.drawImage(img, 0, 0);
-    const face = (t, it) => `${it ? 'italic ' : ''}700 ${t.getAttribute('font-size') * K}px "Instrument Sans", Arial, sans-serif`;
-    await Promise.all([document.fonts.load('700 40px "Instrument Sans"'), document.fonts.load('italic 700 40px "Instrument Sans"')]).catch(() => {});
+    const face = (t, it) => `${it ? 'italic ' : ''}600 ${t.getAttribute('font-size') * K}px Oswald, Arial, sans-serif`;
+    await Promise.all([document.fonts.load('600 40px Oswald')]).catch(() => {});
     for (const t of words) {
       const runs = [...t.childNodes].map((r) => { c.font = face(t, r.nodeType === 1); return { s: r.textContent, f: c.font, w: c.measureText(r.textContent).width }; });
       let x = (300 * K - runs.reduce((a, r) => a + r.w, 0)) / 2; c.fillStyle = t.getAttribute('fill');
@@ -189,6 +189,13 @@ if (!calm) {
   const io = new IntersectionObserver((es) => { for (const { isIntersecting, target } of es) if (isIntersecting) { io.unobserve(target);
     [...target.querySelectorAll('i')].forEach((b, k) => b.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 320, delay: k * 40, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })); } }, { threshold: .4 });
   for (const s of $$('.ev2-s')) io.observe(s);
+}
+/* Event panels rise in one after another as they come on screen, and npOPR rolls like a scoreboard. Once each. */
+if (!calm) {
+  const io = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach(({ target }, k) => { io.unobserve(target); const delay = Math.min(k * 45, 300), n = target.querySelector('.er-c.np b');
+    target.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+    if (/^\d/.test(n?.firstChild?.data ?? '')) setTimeout(() => roll(n), delay); }));
+  for (const r of $$('.tp-evs > .ev2')) io.observe(r);
 }
 function roll(p) {
   const node = p.firstChild, text = node.data, box = document.createElement('span'); box.className = 'roll'; box.setAttribute('aria-hidden', 'true');

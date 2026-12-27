@@ -33,7 +33,7 @@ const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** Splits into lines of at most `max` px, then shrinks the type until the longest word fits. */
 function fit(text: string, size: number, max: number, rows: number) {
   for (let s = size; ; s -= 1) {
-    const room = max / (s * 0.66), out: string[] = [];
+    const room = max / (s * 0.54), out: string[] = [];
     for (const w of text.split(/\s+/)) { const last = out[out.length - 1]; if (last != null && last.length + 1 + w.length <= room) out[out.length - 1] = `${last} ${w}`; else out.push(w); }
     if ((out.length <= rows && out.every((l) => l.length <= room)) || s <= 12) return { size: s, lines: out };
   }
@@ -58,5 +58,5 @@ export function awardBanner({ worlds, event, division, award, years }: AwardBann
   const a = fit(up(award), 31, 264, 2), top = 338 - a.lines.length * (a.size + 2);
   // The award sits on the lower part, so banners in a row line up whatever the length of the event name.
   const low = a.lines.map((l, i) => `<text x="150" y="${top + (i + 1) * (a.size + 2)}" font-size="${a.size}" fill="${WHITE}">${xml(l)}</text>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 390" role="presentation" font-family="'Instrument Sans',Arial,sans-serif" font-weight="700" text-anchor="middle"><path d="M0 0h300v390H0z" fill="${bg}"/><path d="M0 13h300M0 377h300" stroke="${DARK}" stroke-opacity=".35" stroke-dasharray="5 4"/><g transform="translate(80 32)" fill="currentColor" color="${WHITE}">${worlds ? GLOBE : found ? found[1](bg) : star(70, 50, 46)}</g>${parts.join('')}${low}<text x="150" y="366" font-size="22" fill="${WHITE}">${xml(years)}</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 390" role="presentation" font-family="Oswald,Arial,sans-serif" font-weight="600" text-anchor="middle"><path d="M0 0h300v390H0z" fill="${bg}"/><path d="M0 13h300M0 377h300" stroke="${DARK}" stroke-opacity=".35" stroke-dasharray="5 4"/><g transform="translate(80 32)" fill="currentColor" color="${WHITE}">${worlds ? GLOBE : found ? found[1](bg) : star(70, 50, 46)}</g>${parts.join('')}${low}<text x="150" y="366" font-size="22" fill="${WHITE}">${xml(years)}</text></svg>`;
 }

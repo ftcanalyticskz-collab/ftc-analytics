@@ -47,6 +47,8 @@ interface Sourced<T> {
 export interface TeamSocial {
   /** Instagram handle without the `@`, when one is published. */
   instagram: string | null;
+  /** Where the handle came from, e.g. `official FIRST`. */
+  instagramSource: string | null;
   /** The team's photo, official avatar or community photo, when there is one. */
   photo: string | null;
 }
@@ -66,6 +68,7 @@ export function getTeamSocial(teamNumber: number): TeamSocial {
   const key = String(teamNumber);
   return {
     instagram: data.handles[key]?.value ?? null,
+    instagramSource: data.handles[key]?.source ?? null,
     photo: data.photos[key]?.value ?? null,
   };
 }

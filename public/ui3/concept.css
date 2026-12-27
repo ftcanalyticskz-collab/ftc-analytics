@@ -4,7 +4,7 @@ html.concept {
   --al-r: #ee3b40; --al-b: #2979ff; --gold: #f0c552;
   --canvas: #000; --field: #0d0d0d; --panel: #0d0d0d; --raise: #242424; --w: 255 255 255; --soft: #cfcfcf; --muted: #b8b8b8;
   --ok: #6fcf6a; --rt: #ff7b7e; --bt: #7fb0ff; --land: #484848; --mono: var(--sans);
-  --sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif; --wide: var(--sans);
+  --sans: "Roboto", ui-sans-serif, system-ui, sans-serif; --wide: "Oswald", "Roboto", sans-serif; --name: var(--wide); --no: "Roboto Mono", ui-monospace, monospace; --aw: "Roboto Slab", Georgia, serif;
   --faint: #8f8f8f; font-variant-numeric: tabular-nums;
 }
 html.concept body::before { display: none; }
@@ -536,7 +536,7 @@ html.concept :is(.ev2-t .al.red.ours, .mx-c.red.won) { background: var(--al-r); 
   .ed-h { justify-content: space-between; } html.concept .ed h1 { flex: 1; }
   /* header: logo or title, arrows, menu */
   html.concept .bar-in { position: relative; gap: 0; } html.concept .brand { flex: none; } html.concept .hop { order: 2; margin-left: auto; } .hop button { width: 44px; }
-  html.concept .bar:not(.open) .brand .wm { transition: opacity .2s ease-out, transform .2s ease-out; } .bt { display: block; position: absolute; left: 38px; right: 140px; top: 50%; margin-top: -12px; overflow: hidden; font: 700 20px/24px var(--sans); white-space: nowrap; text-overflow: ellipsis; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .2s ease-out, transform .2s ease-out; }
+  html.concept .bar:not(.open) .brand .wm { transition: opacity .2s ease-out, transform .2s ease-out; } .bt { display: block; position: absolute; left: 38px; right: 140px; top: 50%; margin-top: -14px; overflow: hidden; font: 600 20px/28px var(--name); white-space: nowrap; text-overflow: ellipsis; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .2s ease-out, transform .2s ease-out; }
   .t-up .bar:not(.open) .wm { opacity: 0; transform: translateY(-12px); } .t-up .bar:not(.open) .bt { opacity: 1; transform: none; }
   /* bottom menu: five places, folds to icons */
   .dock.dock { grid-template-columns: repeat(5, 1fr); transition: transform .24s cubic-bezier(.22,1,.36,1); } .dock span { transition: opacity .16s ease-out; } .dock svg { transition: transform .24s cubic-bezier(.22,1,.36,1); }
@@ -552,7 +552,7 @@ html.concept :is(.ev2-t .al.red.ours, .mx-c.red.won) { background: var(--al-r); 
 @media (min-width: 701px) { .q-x { display: none; } }
 @media (prefers-reduced-motion: reduce) { .dock, .dock *, .bt, .wm, html.concept .bar .search.search { transition: none !important; } .going .brand svg path:last-child { animation-duration: 2.4s; } }
 /* Between a phone and a laptop the headline and the robot stay side by side. */
-@media (min-width: 701px) and (max-width: 1040px) { html.concept[data-page="rating"] .open-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 32px; } html.concept[data-page="rating"] h1 { font-size: 12.4vw; } }
+@media (min-width: 701px) and (max-width: 1040px) { html.concept[data-page="rating"] .open-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 32px; } html.concept[data-page="rating"] h1 { font-size: 13vw; } }
 @media (min-width: 821px) and (max-width: 1100px) { html.concept .tabs { margin-right: 16px; } html.concept .bar .search { min-width: 0; } }
 /* The carousel and the hero map repaint on their own, not together with the page; the concept strip keeps its place while it loads. */
 .dvs-win { contain: paint; isolation: isolate; will-change: transform; } #hero3 { will-change: transform; }
@@ -1069,21 +1069,28 @@ html.concept .tp-now .np-w { padding: 12px 20px; font-size: 14px; line-height: 2
   html.concept .tp-now dl > .np-m { padding-block: 8px 4px; } html.concept .tp-now .np-m dd b { line-height: 40px; } html.concept .tp-now dl > .np-m ~ div { gap: 0; padding-block: 8px; } html.concept .tp-now dd { grid-template-rows: 28px 18px; } }
 @media (max-width: 700px) { html.concept .tp-back { margin-top: -12px; } html.concept .tp-info > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 /* Team page, flat: one table of events in place of a stack of cards; numbers say what the coloured strips repeated. */
-html.concept .tp-evs { display: block; border: 1px solid var(--line-2); border-radius: 6px; background: var(--field); overflow: clip; }
-html.concept .tp-evs > .ev2, html.concept .tp-evs > .ev2[open] { border: 0; border-radius: 0; background: none; } html.concept .tp-evs > * + .ev2, html.concept .tp-evs > * + .er-h { border-top: 1px solid var(--line-2); }
-.er { display: grid; grid-template-columns: minmax(0, 1fr) 68px 52px 60px 72px 60px 68px 76px 68px 56px 44px; align-items: center; column-gap: 8px; } .er-h { padding: 12px 20px; color: var(--muted); font-size: 14px; line-height: 20px; } .er-h > span:not(:first-child) { text-align: right; }
-html.concept .tp-evs .ev2 summary, html.concept .tp-evs .ev2.up .ev2-h { padding: 12px 20px; } .er-n { display: grid; gap: 2px; min-width: 0; justify-items: start; } html.concept .er-n .ev2-n { font-size: 16px; line-height: 24px; white-space: normal; } html.concept .er-n .ev2-m { margin: 0; }
-.er-c { text-align: right; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; } .er-c > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .er-c b { font-weight: 400; } .er-c small { color: var(--muted); font-size: 14px; } .er-c.np b { font-weight: 700; }
-html.concept .tp-evs .ev2 .tp-chev { justify-self: end; margin: 0 -12px 0 0; border: 0; background: none; color: var(--muted); } html.concept .tp-evs .ev2 summary:hover .tp-chev { background: none; color: var(--ink); }
+html.concept .tp-evs { display: grid; gap: 8px; } html.concept .tp-evs > .ev2, html.concept .tp-evs > .ev2[open] { margin: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--field); overflow: clip; transition: border-color .16s ease-out; } @media (hover: hover) { html.concept .tp-evs > .ev2:hover { border-color: var(--muted); } }
+/* One panel per event, in the terms of the block at the top of the page: big figures in ruled cells, the season's best npOPR on white. */
+.er { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto 124px 116px 132px 48px; align-items: stretch; } .er-h { padding: 8px 1px 0; color: var(--muted); font-size: 14px; line-height: 20px; } .er-h > span { padding-left: 20px; } .er-h > span:nth-child(2) { padding-left: 0; }
+html.concept .tp-evs .ev2 summary, html.concept .tp-evs .ev2.up .ev2-h.er { padding: 0; } html.concept .tp-evs .ev2.up .ev2-h.er { display: grid; } .er:not(.er-h) { min-height: 96px; }
+.er-d { align-self: center; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 20px; } .er-d b { display: block; color: var(--ink); font: 600 24px/26px var(--wide); }
+.er-n { display: grid; align-content: center; justify-items: start; gap: 2px; min-width: 0; padding: 12px 16px 12px 0; } html.concept .er-n .ev2-n { margin: 0; font-size: 20px; line-height: 26px; white-space: normal; text-wrap: balance; } .er-n small { color: var(--muted); font-size: 14px; line-height: 20px; } .er-n small:empty { display: none; }
+.er-a { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 0; } .er-a > span { position: relative; display: grid; justify-items: center; align-content: end; gap: 4px; min-width: 68px; } .er-a img { width: auto; height: 44px; transition: transform .18s ease-out; } .er-a i { width: 30px; height: 42px; background: linear-gradient(#1a75c4, #0a3a70); clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%); transform-origin: 50% 0; transition: transform .18s ease-out; } .er-a i.i { background: linear-gradient(#d9650a, #b04600); } .er-a abbr { color: var(--soft); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; white-space: nowrap; } .er-a small { position: absolute; top: 0; left: calc(50% + 19px); color: var(--soft); font-size: 14px; line-height: 20px; font-weight: 600; }
+@media (hover: hover) { .ev2 summary:hover .er-a img { transform: translateY(-3px); } .ev2 summary:hover .er-a i { transform: scaleY(1.08); } }
+.er-c { display: grid; align-content: center; padding-left: 20px; border-left: 1px solid var(--line); } .er-c > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .er-c b { font: 600 32px/36px var(--wide); white-space: nowrap; } .er-c small { margin-left: 6px; color: var(--muted); font-family: var(--sans); font-size: 14px; line-height: 1; font-weight: 400; } .er-c em { font-size: 14px; line-height: 18px; font-style: normal; } .er-c.np b { font-weight: 600; }
+html.concept .tp-evs .ev2 summary:focus-visible { outline-offset: -2px; } .er-c.top { background: var(--ink); color: var(--field); } .er-c.top .roll i > i { color: var(--field); }
+html.concept .tp-evs .ev2 .tp-chev { align-self: center; justify-self: center; margin: 0; border: 0; background: none; color: var(--muted); } html.concept .tp-evs .ev2 summary:hover .tp-chev { background: none; color: var(--ink); }
+.er .tag-up { grid-column: 3 / -1; align-self: center; justify-self: end; margin-right: 20px; }
+@media (prefers-reduced-motion: no-preference) { .ev2[open] > :is(.er-m, .et) { animation: er-open .24s ease-out; } } @keyframes er-open { from { opacity: 0; transform: translateY(-6px); } }
+.er-m { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px 16px; margin: 0; padding: 16px 20px 20px; border-top: 1px solid var(--line); } .er-m div { display: grid; gap: 2px; } .er-m dt i { font-style: normal; } .er-m dt { color: var(--muted); font-size: 14px; line-height: 20px; } .er-m dd { margin: 0; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 html.concept[data-page="team"] .ts dt i { display: none; }
-@media (max-width: 1040px) { .er-h { display: none; } .er { grid-template-columns: repeat(4, minmax(0, 1fr)) 32px; gap: 8px; } .er-n { grid-column: 1 / 5; } .er .tp-chev { grid-column: 5; grid-row: 1; } .er-c { display: grid; text-align: left; } .er-c > span { position: static; width: auto; height: auto; clip-path: none; color: var(--muted); font-size: 14px; line-height: 20px; } .er-c.np { order: 0; } .er-c.x { order: 1; } .ev2:not([open]) .er-c.x { display: none; }
-  html.concept .tp-evs .ev2 summary, html.concept .tp-evs .ev2.up .ev2-h { padding: 12px; } html.concept .fd.mt > summary { display: grid; gap: 4px; justify-items: start; padding: 12px 48px 12px 12px; } .fd.mt > summary p { font-size: 14px; line-height: 20px; text-align: left; } }
-html.concept .tp-evs .ev2.up .ev2-h { display: flex; align-items: center; gap: 16px; } .ev2.up .er-n { flex: 1; } html.concept .er-n .ev2-m { display: block; max-width: none; overflow: visible; text-align: left; white-space: normal; line-height: 20px; }
-@media (max-width: 1040px) { html.concept .tp-evs > .er-h + .ev2 { border-top: 1px solid var(--line-2); } html.concept .tp-evs > .er-h:first-child + .ev2 { border-top: 0; } .er-n + .er-c, .er-c.np + .er-c, .er-c:nth-child(3) { grid-column-start: 1; } .er-c.x:nth-child(10) { grid-column: auto; } }
+@media (max-width: 900px) { .er-h { display: none; } .er, .er:not(.er-h) { grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; } .er-d { grid-area: 1 / 1 / 2 / 3; padding: 12px 12px 0; } .er-d b { display: inline; color: inherit; font-size: inherit; line-height: inherit; font-weight: inherit; } .er-n { grid-column: 1 / -1; padding: 0 48px 12px 12px; } .er-a { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px 16px; padding: 0 12px 12px; } .er-a > span { display: flex; align-items: center; gap: 6px; min-width: 0; } .er-a img { height: 28px; } .er-a i { width: 18px; height: 25px; } .er-a small { position: static; font-weight: 400; } .er-a:empty { display: none; }
+  html.concept .tp-evs .ev2 .tp-chev { grid-area: 1 / 3 / 3 / 4; justify-self: end; margin-right: 0; } .er-c { padding: 8px 12px; border-top: 1px solid var(--line); } .er-a + .er-c { border-left: 0; } .er-c > span { position: static; width: auto; height: auto; clip-path: none; color: var(--muted); font-size: 14px; line-height: 20px; } .er-c.top > span { color: inherit; } .er-c em { display: none; } .er-c b { font-size: 28px; line-height: 32px; } .er-c small { margin-left: 4px; }
+  .er-m { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 12px 16px; } .er-m dt i { display: none; } .er .tag-up { grid-area: 1 / 2 / 2 / 4; margin: 12px 12px 0 0; } html.concept .tp-evs .ev2.up .ev2-h.er { min-height: 0; align-content: start; } }
+@media (max-width: 1040px) {
+  html.concept .fd.mt > summary { display: grid; gap: 4px; justify-items: start; padding: 12px 48px 12px 12px; } .fd.mt > summary p { font-size: 14px; line-height: 20px; text-align: left; } }
 /* Career unfolds above the events from its button: the chart of places, then a row per season. */
 html.concept #career > summary { display: none; } #career[open] { margin-bottom: 24px; } html.concept #career dl { margin: 0 0 16px; } .cz-l { border: 1px solid var(--line-2); border-radius: 6px; background: var(--field); overflow: clip; } html.concept .cz-l .cz { margin: 0; border: 0; border-radius: 0; background: none; } html.concept .cz-l .cz + .cz { border-top: 1px solid var(--line); } html.concept .cz-l .cz summary { border-radius: 0; }
-/* Awards stand by the event they were won at. */
-.er-t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; } .er-t abbr { color: var(--gold); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 html.concept .cz summary { grid-template-columns: 64px minmax(0, 1fr) auto 92px 18px; min-height: 64px; } @media (max-width: 700px) { html.concept .cz summary { grid-template-columns: 48px minmax(0, 1fr) auto 18px; } html.concept .cz-r { grid-area: 2 / 2 / 3 / 5; } }
 /* Auto, TeleOp and Endgame are shades of one grey: red and blue belong to the alliances. */
 html.concept { --s-auto: #fff; --s-tele: #89929a; --s-end: #525a61; } html.concept.light { --s-auto: #14191c; --s-tele: #7b858c; --s-end: #b4bcc2; }
@@ -1174,3 +1181,22 @@ img:is([src^="/team-logos/"], [src^="/api/avatar/"]) { object-fit: scale-down !i
 .ad-h { margin: 12px 0 0 !important; padding: 16px 24px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; background: var(--field); } .ad-h + .et-w { margin-top: 0; border-radius: 0 0 6px 6px; }
 @media (max-width: 700px) { .ad-h { margin-top: 12px !important; padding: 12px; } }
 @media (max-width: 700px) { html.concept #ms .tl td.sel > div { justify-content: flex-end; } html.concept #ms .tl td.a a { font-stretch: 88%; } }
+
+/* Type by role. Oswald names things (titles, teams, events) and carries every large figure, like a scoreboard.
+   Roboto does the reading: Sans for text, Mono for team numbers, as on a robot's plate, Slab for awards, as engraved on a trophy. */
+html.concept :is(h1, h2, h3, .brand, .ev2-n, .lv-n, .lead-name, .fp-t strong, .cz-n b, a.nm, .who .nm, .ei-n a, .cy-b span, .tab-f > button) { font-family: var(--name); letter-spacing: 0; }
+html.concept :is(a > img + span > b, a > img + b, a.ec small, .tl td.a > a > span, .cy-list li > a, .p3-tabs em > i, .counter dd:not(.nums)) { font-family: var(--name); font-style: normal; }
+html.concept :is(.tp-where > b, a:not(.vs-t) > img + span > em, a > img + b + em, .al a > span > b, .tl td.a > a > b, .cy-list .no, .dv .un, .lv i em) { font-family: var(--no); font-style: normal; font-variant-numeric: normal; }
+html.concept .tp-where > b { font-weight: 600; } html.concept .t-no { font-weight: 400; }
+html.concept :is(.bnr strong, .trp strong, .er-a abbr, .np-w abbr, .aw-p b, .tp-aw) { font-family: var(--aw); font-weight: 600; }
+html.concept :is(.ts dd, .tp-now dd b, .er-c b, .er-d b, .lead-figure .v, .counter dd, .tp-rk b, .crh-v b) { font-family: var(--wide); font-variant-numeric: normal; letter-spacing: 0; }
+html.concept :is(.legend, .lead-stats dt, .tp-now dt) { font-stretch: 85%; }
+@media (max-width: 1240px) { html.concept .legend span { gap: 6px; } }
+@media (min-width: 701px) and (max-width: 1040px) { html.concept .tp-now dl > div { padding-inline: 12px 8px; } html.concept .tp-now dt { gap: 6px; } }
+@media (max-width: 700px) { html.concept .ts dd { font-size: 24px; } }
+/* Under 20px condensed figures stop being readable, so they stay in Sans. */
+html.concept :is(.counter dd em, .wrk-d b, .cz-r b, .sb b, .fc-r b, .cf-v div b, .mx-w b) { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { html.concept .er .er-d b { font-family: var(--sans); font-size: 14px; } }
+/* Oswald stands taller than its line, so it needs air below. */
+html.concept[data-page="rating"] h1 { line-height: .94; } html.concept[data-page="rating"] .lede { padding-top: 12px; }
+@media (min-width: 701px) { html.concept .tp-now dd { row-gap: 6px; } } @media (max-width: 700px) { html.concept .tp-now dl > .np-m ~ div dd { grid-template-rows: 34px 20px; row-gap: 2px; } }

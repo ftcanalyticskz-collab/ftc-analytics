@@ -2460,7 +2460,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
               <span class="loc">
                 <img src="/flags/${r.c.toLowerCase()}-40.png" alt="${r.c}" width="17" height="12" loading="lazy">
                 ${r.c === 'us' && r.s ? `<img src="/flags/us-${r.s.toLowerCase()}-40.png" alt="" width="17" height="12" loading="lazy" onerror="this.remove()">` : ''}
-                ${r.n}${r.s ? ' &middot; ' + r.s : ''}
+                <span><b class="t-no">${r.n}</b>${r.s ? ' &middot; ' + r.s : ''}</span>
               </span>
             </span>
           </span>
