@@ -1,4 +1,4 @@
-// Self-check of the "old answer while a new one is built" rule: node scripts/check-cache.mjs
+// Self-check of the "old answer while a new one is built" rule: npx tsx scripts/check-cache.mjs
 import assert from 'node:assert/strict';
 import { cached } from '../src/lib/cache.ts';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

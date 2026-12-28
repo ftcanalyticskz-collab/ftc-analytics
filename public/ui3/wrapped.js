@@ -108,11 +108,29 @@ function drawEvent(x, d, img, cut) {
   ]);
 }
 
+/** Regions: the record on top, the places after it below. One country shows its own best matches. */
+function drawRegion(x, d, img) {
+  const p = pen(x, img), { text, big, face, label, share } = p, [one, ...rest] = d.rows, fl = img.get(d.flag), X2 = P + COL + 48; frame(x, p, img, d, d.card);
+  big(d.m, P, 116, 68, { max: Q - P - 240, min: 38 }); if (fl) x.drawImage(fl, P, 136, 38, 38 * fl.height / fl.width); text(d.sub, P + (fl ? 52 : 0), 160, 29, { max: 610, min: 24 }); text(`Ranked by ${d.col === 'With penalty' ? 'score with penalty' : d.col === 'No penalty' ? 'score, no penalty' : d.col}`, P, 198, 28, { c: C.dim });
+  const mark = (r, at, y, w) => { const f = img.get(r.flag); if (f) x.drawImage(f, at, y, w, w * f.height / f.width); return f ? w + 14 : 0; };
+  const hero = [274, (y) => {
+    label(one.m ? 'Best region' : 'Record', P, y); big(one.v, P, y + 188, 168, { max: COL, edge: 1 }); text(one.ev, P, y + 234, 28, { max: COL, min: 24 }); text(one.when, P, y + 270, 28, { c: C.dim, max: COL });
+    let ty = y; if (one.m) { const f = mark(one, X2, y + 4, 56), w = big(one.m, X2 + f, y + 42, 50, { max: COL - f, min: 28 }); if (one.st) text(one.st, X2 + f + w + 14, y + 42, 28, { c: C.dim, max: COL - f - w - 14, min: 24 }); ty += 74; }
+    const n = one.t.length, s = n > 2 ? 54 : 76, k = share(one.t.map((t) => [t.m, COL - s - 18]), 32); one.t.forEach((t, i) => { const at = ty + i * (s + 14); face(t, X2, at, s); text(t.m, X2 + s + 18, at + s / 2 - 1, 32, { f: NARROW, w: 600, max: COL - s - 18, min: 22, k }); text(t.n, X2 + s + 18, at + s / 2 + 27, 26, { f: NO, w: 400, c: C.dim }); });
+  }];
+  const figures = [82, (y) => one.figures.forEach(([k, v], i) => { const at = P + i * (Q - P) / 4; label(k, at, y); big(v, at, y + 80, 50, { c: k === d.col ? C.ink : C.dim }); })];
+  const RH = 54, lead = d.best ? 0 : 230, room = Q - P - 44 - lead - 84, short = (r) => room / r.t.length - 72, k = share(rest.flatMap((r) => r.t.map((t) => [t.m, short(r)])), 29);
+  const places = rest.length && [RH * rest.length - 8, (y) => rest.forEach((r, i) => { const ry = y + i * RH; text(r.k, P, ry + 33, 29, { c: C.dim });
+    if (lead) { const f = mark(r, P + 44, ry + 8, 40); text(r.m, P + 44 + f, ry + 33, 29, { w: 600, max: lead - f - 16, min: 23 }); }
+    r.t.forEach((t, j) => { const at = P + 44 + lead + j * room / r.t.length; face(t, at, ry, 44); text(t.m, at + 54, ry + 33, 29, { f: NARROW, w: 600, max: short(r), min: 22, k: Math.max(k, 25) }); }); big(r.v, Q, ry + 36, 38, { a: 'right' }); })];
+  const b = one.match; flow(p, 218, [hero, figures, rest.length < 6 && b.red?.s != null && b.blue?.s != null && b.red.t.length && b.blue.t.length ? matchBlock(p, b, 'The match', '', null) : null, places]);
+}
+
 /** Where the points of a match came from: auto, teleop, endgame and the other side's fouls. */
 async function breakdown(b, season) {
   if (!b?.key) return null;
   const j = await fetch(`/api/concept/${season}/match?event=${encodeURIComponent(b.ec)}&key=${encodeURIComponent(b.key)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null); if (!j?.red || !j.blue) return null;
-  const of = (a, rival) => { const end = a.parts.filter(([k]) => /park|ascent|ascend|endgame|hang|climb|level|base/i.test(k) && !/auto/i.test(k)).reduce((s, v) => s + v[1], 0); return [['Auto', a.auto], ['TeleOp', a.teleop - end], ['Endgame', end], ['Penalty', rival.foulPts]]; };
+  const of = (a, rival) => { const end = a.end ?? a.parts.filter(([k]) => /park|ascent|ascend|endgame|hang|climb|level|base/i.test(k) && !/auto/i.test(k)).reduce((s, v) => s + v[1], 0); return [['Auto', a.auto], ['TeleOp', a.teleop - end], ['Endgame', end], ['Penalty', rival.foulPts]]; };
   return j.red.total === b.red.s && j.blue.total === b.blue.s ? { red: of(j.red, j.blue), blue: of(j.blue, j.red) } : null;
 }
 
@@ -120,10 +138,10 @@ const sides = (b) => (b ? [...b.red.t, ...b.blue.t] : []);
 export async function wrap(el) {
   if (el.dataset.done) return; el.dataset.done = 1;
   const d = JSON.parse(el.dataset.w), cv = el.querySelector('canvas'), say = el.querySelector('[aria-live]'), [save, send] = el.querySelectorAll('.wr-b button'), img = new Map();
-  const ev = d.kind === 'event', all = ev ? [d.em, d.flag, ...d.sides.flatMap((s) => s.t), ...[...d.inspire.map((v) => v[1]), ...(d.go?.rows ?? []).map((v) => v[0]), ...d.top.map((v) => v[0])], ...sides(d.best)].map((t) => t?.src ?? t) : [d.src, d.em, d.flag, ...sides(d.best).map((t) => t.src), ...d.mates.map((m) => m[1].src)], said = JSON.stringify(d);
-  const cut = ev ? null : breakdown(d.best, d.season_);
+  const ev = d.kind === 'event', reg = d.kind === 'region', all = reg ? [d.em, d.flag, ...d.rows.flatMap((r) => [r.flag, ...r.t.map((t) => t.src)]), ...sides(d.rows[0].match).map((t) => t.src)] : ev ? [d.em, d.flag, ...d.sides.flatMap((s) => s.t), ...[...d.inspire.map((v) => v[1]), ...(d.go?.rows ?? []).map((v) => v[0]), ...d.top.map((v) => v[0])], ...sides(d.best)].map((t) => t?.src ?? t) : [d.src, d.em, d.flag, ...sides(d.best).map((t) => t.src), ...d.mates.map((m) => m[1].src)], said = JSON.stringify(d);
+  const cut = ev || reg ? null : breakdown(d.best, d.season_);
   await Promise.all([...new Set(all)].filter(Boolean).map(async (s) => img.set(s, await pic(s))).concat([`600 60px ${NARROW}`, `600 28px ${TEXT}`, `600 30px ${NARROW}`, `500 30px ${TEXT}`, `600 30px ${TEXT}`, `600 30px ${NO}`, `400 30px ${NO}`, `600 30px ${AW}`].map((f) => document.fonts.load(f, said).catch(() => {}))));
-  cv.width = W; cv.height = H; const x = cv.getContext('2d'); if (ev) drawEvent(x, d, img); else draw(x, d, img, await cut); el.classList.add('ready');
+  cv.width = W; cv.height = H; const x = cv.getContext('2d'); if (reg) drawRegion(x, d, img); else if (ev) drawEvent(x, d, img); else draw(x, d, img, await cut); el.classList.add('ready');
   const name = `${d.n}-${d.title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png', blob = () => new Promise((ok) => cv.toBlob(ok, 'image/png'));
   save.addEventListener('click', async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
   send.addEventListener('click', async () => {

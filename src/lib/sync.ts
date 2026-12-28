@@ -4,6 +4,7 @@ import * as events from './providers/ftcEvents';
 import { deviationOf, normalizeSplit, num, rankingPointsFor, reliabilityFrom } from './season';
 import type { StatBlob } from './season';
 import { persist } from './db';
+import { todayAt } from './eventDay';
 import { ensureTeam } from './persistence';
 import type {
   AllianceColor,
@@ -230,7 +231,7 @@ export async function officialEventSummary(
 
   const start = official.dateStart?.slice(0, 10) ?? null;
   const end = official.dateEnd?.slice(0, 10) ?? start;
-  const today = now.toISOString().slice(0, 10);
+  const today = todayAt(official.timezone, now);
   const started = Boolean(start && start <= today);
   const finished = Boolean(end && end < today);
 
@@ -385,6 +386,9 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
    * очки откуда взялись и сколько дала парковка -- живёт в `/scores`. Без неё
    * у матча не было ни ручного управления, ни финала, и графы стояли пустыми.
    */
+  // A remote event: every team played alone and all share the same match numbers, so there are no matches between alliances to show.
+  if (qualScores.some((entry) => !entry.alliances)) return [];
+
   const scoreByKey = new Map<string, Record<'red' | 'blue', events.EventsAllianceScore | null>>();
   for (const entry of [...qualScores, ...playoffScores]) {
     const level = levelOf(entry.matchLevel);
@@ -416,6 +420,7 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
    */
   const endgameOf = (side: events.EventsAllianceScore | null): number | null => {
     if (!side) return null;
+    if (typeof side.endgamePoints === 'number') return side.endgamePoints;
     // 2026 park, 2025 base, 2024 park and ascent.
     const parts = [side.teleopParkPoints, side.teleopBasePoints, side.teleopAscentPoints].filter((v): v is number => typeof v === 'number');
     return parts.length ? parts.reduce((a, b) => a + b, 0) : null;
@@ -513,11 +518,15 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
     );
     const redEndgame = endgameOf(detail?.red ?? null);
     const blueEndgame = endgameOf(detail?.blue ?? null);
+    // Until 2023 the parts of the score say what an alliance made itself: in 2020-21 a foul cost its own side points.
+    const own = (side: events.EventsAllianceScore | null | undefined, total: number, foul: number | null) => (season < 2024 && side?.preFoulTotal != null ? side.preFoulTotal : total - (foul ?? 0));
+    const redOwn = own(detail?.red, result.scoreRedFinal, result.scoreBlueFoul);
+    const blueOwn = own(detail?.blue, result.scoreBlueFinal, result.scoreRedFoul);
 
     record.red = {
       ...record.red,
       total: result.scoreRedFinal,
-      totalNoPenalty: result.scoreRedFinal - (result.scoreBlueFoul ?? 0),
+      totalNoPenalty: redOwn,
       auto: detail?.red?.autoPoints ?? result.scoreRedAuto ?? record.red.auto,
       // Ручное управление без финала: иначе фазы складывались бы в двойной счёт.
       teleop:
@@ -534,20 +543,20 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
        * 20 штрафных у красных, хотя 51 + 228 + 10 и дают ровно 289. Фолили
        * красные, 20 очков ушли синим: 189 заработано, 209 на табло.
        */
-      penalty: result.scoreBlueFoul ?? record.red.penalty,
+      penalty: season < 2024 ? result.scoreRedFinal - redOwn : result.scoreBlueFoul ?? record.red.penalty,
       raw: rawOf(detail?.red ?? null) ?? record.red.raw,
     };
     record.blue = {
       ...record.blue,
       total: result.scoreBlueFinal,
-      totalNoPenalty: result.scoreBlueFinal - (result.scoreRedFoul ?? 0),
+      totalNoPenalty: blueOwn,
       auto: detail?.blue?.autoPoints ?? result.scoreBlueAuto ?? record.blue.auto,
       teleop:
         typeof detail?.blue?.teleopPoints === 'number'
           ? detail.blue.teleopPoints - (blueEndgame ?? 0)
           : record.blue.teleop,
       endgame: blueEndgame ?? record.blue.endgame,
-      penalty: result.scoreRedFoul ?? record.blue.penalty,
+      penalty: season < 2024 ? result.scoreBlueFinal - blueOwn : result.scoreRedFoul ?? record.blue.penalty,
       raw: rawOf(detail?.blue ?? null) ?? record.blue.raw,
     };
     record.source = 'ftc-events';
@@ -757,13 +766,12 @@ export async function discoverCareerEvents(
     })),
   );
 
-  const today = now.toISOString().slice(0, 10);
-
   const built = await Promise.all(
     perSeason.flatMap(({ season, rows }) =>
       rows.map(async (event): Promise<CareerEvent> => {
         const start = event.dateStart ? event.dateStart.slice(0, 10) : null;
         const end = event.dateEnd ? event.dateEnd.slice(0, 10) : start;
+        const today = todayAt(event.timezone, now);
         const started = Boolean(start && start <= today);
         const finished = Boolean(end && end < today);
 

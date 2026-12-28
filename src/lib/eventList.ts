@@ -1,6 +1,7 @@
 import { parseTypes } from './eventTypes';
 import { STALE, cached } from './cache';
 import { config } from './config';
+import { todayAt } from './eventDay';
 import * as events from './providers/ftcEvents';
 
 /**
@@ -101,13 +102,15 @@ export async function loadSeasonEvents(season: number): Promise<SeasonEvent[]> {
    */
   return cached(`eventList:${season}`, config.ttl.static, async () => {
     const all = await events.getSeasonEvents(season);
-    const today = new Date().toISOString().slice(0, 10);
+    const days = new Map<string | null, string>();
+    const dayOf = (zone: string | null) => days.get(zone) ?? days.set(zone, todayAt(zone)).get(zone)!;
 
     return all
       .map((event): SeasonEvent => {
         const start = event.dateStart ? event.dateStart.slice(0, 10) : null;
         const end = event.dateEnd ? event.dateEnd.slice(0, 10) : start;
 
+        const today = dayOf(event.timezone);
         const activity: SeasonEvent['activity'] =
           start && end && start <= today && end >= today
             ? 'live'

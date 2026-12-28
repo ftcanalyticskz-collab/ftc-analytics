@@ -173,6 +173,25 @@ export interface EventScan {
  * региону (ниже) и фоновый проход по всему миру (`seasonStore`). Запросов на
  * турнир семь, и они одни и те же.
  */
+async function soloFigures(season: number, code: string) {
+  const list = (await Promise.all([events.getMatchScores(season, code, 'qualification').catch(() => []), events.getMatchScores(season, code, 'playoff').catch(() => [])])).flat();
+  const by = new Map<number, { a: number; d: number; e: number; p: number }[]>();
+  for (const { teamNumber, scores: s } of list) {
+    if (!teamNumber || !s) continue;
+    const row = { a: s.autoPoints ?? 0, d: s.dcPoints ?? 0, e: s.endgamePoints ?? 0, p: s.penaltyPoints ?? 0 };
+    // FIRST lists matches a team never played as zeros.
+    if (row.a + row.d + row.e + row.p) by.set(teamNumber, [...(by.get(teamNumber) ?? []), row]);
+  }
+  const opr = new Map(), avg = new Map();
+  for (const [team, rows] of by) {
+    const mean = (f: (r: (typeof rows)[number]) => number) => rows.reduce((sum, r) => sum + f(r), 0) / rows.length;
+    const np = mean((r) => r.a + r.d + r.e);
+    opr.set(team, { npOpr: np, autoOpr: mean((r) => r.a), teleOpr: mean((r) => r.d), endgameOpr: mean((r) => r.e), opr: mean((r) => Math.max(0, r.a + r.d + r.e - r.p)), dpr: null, ccwm: null });
+    avg.set(team, { avg: np, max: Math.max(...rows.map((r) => r.a + r.d + r.e)), dev: Math.sqrt(mean((r) => (r.a + r.d + r.e - np) ** 2)) });
+  }
+  return { opr: opr as ReturnType<typeof oprFromMatches>, avg: avg as ReturnType<typeof npSummaries> };
+}
+
 export async function scanEvent(season: number, event: SeasonEvent): Promise<EventScan> {
   const stats = newSyncStats();
   const [rankings, matches, roster] = await Promise.all([
@@ -181,8 +200,11 @@ export async function scanEvent(season: number, event: SeasonEvent): Promise<Eve
     events.getEventTeams(season, event.code).catch(() => []),
   ]);
 
-  const opr = oprFromMatches(matches);
-  const avg = npSummaries(matches);
+  // 2020-21 was played remotely, one robot at a time: there the average of a team's own matches stands in for OPR.
+  // Practice events are left out: teams typed test scores into them (13,015 points in one match of USNYEXS1).
+  const alone = season === 2020 && !matches.length && !/scrimmage|practice/i.test(event.name) ? await soloFigures(season, event.code) : null;
+  const opr = alone?.opr ?? oprFromMatches(matches);
+  const avg = alone?.avg ?? npSummaries(matches);
   const identity = new Map(roster.map((team) => [team.teamNumber, team]));
   const byRanking = new Map(rankings.map((row) => [row.teamNumber, row]));
 

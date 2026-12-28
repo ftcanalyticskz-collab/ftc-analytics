@@ -52,7 +52,7 @@ if (box && dock.isConnected) {
   let last = 0, wait = false;
   addEventListener('scroll', () => { if (wait) return; wait = true; requestAnimationFrame(() => { wait = false; const y = scrollY, d = y - last; if (Math.abs(d) < 6) return; last = y; root.classList.toggle('dock-s', d > 0 && y > 120); }); }, { passive: true });
   const h = $('main h1'), bt = $('.bt');
-  if (h && bt) { bt.textContent = page === 'rating' ? 'World ranking' : h.textContent.trim().replace(/\s+/g, ' '); new IntersectionObserver(([e]) => root.classList.toggle('t-up', !e.isIntersecting && e.boundingClientRect.top < 80), { rootMargin: '-64px 0px 0px' }).observe(h); }
+  if (h && bt) { bt.textContent = page === 'rating' ? 'World ranking' : h.innerText.trim().replace(/\s+/g, ' '); new IntersectionObserver(([e]) => root.classList.toggle('t-up', !e.isIntersecting && e.boundingClientRect.top < 80), { rootMargin: '-64px 0px 0px' }).observe(h); }
 }
 
 /* Back and forward, as far as this site goes. Browsers without the Navigation API get "back" only. */
@@ -102,11 +102,20 @@ if (abd) {
 /* Wrapped pictures are drawn when they come on screen. */
 for (const b of $$('.sw-b')) {
   const wd = b.nextElementSibling?.matches('.wr-d') ? b.nextElementSibling : $$('.wr-d').find((d) => !d.closest('.et-h'));
-  b.addEventListener('click', () => { wd.showModal();
+  b.addEventListener('click', () => openCard(wd));
+  wd.addEventListener('click', (e) => { if (e.target === wd || e.target.closest('.ctd-x')) wd.close(); });
+}
+function openCard(wd) { wd.showModal();
     // On a computer the card turns to face you.
     if (!calm && matchMedia('(hover: hover) and (min-width: 1041px)').matches) $('.ctd-card', wd).animate([{ opacity: 0, transform: 'perspective(1600px) rotateY(-38deg) scale(.94)' }, { opacity: 1, transform: 'perspective(1600px) rotateY(0) scale(1)' }], { duration: 620, easing: 'cubic-bezier(.22,1,.36,1)' });
-    import('./wrapped.js').then((m) => m.wrap($('.wr', wd))); });
-  wd.addEventListener('click', (e) => { if (e.target === wd || e.target.closest('.ctd-x')) wd.close(); });
+    import('./wrapped.js').then((m) => m.wrap($('.wr', wd)));
+}
+/* Region Wrapped is drawn anew on every opening: the table under it changes with the filters. */
+{
+  const wd = $('#p-records .wr-d');
+  wd?.addEventListener('click', (e) => { if (e.target === wd || e.target.closest('.ctd-x')) wd.close(); });
+  if (wd) document.addEventListener('click', (e) => { if (!e.target.closest('.reg-w')) return;
+    const old = $('.wr', wd), el = old.cloneNode(true); delete el.dataset.done; el.classList.remove('ready'); el.dataset.w = JSON.stringify({ ...window.ftcRegion(), card: old.dataset.card }); $('[aria-live]', el).textContent = ''; old.replaceWith(el); openCard(wd); });
 }
 
 /* One ink bar per tab row: it slides to the chosen tab. */
@@ -349,13 +358,13 @@ if (page === 'team') {
 if (page === 'countries') {
   const map = $('.wmap');
   if (map) {
-    const rows = $$('.cy').map((d) => ({ i: +d.dataset.i, name: $('.cy-n', d).textContent, n: +$('.cy-v b', d).textContent.replace(/,/g, ''), c: $('.cy-f img', d)?.getAttribute('src').match(/flags\/(\w+)-/)?.[1] ?? null }));
+    const rows = $$('.cy').map((d) => ({ i: +d.dataset.i, name: d.dataset.name, n: +$('.cy-v b', d).textContent.replace(/,/g, ''), c: $('.cy-f img', d)?.getAttribute('src').match(/flags\/(\w+)-/)?.[1] ?? null }));
     window.__ground = new Map(rows.filter((r) => r.c).map((r) => [r.name, r])); dispatchEvent(new Event('ground'));
     /* On the map: the country, its best team and its seats at Worlds. On a phone the opened row says the same. */
     const tip = $('#wtip'), esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); tip.classList.add('big');
     for (const p of $$('path.on', map)) p.addEventListener('pointerenter', () => {
       const d = $(`#cy-${p.dataset.i}`), b = $('.cy-list li', d), ws = d.dataset.ws, t = (q) => esc($(q, b).textContent);
-      tip.innerHTML = `<p>${$('.cy-f', d).innerHTML}<b>${esc($('.cy-n', d).textContent)}</b><span>${$('.cy-v b', d).textContent} teams</span></p>${b ? `<p class="t">${$('img', b).outerHTML.replace('loading="lazy"', '')}<span><b>${t('a')}</b><small>${t('.no')}, ${t('.wld')}</small></span><span class="v"><b>${esc(b.lastElementChild.textContent)}</b><small>npOPR</small></span></p>` : ''}${$('.cy[data-ws]') ? `<p class="w"><span>Worlds seats</span>${ws == null ? '<span>Not published by FIRST</span>' : `<b>${ws}</b>`}</p>` : ''}`;
+      tip.innerHTML = `<p>${$('.cy-f', d).innerHTML}<b>${esc(d.dataset.name)}</b><span>${$('.cy-v b', d).textContent} teams</span></p>${b ? `<p class="t">${$('img', b).outerHTML.replace('loading="lazy"', '')}<span><b>${t('a')}</b><small>${t('.no')}, ${t('.wld')}</small></span><span class="v"><b>${esc(b.lastElementChild.textContent)}</b><small>npOPR</small></span></p>` : ''}${$('.cy[data-ws]') ? `<p class="w"><span>Worlds seats</span>${ws == null ? '<span>Not published by FIRST</span>' : `<b>${ws}</b>`}</p>` : ''}`;
       if (move) G.fromTo(tip.children, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.22, stagger: 0.04, ease: 'power2.out' });
     });
     // Near the right or the bottom edge the card opens to the other side of the pointer.

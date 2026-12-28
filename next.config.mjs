@@ -56,7 +56,10 @@ const nextConfig = {
       // Ответы API -- данные и картинки: открытые по прямой ссылке, они не должны ничего выполнять.
       source: '/api/:path*',
       headers: [{ key: 'Content-Security-Policy', value: "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox" }],
-    }];
+    },
+    // Next appends a route handler's type as a list, which its own gzip cannot read, so pages and data went out uncompressed. A type set here stays a string.
+    ...['/:lang(\\w{2})/:season(\\d{4})/:path*', '/:lang(\\w{2})/:doc(about|legal|terms|cookies)'].map((source) => ({ source, headers: [{ key: 'Content-Type', value: 'text/html; charset=utf-8' }] })),
+    ...['/api/concept/:path*', '/api/events/:path*', '/api/event-teams/:path*', '/api/search'].map((source) => ({ source, headers: [{ key: 'Content-Type', value: 'application/json' }] }))];
   },
   // Концепт стал главной страницей; старый адрес ведёт на неё.
   async redirects() {

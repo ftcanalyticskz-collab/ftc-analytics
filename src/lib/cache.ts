@@ -14,6 +14,8 @@
  * one, which is a little more provider traffic and worth it.
  */
 
+import { CURRENT_SEASON } from './seasons';
+
 interface Entry<T> {
   value: T;
   expiresAt: number;
@@ -69,6 +71,8 @@ export function cacheGet<T>(key: string): T | undefined {
 
 /** Сколько отдавать вчерашнюю таблицу сезона, пока новая собирается: для больших сводок, не для живых матчей. */
 export const STALE = 3600;
+/** A finished season no longer changes: its tables may wait a week for a visitor and are still rebuilt in the background. */
+const staleFor = (key: string) => (Number(/^concept-(?!ranks|info|career)[\w-]+:(\d{4})/.exec(key)?.[1] ?? CURRENT_SEASON) < CURRENT_SEASON ? 7 * 86400 : STALE);
 
 export function cacheSet<T>(key: string, value: T, ttlSeconds: number, staleSeconds = 0): void {
   if (store.size >= MAX_ENTRIES) {
@@ -136,7 +140,7 @@ export async function cached<T>(
    */
   ttlFor?: (value: T) => number,
   /** Столько секунд после срока отдавать прежний ответ сразу и собирать новый в фоне. Живым данным (короткий срок) -- нисколько. */
-  staleSeconds = ttlSeconds >= 300 ? STALE : 0,
+  staleSeconds = ttlSeconds >= 300 ? staleFor(key) : 0,
 ): Promise<T> {
   const hit = cacheGet<T>(key);
   if (hit !== undefined) return hit;

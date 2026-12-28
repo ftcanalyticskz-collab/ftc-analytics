@@ -135,7 +135,10 @@ export interface EventsMatchScore {
   matchLevel: string;
   matchSeries: number;
   matchNumber: number;
+  /** Missing in the remote events of 2020-22: there one team plays alone. */
   alliances: EventsAllianceScore[];
+  teamNumber?: number;
+  scores?: Record<string, number>;
 }
 
 export interface EventsAward {
@@ -353,6 +356,22 @@ export async function getMatchResults(season: number, code: string, level: Tourn
  * штрафные и все очки конкретной игры. Из неё считается OPR по фазам и
  * заполняется подробный разбор матча.
  */
+/**
+ * Until 2023 FIRST named the parts of a score differently every year. Here they get today's names, so nothing else has to know the season.
+ * 2019: `penaltyPoints` are the points received, and the endgame field stays 0, so the endgame is what is left of the total.
+ * 2020-21: a penalty was taken off the alliance that committed it, not given to the other one, so its share can be negative.
+ */
+function todaysNames(season: number, alliances: EventsAllianceScore[]): EventsAllianceScore[] {
+  const n = (v: unknown) => (typeof v === 'number' ? v : 0);
+  const sides = alliances.map((a) => {
+    const { autonomousPoints, dcPoints, driverControlledPoints, endGamePoints, penaltyPoints, penaltyPointsCommitted: _c, prePenaltyTotal: _p, ...rest } = a;
+    const auto = n(a.autoPoints ?? autonomousPoints), drive = n(dcPoints ?? driverControlledPoints), total = n(a.totalPoints);
+    const end = season === 2019 ? Math.max(0, total - n(penaltyPoints) - auto - drive) : n(a.endgamePoints ?? endGamePoints);
+    return { ...rest, alliance: a.alliance, autoPoints: auto, teleopPoints: drive + end, endgamePoints: end, preFoulTotal: auto + drive + end, totalPoints: total, majorFouls: n(a.majorPenalties), minorFouls: n(a.minorPenalties) };
+  });
+  return sides.map((side, i) => { const other = sides[1 - i]; return { ...side, foulPointsCommitted: other ? other.totalPoints - other.preFoulTotal : 0 }; });
+}
+
 export async function getMatchScores(
   season: number,
   code: string,
@@ -362,7 +381,8 @@ export async function getMatchScores(
     `/${season}/scores/${code}/${level === 'qualification' ? 'qual' : 'playoff'}`,
     config.ttl.live,
   );
-  return data?.matchScores ?? [];
+  const list = data?.matchScores ?? [];
+  return season > 2023 ? list : list.map((m) => (m.alliances ? { ...m, alliances: todaysNames(season, m.alliances) } : m));
 }
 
 export async function getAwards(season: number, code: string): Promise<EventsAward[]> {

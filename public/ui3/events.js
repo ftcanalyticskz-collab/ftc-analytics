@@ -8,7 +8,7 @@ const ms = (iso) => Date.parse(iso + 'T00:00:00Z'), today = ms(new Date().toLoca
 const monday = (t) => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
 const dm = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
 const week = (t) => { const a = new Date(t), b = new Date(t + 6 * DAY); return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}&ndash;${dm(t + 6 * DAY)}` : `${dm(t)} &ndash; ${dm(t + 6 * DAY)}`; };
-const NAME = { USA: 'United States' };
+const NAME = matchMedia('(max-width: 700px)').matches ? { 'United Arab Emirates': 'UAE', 'United Kingdom': 'UK' } : { USA: 'United States' }; // phones keep the short form
 for (const r of D.rows) r.w = r.a ? monday(ms(r.a)) : null;
 // Place among all events of the season; those where most teams have no npOPR yet stay out.
 D.rows.filter((r) => r.av && !r.pr && r.g !== 'social').sort((a, b) => b.av - a.av).forEach((r, i) => { r.rk = i + 1; });
@@ -85,9 +85,9 @@ const winners = (list) => { const need = list.filter((r) => r.v === 'completed' 
 const live = D.rows.filter((r) => r.v === 'live' && !social(r)), box = $('ev-live');
 const side = (m, c) => { const o = c === 'red' ? 'blue' : 'red'; return `<p class="${c}${m[c].total > m[o].total ? ' win' : ''}"><b>${m[c].total}</b><span>${m.participants.filter((t) => t.alliance === c).map((t) => `<i><em>${t.teamNumber}</em> ${at(t.teamName)}</i>`).join('')}</span></p>`; };
 const field = (e) => { const all = e.matches, done = all.filter((m) => m.played && m.red && m.blue), m = done.at(-1), next = all.find((x) => !x.played);
-  return m ? `<small>${at(m.label)}, ${done.length} of ${all.length} matches played</small>${side(m, 'red')}${side(m, 'blue')}` : `<small>${next?.scheduledAt ? `First match at ${next.scheduledAt.slice(11, 16)} local time` : 'No scores yet'}</small>`; };
+  return m ? `<small>${at(m.label.replace(/^.*Bracket\s+Round \d+ Match /, 'Playoff match '))}, ${done.length} of ${all.length}<span class="lg"> matches</span> played</small>${side(m, 'red')}${side(m, 'blue')}` : `<small>${next?.scheduledAt ? `First match at ${next.scheduledAt.slice(11, 16)} local time` : 'No scores yet'}</small>`; };
 const showLive = () => { if (!live.length) return; const pickd = [...live].sort((a, b) => fav.event.has(b.k) - fav.event.has(a.k) || 'ghml'.indexOf(a.o) - 'ghml'.indexOf(b.o)).slice(0, 2);
-  box.hidden = false; box.innerHTML = `<div class="lv-h"><h2>Live now</h2>${live.length > 2 ? `<button type="button" id="lv-all">All ${live.length}</button>` : ''}</div><div class="lv">${pickd.map((r) => `<a href="/en/${D.season}/events/${encodeURIComponent(r.k)}" data-k="${at(r.k)}"><b class="lv-n">${at(r.n)}</b><span class="er-l">${place(r)}</span><div><small>Loading the last match&hellip;</small></div></a>`).join('')}</div>`;
+  box.hidden = false; box.innerHTML = `<div class="lv-h"><h2>Today</h2>${live.length > 2 ? `<button type="button" id="lv-all">All ${live.length}</button>` : ''}</div><div class="lv">${pickd.map((r) => `<a href="/en/${D.season}/events/${encodeURIComponent(r.k)}" data-k="${at(r.k)}"><b class="lv-n">${at(r.n)}</b><span class="er-l">${place(r)}</span><div><small>Loading the last match&hellip;</small></div></a>`).join('')}</div>`;
   $('lv-all')?.addEventListener('click', () => { S.tab = 'live'; S.p = 1; draw(); $('ev-f').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); });
   const ask = () => { for (const a of box.querySelectorAll('.lv a')) fetch(`/api/events/${D.season}/${encodeURIComponent(a.dataset.k)}`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((e) => { const h = field(e), d = a.querySelector('div'); d.style.minHeight = h.includes('<p') ? '' : 0; if (d.innerHTML !== h) d.innerHTML = h; }).catch(() => { const s = a.querySelector('div small'); if (/Loading/.test(s?.textContent)) s.textContent = 'The score is not loading. Open the event for more.'; }); };
   ask(); setInterval(() => { if (!document.hidden) ask(); }, 60000); };
@@ -105,12 +105,12 @@ const none = () => { for (const c of document.querySelectorAll('.ei-t .wt')) { c
 const pager = $('ev-pager'), WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 pager.addEventListener('click', (e) => { const g = e.target.closest('button')?.dataset.go; if (!g) return; S.p = { first: 1, prev: S.p - 1, next: S.p + 1, last: 1e6 }[g]; draw(); $('ev-f').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
 const when = (r) => { if (!r.a) return '<b>To come</b>'; const a = ms(r.a), b = ms(r.b ?? r.a), A = new Date(a);
-  return `<b>${a === b ? dm(a) : A.getUTCMonth() === new Date(b).getUTCMonth() ? `${A.getUTCDate()}&ndash;${dm(b)}` : `${dm(a)} &ndash; ${dm(b)}`}</b><span>${r.v === 'live' ? '<i class="on">Live now</i>' : a === today ? 'Today' : a === today + DAY ? 'Tomorrow' : WD[A.getUTCDay()]}</span>`; };
+  return `<b>${a === b ? dm(a) : A.getUTCMonth() === new Date(b).getUTCMonth() ? `${A.getUTCDate()}&ndash;${dm(b)}` : `${dm(a)} &ndash; ${dm(b)}`}</b><span>${r.v === 'live' ? '<i class="on">Today</i>' : a === today ? 'Today' : a === today + DAY ? 'Tomorrow' : WD[A.getUTCDay()]}</span>`; };
 const item = (r) => { const n = r.tm || (signed.get(r.k) ?? null), top = S.tab === 'top'; return `<div class="ei"><div class="ei-d">${top ? `<b class="ei-rk${r.rk < 4 ? ` pl${r.rk}` : ''}">${n0(r.rk)}</b>` : when(r)}</div><div class="ei-y">${badge(r)}</div>
   <div class="ei-n"><a href="/en/${D.season}/events/${encodeURIComponent(r.k)}">${at(r.n)}</a><small>${place(r)}${top ? `<span>${dm(ms(r.a))}</span>` : r.st && r.v !== 'completed' ? '<span class="ei-st">Stream</span>' : ''}</small></div>
   <div class="ei-t" data-k="${at(r.k)}">${n === 0 ? '\u2013' : n ?? '<i class="wt" aria-label="Loading"></i>'}</div><div class="ei-l">${r.lv ? lvl(r.lv, r.pr ? '. Early: most teams have no npOPR yet' : '') : lvl(ahead.get(r.k), EARLY)}${top ? `<b>${r.av.toFixed(1)}</b>` : ''}</div>
   <div class="ei-w" data-k="${at(r.k)}">${r.v === 'completed' ? result(r) : ''}</div>${star('event', r.k, r.n)}</div>`; };
-const EMPTY = { live: 'No event is being played right now.', next: 'No events ahead match these filters.', top: 'No ranked events match these filters.', done: 'No finished events match these filters.', ch: 'No championships match these filters.', all: 'No events match these filters.' };
+const EMPTY = { live: 'No event is played today.', next: 'No events ahead match these filters.', top: 'No ranked events match these filters.', done: 'No finished events match these filters.', ch: 'No championships match these filters.', all: 'No events match these filters.' };
 
 const LEGEND = $('ev-lg').textContent;
 function draw() {

@@ -15,7 +15,7 @@ import { storedTeamRows } from './seasonStore';
 import { advancesTo, eventAdvances, eventDifficulty, eventShortCode, eventTypeGroup, eventTypeLabel } from './eventTypes';
 import { countryCode } from './flags';
 import { getEventOverride } from './adminStore';
-import { getLeague } from './providers/ftcEvents';
+import { getAwards, getLeague } from './providers/ftcEvents';
 import { getConceptCountries, getConceptData, getConceptTeam, getEventDetail, logoExt, type ConceptData } from './conceptData';
 import { CURRENT_SEASON, SEASONS, seasonInfo } from './seasons';
 import { weekOf } from './seasonWeeks';
@@ -29,7 +29,7 @@ import type { MatchRecord } from './types';
 
 const DIR = join(process.cwd(), 'src', 'concept');
 let template: string | null = null;
-let hou: string | null = null;
+let worlds: Record<string, { n: number }[]> = {};
 let world: Record<string, string> | null = null;
 
 const esc = (v: unknown) =>
@@ -47,7 +47,7 @@ const logo = (n: number, ext: string | null) => (ext ? `/team-logos/${n}.${ext}`
 function load() {
   if (!template || process.env.NODE_ENV !== 'production') {
     template = readFileSync(join(DIR, 'template.html'), 'utf8');
-    hou = readFileSync(join(DIR, 'hou.json'), 'utf8');
+    worlds = JSON.parse(readFileSync(join(DIR, 'worlds.json'), 'utf8'));
     world = JSON.parse(readFileSync(join(DIR, 'world.json'), 'utf8'));
   }
 }
@@ -86,6 +86,8 @@ export async function renderConcept(season: number): Promise<string> {
   // Проход по сезону не закончен: числа верные, но мир не весь.
   const partial = !!D.progress && D.progress.total > 0 && D.progress.scanned < D.progress.total * 0.95;
 
+  // The championship of the season before the chosen one.
+  const past = worlds[season - 1] ?? [], then = seasonInfo(season - 1);
   const fill: Record<string, string> = {
     TITLE: esc(`FTC Analytics — ${info.game} ${info.years} world rankings`),
     DESC: esc(`Every FIRST Tech Challenge team of the ${info.years} ${info.game} season, ranked on penalty-free OPR, with top matches and season records.`),
@@ -95,22 +97,26 @@ export async function renderConcept(season: number): Promise<string> {
       ? 'This season has not been loaded into the site yet.'
       : partial
         ? `Only ${D.progress!.scanned} of this season&rsquo;s ${D.progress!.total} events are loaded so far, so this ranking is partial.`
-        : `Read from FIRST&rsquo;s own event records, through the last event played on ${esc(longDate(D.asOf))}.`,
+        : `Read from FIRST&rsquo;s own event records, through the last event played on ${esc(longDate(D.asOf))}.${season === 2020 ? ' Most events were remote: one robot played alone, so its figure there is its average score.' : ''}`,
     COUNTERS: counters(D),
     LEAD: leadCard(D),
     CAPTION: esc(`The ${D.top.length} highest penalty-free OPR figures of the ${info.years} ${info.game} season, with each team's phase split, record, best match and the event the figure comes from. Every measure column can be sorted.`),
     BOARDN: D.empty ? 'No teams loaded yet' : `${n0(D.teams)} teams${partial ? ' loaded so far' : ''}`,
     PULSEARIA: esc(`Events finishing each day: ${D.pulse.map(([d, c]) => `${d}: ${c}`).join(', ')}.`),
     SEASON: String(season),
+    WORLDS: `${then.game}, ${then.years}, Houston, April ${season}`,
     NAVRATING: 'aria-current="page"',
     FOOT: `<p>Every figure is read from FIRST&rsquo;s official event records, through the site&rsquo;s own database${D.asOf ? `, last event ${esc(longDate(D.asOf))}` : ''}. Team logos and robot photographs belong to the teams.</p>`,
-    DATA: JSON.stringify({ ...D, hou: JSON.parse(hou!), winRate: D.leader?.winRate ?? [], awards: D.leader?.awards ?? [],
+    DATA: JSON.stringify({ ...D, hou: past.map((t) => ({ ...t, g: logoExt(t.n) })), winRate: D.leader?.winRate ?? [], awards: D.leader?.awards ?? [],
       seasons: SEASONS.map((x) => ({ y: x.season, t: x.years, g: x.game, l: x.logo })) })
       .replace(/</g, '\\u003c'),
   };
 
   let html = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
   // Модель поля -- поле сезона 2026-27; под другим сезоном она была бы неправдой.
+  // The spring of 2020 and 2021 had no championship, and FIRST's records start with 2019-20: no carousel then.
+  if (!past.length) html = html.replace(/<!--WORLDS-->[\s\S]*?<!--\/WORLDS-->/, '<div id="tick" hidden><div class="tick-nav"><button id="dv-play"></button></div><div id="dvs-win"><div id="dvs"></div></div></div>');
+  html = html.replace('<!--REGWR-->', () => wrDialog('Region Wrapped', `data-card="${esc(`${info.years} ${info.game}`)}"`, 'Picture of the best matches by region; the table above says the same'));
   if (season !== 2026) html = html.replace(/<!--FIELD-->[\s\S]*?<!--\/FIELD-->/, '');
   return html;
 }
@@ -295,17 +301,21 @@ export async function renderEvents(season: number): Promise<string> {
   const head = t.slice(0, t.indexOf('<main id="main">')).replace(/(<a class="tab" href="[^"]*#events")/, '$1 aria-current="page"');
   const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
   const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
+  // The last day is still running, but FIRST has already named the winner: the event is over. Whoever answers late counts next time.
+  const over = new Set<string>();
+  await Promise.race([Promise.all((list ?? []).filter((e) => e.activity === 'live').map((e) => getAwards(season, e.code).then((a) => { if (a.some((x) => /^Winning Alliance/.test(x.name))) over.add(e.code); }, () => {}))), new Promise((r) => setTimeout(r, 1200))]);
   const rows = (list ?? []).map((e) => { const m = typeMark(e.type), lv = power.get(e.code), top = best.get(e.code);
     return { k: e.code, n: e.name, t: m.label, x: m.code, o: m.tone, g: m.group, ch: /championship/i.test(e.type ?? ''), wk: weekOf(season, e.start), lv: lv?.level ?? null, av: lv ? Math.round(lv.average * 10) / 10 : null, st: streamEmbed(e.stream) ? 1 : 0, pr: lv?.provisional ? 1 : 0, b1: top ? { n: top.n, m: top.m, o: top.o.toFixed(1), g: logoExt(top.n) } : null,
-      a: e.start, b: e.end, ci: e.city, s: e.state, co: e.country, c: countryCode(e.country)?.toLowerCase() ?? null, v: e.activity, tm: field.get(e.code) ?? 0 }; });
+      a: e.start, b: e.end, ci: e.city, s: e.state, co: e.country, c: countryCode(e.country)?.toLowerCase() ?? null, v: over.has(e.code) ? 'completed' : e.activity, tm: field.get(e.code) ?? 0 }; });
+  const live = rows.filter((r) => r.v === 'live' && r.g !== 'social');
   const games = rows.filter((r) => r.g !== 'social'), where = new Set(games.map((r) => r.co).filter(Boolean)).size;
   const sel = (id: string, label: string) => `<label class="fsel"><span>${label}</span><select id="${id}" aria-label="${label}"></select></label>`;
   const body = rows.length ? `
     <section class="wrap evp">
       <div class="fp-top"><div><h1><span class="ln"><span>Events</span></span></h1><p class="lede">${n0(games.length)} events, ${where} countries</p></div>
         <div class="fp-f"><label for="ev-q">Find an event</label><input id="ev-q" type="search" placeholder="Name, code or city" autocomplete="off" spellcheck="false"></div></div>
-      <div id="ev-live" hidden></div>
-      <div class="ev-bar"><div class="ev-tabs ic" id="ev-tabs" role="tablist" aria-label="Events by state">${([['live', 'Live'], ['next', 'Upcoming'], ['done', 'Finished'], ['top', 'Ranking'], ['ch', '<span class="lg">Championships</span><span class="sm">Champs</span>'], ['all', 'All']] as const).map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-controls="ev-list" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TAB_ICON[k]}"/></svg><span>${l}</span><b></b></button>`).join('')}</div></div>
+      ${live.length ? `<div id="ev-live"><div class="lv-h"><h2>Today</h2></div><div class="lv">${live.slice(0, 2).map(() => '<a aria-hidden="true"><b class="lv-n">&nbsp;</b><span class="er-l">&nbsp;</span><div></div></a>').join('')}</div></div>` : '<div id="ev-live" hidden></div>'}
+      <div class="ev-bar"><div class="ev-tabs ic" id="ev-tabs" role="tablist" aria-label="Events by state">${([['live', 'Today'], ['next', 'Upcoming'], ['done', 'Finished'], ['top', 'Ranking'], ['ch', '<span class="lg">Championships</span><span class="sm">Champs</span>'], ['all', 'All']] as const).map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-controls="ev-list" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TAB_ICON[k]}"/></svg><span>${l}</span><b></b></button>`).join('')}</div></div>
       <div class="ev-f" id="ev-f" role="group" aria-label="Filters">
         ${sel('ev-co', 'Country')}${sel('ev-st', 'State or region')}${sel('ev-w', 'Week')}<button class="dd" id="ev-ty" type="button" aria-haspopup="dialog"></button>
         <button class="ev-tg" id="ev-fv" type="button" aria-pressed="false">Favourites <b>0</b></button>
@@ -347,15 +357,24 @@ ${t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0]}
 </html>`;
 }
 
+/** A long country name gives way to its usual short form on phones. */
+const BRIEF: Record<string, string> = { 'United States': 'USA', 'United Arab Emirates': 'UAE', 'United Kingdom': 'UK' };
+const nation = (name: string) => (BRIEF[name] ? `<span class="lg">${esc(name)}</span><span class="sm">${BRIEF[name]}</span>` : esc(name));
+
 /** Страница турнира (концепт): таблица, матчи по стадиям, альянсы и награды из тех же данных FIRST, что и рабочая страница. */
 export async function renderEvent(season: number, code: string): Promise<string | null> {
   load();
   const [page, power, official, detail, season_, cast, mine] = await Promise.all([getEventPage(season, code).catch(() => null), getEventStrength(season).catch(() => new Map()), getOfficialAdvancement(season, code).catch(() => null), getEventDetail(season, code).catch(() => null), loadSeasonEvents(season).catch(() => []), getSeasonForecast(season).catch(() => null), getEventOverride(code)]);
   if (!page) return null;
   // On a division's own page its winners need no "Marie Curie Division" in front.
-  const P = DIVISION.test(page.event.name) ? { ...page, awards: page.awards.map((a) => ({ ...a, name: a.name.replace(/^.* Division (?=(Winning|Finalist) Alliance)/, '') })) } : page;
+  const P = DIVISION.test(page.event.name) ? { ...page, awards: page.awards.map((a) => ({ ...a, name: a.name.replace(/^.* Division (?=(Winning|Finalist) Alliance)/, '') })) } : { ...page };
   const seasonRows = (await storedTeamRows(season, 'All').catch(() => null)) ?? [];
-  const e = P.event, info = seasonInfo(season), m0 = typeMark(e.type), m = m0.label === 'National Championship' && countryCode(e.country) === 'US' ? { ...m0, label: 'State Championship' } : m0, lv = power.get(e.code), up = e.activity === 'upcoming';
+  // A remote event of 2020-21 has no matches between alliances to count from: its figures are the ones the season load stored.
+  if (season === 2020 && !P.matches.length) {
+    const own = new Map(seasonRows.filter((r) => r.eventCode === P.event.code).map((r) => [r.teamNumber, r]));
+    P.teams = P.teams.map((x) => { const r = own.get(x.teamNumber); return r ? { ...x, opr: r.npOpr, autoOpr: r.autoOpr, teleOpr: r.teleOpr, endgameOpr: r.endgameOpr, maxScore: r.npMax } : x; });
+  }
+  const e = P.event.activity === 'live' && P.awards.some((a) => /Winning Alliance/.test(a.name)) ? { ...P.event, activity: 'completed' as const } : P.event, info = seasonInfo(season), m0 = typeMark(e.type), m = m0.label === 'National Championship' && countryCode(e.country) === 'US' ? { ...m0, label: 'State Championship' } : m0, lv = power.get(e.code), up = e.activity === 'upcoming';
   const fill: Record<string, string> = {
     TITLE: esc(`${e.name} — FTC Analytics`), DESC: esc(`${e.name}, ${m.label} of the ${info.years} FIRST Tech Challenge season: rankings, matches, alliances and awards.`),
     PICK: pick(season, 'events'), SEASON: String(season),
@@ -536,7 +555,7 @@ export async function renderEvent(season: number, code: string): Promise<string 
   const spot = (cityCoords.coords as Record<string, number[]>)[`${e.city}|${e.state}|${e.country}`];
   const body = `<section class="wrap evp ed" data-co="${esc(e.country ?? '')}" data-c="${esc(c ?? '')}"${spot ? ` data-at="${spot.join(',')}" data-city="${esc(e.city ?? '')}"` : ''}>
       <a class="tp-back" href="/en/${season}/events">&larr; All events</a>
-      <div class="ed-h"><h1><span class="ln"><span>${esc(e.name)}</span></span></h1>${star('event', e.code, e.name)}${wr || stream ? `<div class="ed-b">${stream}${wr ? `<button class="sw-b" type="button" aria-haspopup="dialog">Event Wrapped</button>${wr}` : ''}</div>` : ''}</div>
+      <div class="ed-h"><h1><span class="ln"><span>${esc(e.name).replace(' - FIRST Tech Challenge - ', '<span class="lg">$&</span><span class="sm">, </span>')}</span></span></h1>${star('event', e.code, e.name)}${wr || stream ? `<div class="ed-b">${stream}${wr ? `<button class="sw-b" type="button" aria-haspopup="dialog">Event Wrapped</button>${wr}` : ''}</div>` : ''}</div>
       <div class="ed-m">${meta}</div>
       ${divs.length ? `<nav class="ed-dv" aria-label="Final and divisions">${[...(main ? [[main.code, 'Final and awards']] : []), ...divs.map((x) => [x.code, `${DIV.exec(x.name)![1]} Division`])].map(([k, l]) => `<a href="/en/${season}/events/${encodeURIComponent(k)}"${k === e.code ? ' aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>` : ''}
       ${stages}
@@ -583,11 +602,11 @@ export async function renderCountries(season: number): Promise<string> {
   const rows = C.map((c, i) => {
     const b = c.best[0];
     return `
-      <details class="cy" id="cy-${i}" style="--i:${Math.min(i, 24)}" data-i="${i}" data-q="${esc(c.name.toLowerCase())}"${seats(c.name) == null ? '' : ` data-ws="${seats(c.name)}"`}>
+      <details class="cy" id="cy-${i}" style="--i:${Math.min(i, 24)}" data-i="${i}" data-name="${esc(c.name)}" data-q="${esc(c.name.toLowerCase())}${BRIEF[c.name] ? ` ${BRIEF[c.name].toLowerCase()}` : ''}"${seats(c.name) == null ? '' : ` data-ws="${seats(c.name)}"`}>
         <summary>
           <span class="cy-r">${i + 1}</span>
           <span class="cy-f">${flagImg(c.c)}</span>
-          <span class="cy-n">${esc(c.name)}</span>
+          <span class="cy-n">${nation(c.name)}</span>
           <span class="cy-bar"><i style="--w:${Math.max(3, (Math.log(c.n + 1) / Math.log(top + 1)) * 100).toFixed(1)}%"></i></span>
           <span class="cy-v"><b>${n0(c.n)}</b></span>
           <span class="cy-t" title="${c.top100} of ${esc(c.name)}&rsquo;s teams are in the world top 100">${c.top100
@@ -609,9 +628,9 @@ export async function renderCountries(season: number): Promise<string> {
         <p class="eyebrow"><i></i>${esc(info.game)} &middot; ${esc(info.years)} season</p>
         <h1><span class="ln"><span>Where the teams</span></span><span class="ln"><span><span class="acc">come from.</span></span></span></h1>
         <div class="cyo-row"><dl class="counters">
-          <div class="counter"><dt>Countries with ranked teams</dt><dd class="nums" data-count="${C.length}">${C.length}</dd></div>
+          <div class="counter"><dt><span class="lg">Countries with ranked teams</span><span class="sm">Countries</span></dt><dd class="nums" data-count="${C.length}">${C.length}</dd></div>
           <div class="counter"><dt>Teams ranked</dt><dd class="nums" data-count="${teams}">${n0(teams)}</dd></div>
-          <div class="counter"><dt>Most teams</dt><dd style="font-size:24px;white-space:nowrap">${esc(C[0].name)}</dd><small>${n0(C[0].n)} teams</small></div>
+          <div class="counter"><dt>Most teams</dt><dd style="font-size:24px;white-space:nowrap">${nation(C[0].name)}</dd><small>${n0(C[0].n)} teams</small></div>
         </dl></div>
         <div class="wmap-box">${map}<div class="wtip" id="wtip" hidden></div></div>
       </div>
@@ -643,7 +662,7 @@ ${shared}
   document.querySelectorAll('.wmap path.on').forEach((p) => {
     const i = p.dataset.i, row = document.getElementById('cy-' + i);
     p.addEventListener('pointerenter', () => { hl(i, true); tip.hidden = false;
-      tip.innerHTML = row.querySelector('.cy-f').innerHTML + '<b>' + row.querySelector('.cy-n').textContent + '</b><span>' + row.querySelector('.cy-v b').textContent + ' teams</span>'; });
+      tip.innerHTML = row.querySelector('.cy-f').innerHTML + '<b>' + row.dataset.name + '</b><span>' + row.querySelector('.cy-v b').textContent + ' teams</span>'; });
     p.addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; if (!raf) raf = requestAnimationFrame(moveTip); });
     p.addEventListener('pointerleave', () => { hl(i, false); tip.hidden = true; });
     p.addEventListener('click', () => { row.open = true; row.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -678,7 +697,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   const shared = t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0];
   const footer = t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0];
   const flagImg = (c: string | null) => (c ? `<img src="/flags/${c.toLowerCase()}-40.png" alt="" width="20" height="14">` : '');
-  const where = [P.city, P.state, P.country].filter(Boolean).map((x) => esc(x)).join(', ');
+  const where = [P.city, P.state, P.country].filter(Boolean).map((x) => nation(x!)).join(', ');
   const chip = (place: number | null, of: number, label: string) => place
     ? `<div class="tp-rk"><b>#${n0(place)}</b><span>${label}</span><small>of ${n0(of)}</small></div>` : '';
   // Телефон: вместо карточки с фото робота -- число и места одним блоком.
@@ -696,7 +715,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   const awTag = (b: { name: string; series: number }) => { const a = awardOf(b), al = /^(Winning|Finalist) Alliance/.exec(a.kind);
     return `<abbr title="${esc([a.kind, a.note].filter(Boolean).join(', '))}">${al ? `${al[1][0]}A${b.series <= 1 ? 'C' : 'P'}` : esc(a.kind.replace(/ Award$/, '') + (b.series > 1 ? ` ${b.series === 2 ? '2nd' : '3rd'}` : ''))}</abbr>`; };
   const from = r?.ev ? `<div class="np-w">${bestCode ? `<a href="/en/${season}/events/${encodeURIComponent(bestCode)}">${esc(r.ev)}</a>` : `<span>${esc(r.ev)}</span>`}${bestAw.map(awTag).join('')}${bestEv?.start ? `<time>${dayOf(bestEv.start, 'numeric')}</time>` : ''}</div>` : '';
-  const phoneCard = concept && r ? `<div class="tp-now"><dl><div class="np-m"><dt>npOPR</dt><dd><b>${r.np.toFixed(1)}</b><small>points a match</small></dd></div>${nowRow(ICO('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>') + 'World', P.rank.world, P.rank.worldOf)}${nowRow(flagImg(P.c) + esc(P.country ?? 'Country'), P.rank.country, P.rank.countryOf)}${nowRow(ICO('<path d="M12 21s7-6.2 7-11.5a7 7 0 00-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>') + esc(P.state ?? 'State'), P.rank.state, P.rank.stateOf)}</dl>${from}</div>` : '';
+  const phoneCard = concept && r ? `<div class="tp-now"><dl><div class="np-m"><dt>npOPR</dt><dd><b>${r.np.toFixed(1)}</b><small>points a match</small></dd></div>${nowRow(ICO('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>') + 'World', P.rank.world, P.rank.worldOf)}${nowRow(flagImg(P.c) + nation(P.country ?? 'Country'), P.rank.country, P.rank.countryOf)}${nowRow(ICO('<path d="M12 21s7-6.2 7-11.5a7 7 0 00-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>') + esc(P.state ?? 'State'), P.rank.state, P.rank.stateOf)}</dl>${from}</div>` : '';
   // The same block on a computer, opposite the name; a team with a robot photo keeps its photo card there.
   const wideCard = P.photo ? '' : phoneCard.replace('class="tp-now"', 'class="tp-now wide"');
   const games = r ? r.w + r.l + r.t : 0;
@@ -1009,7 +1028,7 @@ export async function renderTeam(season: number, team: number, concept = false):
             <span class="tp-crest"><img src="${logo(P.n, P.g)}" alt="${esc(P.m)} team logo" width="72" height="72"></span>
             <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>${concept ? star('team', P.n, P.m) : ''}
           </div>
-          <p class="tp-where">${concept ? `<b>${P.n}</b>` : ''}${flagImg(P.c)}${where}</p>
+          <p class="tp-where">${concept ? `<b>${P.n}</b>` : ''}${flagImg(P.c)}<span>${where}</span></p>
           ${phoneCard}
           <p class="tp-info">${[
             P.info.rookie ? `<span>${concept ? '<em>Rookie year</em>' : ''}<u>Rookie </u><b>${P.info.rookie}</b></span>` : '',
@@ -1074,8 +1093,8 @@ ${shared}
     .replace('</main>', () => `${sw}</main>`)
     .replace(/<span class="note">\d+ events[^<]*<\/span>/, () => (sw || cCareer ? `<div class="ed-b">${cCareer ? '<button class="st-b" id="go-career" type="button" aria-expanded="false" aria-controls="career">Career</button>' : ''}${sw ? '<button class="sw-b" type="button" aria-haspopup="dialog">Season Wrapped</button>' : ''}</div>` : ''))
     .replace('<p class="le-h">No scored match yet</p>', '<p class="le-h">No match data yet</p>')
-    .replace(`${esc(P.m)} has not played a scored match this season.`, `FIRST lists ${P.apiEvents.length || P.events.length} events for ${esc(P.m)} this season; results are not loaded yet.`)
-    .replace('Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.', 'Match results are not loaded yet. Events and awards below come from FIRST.');
+    .replace(`${esc(P.m)} has not played a scored match this season.`, `FIRST lists ${P.apiEvents.length || P.events.length} event${(P.apiEvents.length || P.events.length) === 1 ? '' : 's'} for ${esc(P.m)} this season, but no scored match.`)
+    .replace('Results for this season are not loaded into the site yet &mdash; the events are listed from FIRST.', 'FIRST has no scored match of this team this season. Events and awards below come from FIRST.');
 }
 
 /* ---------------------------------------------------------------------- *

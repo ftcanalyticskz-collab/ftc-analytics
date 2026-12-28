@@ -1862,10 +1862,10 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
         {{LEAD}}
       </div>
 
-      <div class="ticker" id="tick">
+      <!--WORLDS--><div class="ticker" id="tick">
         <div class="tick-head">
           <h2>FIRST Championship</h2>
-          <span class="sub">DECODE &middot; 2025-26 &middot; Houston, April 2026</span>
+          <span class="sub">{{WORLDS}}</span>
           <span class="sp"></span>
           <div class="tick-nav">
             <button class="hold" id="dv-play" type="button" aria-pressed="false" aria-label="Pause the carousel">&#10074;&#10074;</button>
@@ -1873,7 +1873,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
         </div>
         <p class="tick-note">Six divisions. In each, the Inspire Award first to third and the winning alliance (WAC captain, WAP picks). <span class="g">Gold</span> marks a world title.</p>
         <div class="dvs-win" id="dvs-win"><div class="dvs" id="dvs"></div></div>
-      </div>
+      </div><!--/WORLDS-->
     </div>
   </section>
 
@@ -1985,7 +1985,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     <div id="p-records" role="tabpanel" aria-labelledby="t-records" hidden>
       <p class="rail-note" style="margin:0 0 18px">The season's furthest marks, with every team behind them.</p>
       <div class="recs" id="recs"></div>
-      <section class="regs" id="regs"></section>
+      <section class="regs" id="regs"></section><!--REGWR-->
     </div>
 
     <div id="p-worlds" role="tabpanel" aria-labelledby="t-worlds" hidden><div class="qual" id="q-worlds"></div></div>
@@ -2234,7 +2234,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
           <table class="mx-t"><thead><tr><td class="r">Red</td><th></th><td class="b">Blue</td></tr></thead><tbody>
             ${row('Autonomous', R.auto, B.auto)}
             ${row('TeleOp <small>incl. endgame</small>', R.teleop, B.teleop)}
-            ${row('Penalties received', R.total - R.preFoul, B.total - B.preFoul)}
+            ${row('Penalties received', B.foulPts, R.foulPts)}
             ${row('Fouls committed', `${R.major} major &middot; ${R.minor} minor`, `${B.major} major &middot; ${B.minor} minor`, 'sm')}
             ${row('Final score', R.total, B.total, 'fin')}
           </tbody></table>
@@ -2284,7 +2284,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
 
   /* Чемпионат прошлого сезона: профиль команды -- того же сезона. */
-  const who25 = (n) => `/en/2025/teams/${n}`;
+  const who25 = (n) => `/en/${D.season - 1}/teams/${n}`;
   const flagI = (t) => t.c ? `<img src="/flags/${t.c.toLowerCase()}-40.png" alt="" width="13" height="9" loading="lazy">` : '';
   const crest = (t) => `<span class="cr"><img src="${logo(t.n, t.g)}" alt="" width="26" height="26" loading="lazy"></span>`;
   const gold = (t) => t.w ? `<span class="aw x">${t.w}</span>` : '';
@@ -2297,8 +2297,8 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     const champs = win.length && win.every((t) => t.w);
     return `
     <article class="dv">
-      <div class="dv-h" style="--i:${i++}"><h3>${d}</h3><span>Division ${x + 1} of ${divs.length}</span></div>
-      <p class="dv-lab">Inspire Award</p>
+      <div class="dv-h" style="--i:${i++}"><h3>${d}</h3><span>${d === 'World final' ? 'All divisions' : `Division ${x + 1} of ${divs.filter((v) => v.d !== 'World final').length}`}</span></div>
+      ${insp.length ? '<p class="dv-lab">Inspire Award</p>' : ''}
       <ol>${insp.map((t, k) => `
         <li class="${t.w ? 'wd' : ''}" style="--i:${i++}"><span class="pl${k === 0 ? ' p1' : ''}">${k + 1}</span>${crest(t)}
           <span class="who"><a class="nm" href="${who25(t.n)}">${at(t.m)}</a><span class="un">${flagI(t)}${t.n}${gold(t)}</span></span></li>`).join('')}
@@ -2311,8 +2311,9 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     </article>`;
   };
   const dvs = document.getElementById('dvs'), dvWin = document.getElementById('dvs-win'), dvPlay = document.getElementById('dv-play');
-  // Две копии подряд: лента плывёт бесконечно, без перескока в начало.
-  dvs.innerHTML = divs.map(card).join('') + divs.map(card).join('').replaceAll('<article class="dv', '<article aria-hidden="true" inert class="dv');
+  // Копии подряд: лента плывёт бесконечно, без перескока в начало. Коротким чемпионатам двух копий на широкий экран не хватает.
+  const COPIES = divs.length > 5 ? 2 : 4;
+  dvs.innerHTML = divs.map(card).join('') + divs.map(card).join('').replaceAll('<article class="dv', '<article aria-hidden="true" inert class="dv').repeat(COPIES - 1);
   const tickEl = document.getElementById('tick');
   new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { tickEl.classList.add('in'); o.disconnect(); } }, { threshold: .25 }).observe(tickEl);
   // Плавный ход: скорость тянется к цели, поэтому при наведении лента
@@ -2325,8 +2326,8 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const AUTO = 0.045;
   // Ширину ленты читаем раз (и при смене размера), а не каждый кадр: чтение
   // scrollWidth в цикле заставляло браузер пересчитывать раскладку.
-  let half = dvs.scrollWidth / 2, live = true;
-  addEventListener('resize', () => { half = dvs.scrollWidth / 2; });
+  let half = dvs.scrollWidth / COPIES, live = true;
+  addEventListener('resize', () => { half = dvs.scrollWidth / COPIES; });
   new IntersectionObserver((es) => { const was = live; live = es[es.length - 1].isIntersecting && (!CONCEPT || es[es.length - 1].intersectionRatio >= .25);
     if (live && !was) { last = performance.now(); requestAnimationFrame(frame); } }, { threshold: CONCEPT ? [0, .25] : 0 }).observe(dvWin);
   const frame = (now) => {
@@ -2499,7 +2500,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
           <div class="ms-side${win ? ' won' : ''}" data-color="${color}">
             <div class="ms-who"><span class="ms-lab">${lab}${win ? ' &middot; won' : ''}</span>${a.tm.map((t) => `<a href="${who(t.n)}"><img src="${logo(t.n, t.g)}" alt="" width="22" height="22" loading="lazy">${at(t.m)}<em>${t.n}</em></a>`).join('')}</div>
             <dl class="ms-n"><div><dt>Auto</dt><dd>${a.au}</dd></div><div><dt>TeleOp</dt><dd>${a.te}</dd></div><div><dt>Endgame</dt><dd>${a.en}</dd></div>
-              <div><dt>No fouls</dt><dd>${a.p}</dd></div><div><dt>Fouls</dt><dd>${a.fo == null ? '&ndash;' : '+' + a.fo}</dd></div><div class="fin"><dt>Final</dt><dd>${a.tot ?? a.p}</dd></div></dl>
+              <div><dt>No fouls</dt><dd>${a.p}</dd></div><div><dt>Fouls</dt><dd>${a.fo == null ? '&ndash;' : (a.fo < 0 ? '&minus;' : '+') + Math.abs(a.fo)}</dd></div><div class="fin"><dt>Final</dt><dd>${a.tot ?? a.p}</dd></div></dl>
             <div class="ms-x"><span class="ms-load">Loading match details from FIRST&hellip;</span></div>
           </div>`;
   /* КОНЦЕПТ: сто лучших матчей. У каждого столбца своя сотня по всему сезону, второе нажатие переворачивает порядок,
@@ -2559,7 +2560,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const detailHtml = (a) => `
       <div class="ms-rp"><b>${a.rp}</b><span>ranking points</span>${a.res}${a.bonus.map((b) => `<i class="bonus">${at(b)} <em>+1</em></i>`).join('')}${(a.missed || []).map((b) => `<i class="none">${at(b)} <em>+0</em></i>`).join('')}</div>
       <div class="ms-parts">${a.parts.map(([k, v]) => `<span><em>${at(k)}</em><b>${v}</b></span>`).join('')}</div>
-      <div class="ms-fouls">Fouls committed: <b>${a.major}</b> major &middot; <b>${a.minor}</b> minor &middot; gave away <b>${a.foulPts}</b> pts</div>`;
+      <div class="ms-fouls">Fouls committed: <b>${a.major}</b> major &middot; <b>${a.minor}</b> minor &middot; ${a.total < a.preFoul && a.preFoul ? `lost <b>${a.preFoul - a.total}</b>` : `gave away <b>${Math.max(0, a.foulPts)}</b>`} pts</div>`;
   const openMatch = async (e) => {
     const d = e.target;
     if (!d.open || d.dataset.loaded || !d.dataset.ec) return;
@@ -2583,7 +2584,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const drawReg = () => {
     const el = document.getElementById('regs'); if (!el || !RG?.length) return;
     if (!ddReg) {
-      el.innerHTML = '<div class="reg-h"><h3>Regional Rank</h3><div class="fsel"><select id="reg-co" aria-label="Country"></select></div></div><p></p><div class="reg-b"></div>';
+      el.innerHTML = '<div class="reg-h"><h3>Regional Rank</h3><div class="fsel"><select id="reg-co" aria-label="Country"></select></div><button class="reg-w" type="button" aria-haspopup="dialog">Region Wrapped</button></div><p></p><div class="reg-b"></div>';
       const s = el.querySelector('select'); ddReg = window.ftcDD(s, (v) => { const c = FLAG.get(v) || ISO.get(v); return !v ? 'globe' : c ? `/flags/${c.toLowerCase()}-40.png` : ''; });
       s.addEventListener('change', () => { fCountry.value = s.value; ddCountry.sync(); fCountry.dispatchEvent(new Event('change')); });
     }
@@ -2592,6 +2593,13 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     const own = (RGS[rSrt.by] || RG).filter((m) => (!F.co || m.rc === F.co) && (!F.s || m.rs === F.s)), best = F.co && !F.s && own.length < 2, list = best ? mBy[rSrt.by] || mList : own, max = best ? 10 : 15;
     const lead = (m) => `${m.rs && m.rc === 'USA' ? `<img class="qf" src="/flags/us-${at(m.rs.toLowerCase())}-40.png" alt="" width="20" height="15" onerror="this.remove()">` : qFlag(m.rc)}<span><b>${at(m.rs || NAME[m.rc] || m.rc)}</b>${m.rs ? `<small>${at(NAME[m.rc] || m.rc)}</small>` : ''}</span>`;
     el.querySelector('p').textContent = best ? `Highest scores of alliances with a team from ${NAME[F.co] || F.co}, in points.` : F.co ? 'Best match of every state or province, in points.' : 'Best match of every country and US state, in points.';
+    el.querySelector('.reg-w').hidden = !list.length;
+    // The picture shows what the table shows: the same region and the same column, always from the best down.
+    const flagOf = (m) => { const c = m.rs && m.rc === 'USA' ? `us-${m.rs.toLowerCase()}` : (FLAG.get(m.rc) || ISO.get(m.rc))?.toLowerCase(); return c ? `/flags/${c}-80.png` : null; }, col = MCOL.find((x) => x[0] === rSrt.by), side = (a) => a.map((t) => ({ n: t.n, m: t.m, src: logo(t.n, t.g) })), land = F.s ? own[0] : { rc: F.co };
+    window.ftcRegion = () => ({ kind: 'region', m: F.s || (F.co ? NAME[F.co] || F.co : 'Regional Rank'), n: `${F.s || F.co || 'all-regions'}-${D.season}`, title: 'Region Wrapped', flag: F.co && land ? flagOf(land) : null, em: `/ui3/s/mark-${D.season}.png`, col: col[1],
+      sub: F.s ? NAME[F.co] || F.co : best ? 'Best matches' : F.co ? 'Best match of every state or province' : 'Best match of every country and US state', best: !!best,
+      rows: mSort(list, { by: rSrt.by, up: false }).slice(0, 10).map(({ m, k }) => ({ k, v: col[2](m), figures: MCOL.map(([, l, f]) => [l, f(m)]), flag: best ? null : flagOf(m), m: best ? '' : m.rs || NAME[m.rc] || m.rc, st: best || !m.rs ? '' : NAME[m.rc] || m.rc, t: side(m.tm), ev: m.ev, when: `${when(m.d)}, ${(m.no ?? m.lv).replace('Playoff, match ', 'Playoff ')}`,
+        match: { [m.side]: { s: m.tot, t: side(m.tm) }, [m.side === 'red' ? 'blue' : 'red']: { s: m.o?.tot, t: side(m.o?.tm ?? []) } } })) });
     el.querySelector('.reg-b').innerHTML = list.length ? `<div class="ms">${tlTable(mSort(list, rSrt).slice(0, rAll ? undefined : max), rSrt, list, best ? null : lead)}</div>${!rAll && list.length > max ? `<button class="cc-btn reg-all" type="button">Show all ${list.length}</button>` : ''}` : '<p>No scored matches here yet.</p>';
   };
   /* Every column picks the best match of a region anew, over the whole season. */
@@ -2686,7 +2694,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     const vs = (x) => (x.o ? `&middot; vs ${(x.o.tm || []).map((t) => at(t.m)).join(' &amp; ')}` : '');
     const score = scoreCard(m, 'Highest score, no penalties', (x) => x.p, (x) => `beat <b>${x.o ? x.o.p : '&ndash;'}</b> ${vs(x)}`);
     const scoreT = scoreCard(MT, 'Highest score with penalties', (x) => x.tot ?? x.p,
-      (x) => `${x.p} scored + <b class="pen">${x.fo ?? 0}</b> from fouls ${vs(x)}`);
+      (x) => `${x.p} scored ${x.fo < 0 ? "&minus;" : "+"} <b class="pen">${Math.abs(x.fo ?? 0)}</b> ${x.fo < 0 ? "for own" : "from"} fouls ${vs(x)}`);
     const robot = best ? `
       <article class="crh">
         <p class="crh-k">Best robot</p>
@@ -2805,7 +2813,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   try { const dn = new Intl.DisplayNames(['en'], { type: 'region' });
     for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const k = String.fromCharCode(a, b), n = dn.of(k); if (n && n !== k && !ISO.has(n)) ISO.set(n, k.toLowerCase()); } } catch { /* старый браузер: только FLAG */ }
   const qFlag = (co) => { const c = FLAG.get(co) || ISO.get(co); return c ? `<img class="qf" src="/flags/${c.toLowerCase()}-40.png" alt="" width="20" height="15" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'qf'}))">` : '<i class="qf"></i>'; };
-  const qAward = (a) => at(a.split(',')[0].replace(/ sponsored by .*?(?= \d|$)/, '').replace(' - ', ', ').replace('Team Selected', 'pick').replace('Captain', 'captain').replace('Alliance', 'alliance').replace(/ \dnd Place| \drd Place/, (p) => p.replace('Place', 'place')));
+  const qAward = (a) => at(a.split(',')[0].replace(/ sponsored by .*?(?= \d|$)/, '').replace(' - ', ', ').replace('Team Selected', 'pick').replace('Captain', 'captain').replace('Alliance', 'alliance').replace(/ Division (Winning|Finalist) alliance/, (_, w) => (w === 'Winning' ? ' winner' : ' finalist')).replace(/ \dnd Place| \drd Place/, (p) => p.replace('Place', 'place')));
   const qWait = '<div class="q-sk" role="status"><span class="sr">Reading seats from FIRST events</span>' + '<i></i>'.repeat(8) + '</div>';
   /* Nationals без фильтра: страны (или штаты) кнопками, а не пустая рамка. */
   const qChoose = (title, list, kind) => `<div class="q-ch"><h3>${title}</h3><div>${list.map(([v, l, n, f]) => `<button type="button" data-${kind}="${at(v)}">${f}<b>${at(l)}</b><small>${n.toLocaleString('en-US')} ${n === 1 ? 'team' : 'teams'}</small></button>`).join('')}</div></div>`;
@@ -2930,7 +2938,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   /* --- фильтры: сезон, страна, штат ------------------------------------ */
   const fSeason = document.getElementById('f-season'), fCountry = document.getElementById('f-country'),
     fState = document.getElementById('f-state'), fClear = document.getElementById('f-clear'), fNote = document.getElementById('f-note');
-  const NAME = { USA: 'United States' };
+  const NAME = matchMedia('(max-width: 700px)').matches ? { 'United Arab Emirates': 'UAE', 'United Kingdom': 'UK' } : { USA: 'United States' };
   fSeason.innerHTML = (D.seasons || []).map((x) => `<option value="${x.y}"${x.y === D.season ? ' selected' : ''}>${x.t} · ${x.g}</option>`).join('');
   fSeason.addEventListener('change', () => { location.href = `/en/${fSeason.value}/rating${location.hash}`; });
   const opt = (v, label, n) => `<option value="${at(v)}">${at(label)}${n != null ? ` (${n.toLocaleString('en-US')})` : ''}</option>`;
