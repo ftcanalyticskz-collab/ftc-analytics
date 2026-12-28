@@ -6,9 +6,8 @@
 
 ## Запуск
 
-1. **Регион базы.** Prisma Console -> база -> Region. Сайт на Render должен стоять
-   рядом с ней, перенести его потом нельзя. В `render.yaml` стоит `oregon`
-   (запад США). Другой регион базы -- заменить `region` в трёх местах до создания.
+1. **Регион базы** -- Сингапур, `ap-southeast-1` (Prisma Console -> проект -> Settings -> Region,
+   проверено 28.12.2026). В `render.yaml` стоит `singapore`; перенести сайт потом нельзя.
 2. **Код** -- в ветке `main` репозитория `ftcanalyticskz-collab/ftc-analytics`.
 3. **Render** -> New -> Blueprint -> этот репозиторий. Он спросит:
 

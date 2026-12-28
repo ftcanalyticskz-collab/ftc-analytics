@@ -8,8 +8,8 @@ services:
     # 512 MB is enough only with the memory limit in startCommand. If Render
     # reports "out of memory", take plan 1c-2g and set the limit to 1400.
     plan: 0.5c-512mb
-    # Must be the region nearest to the database; cannot be changed after creation.
-    region: oregon
+    # The database is in Singapore (Prisma, ap-southeast-1). Cannot be changed after creation.
+    region: singapore
     buildCommand: npm ci && npm run build
     startCommand: node --max-old-space-size=320 node_modules/next/dist/bin/next start
     # A static file: a slow database must not make Render restart the site.
@@ -40,7 +40,7 @@ services:
     name: ftc-analytics-scan
     runtime: node
     plan: 0.5c-512mb
-    region: oregon
+    region: singapore
     schedule: "5 * * * *"
     buildCommand: "true"
     startCommand: node scripts/render-cron-scan.mjs
@@ -62,7 +62,7 @@ services:
     name: ftc-analytics-scan-live
     runtime: node
     plan: 0.5c-512mb
-    region: oregon
+    region: singapore
     schedule: "*/10 * * * *"
     buildCommand: "true"
     startCommand: node scripts/render-cron-scan.mjs
