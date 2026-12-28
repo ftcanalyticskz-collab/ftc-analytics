@@ -23,10 +23,43 @@
 4. **Проверить** на адресе `*.onrender.com`: главная, турнир, команда. В журнале
    задания `ftc-analytics-scan` должно быть `[scan] 200`.
 5. **Домен** `ftcanalytics.kz`: Render -> сайт -> Settings -> Custom Domains
-   покажет записи, их внести у регистратора вместо старых.
+   покажет записи. Их вносить уже в Cloudflare, см. следующий раздел.
 
 Если сервис `ftc-analytics` уже создан руками, Blueprint применит настройки к нему,
 но регион останется прежним.
+
+## Cloudflare перед сайтом (план Free)
+
+Делать после того, как сайт открывается на `*.onrender.com`. Порядок важен.
+
+1. **Cloudflare** -> Add a domain -> `ftcanalytics.kz` -> Free. Сверить найденные записи
+   с hoster.kz. Почта: `MX` -> `mail.ftcanalytics.kz`, запись `mail` и оба `TXT`
+   (SPF, google-site-verification) должны остаться, `mail` -- **DNS only** (серое облако),
+   иначе почта перестанет приходить.
+2. Старые `A` для `@` и `www` (`216.198.79.1`, это Vercel) заменить на `CNAME` ->
+   `<сервис>.onrender.com`, пока **DNS only**. Записей `AAAA` быть не должно.
+3. **hoster.kz** -> домен -> NS-серверы: вписать два, которые дал Cloudflare.
+4. **Render** -> Custom Domains -> Verify, дождаться сертификата. Только потом в Cloudflare
+   SSL/TLS -> **Full**, а у `@` и `www` включить **Proxied** (оранжевое облако).
+5. **Правила** (Security -> Security rules):
+
+   | Вид | Условие | Действие |
+   |---|---|---|
+   | Custom | `starts_with(http.request.uri.path, "/api/scan") or starts_with(http.request.uri.path, "/api/pulse") or starts_with(http.request.uri.path, "/api/diag")` | Block |
+   | Custom | `http.request.uri.path contains "/admin" and not starts_with(http.request.uri.path, "/api/")` | Managed Challenge |
+   | Custom | `ends_with(http.request.uri.path, ".php") or http.request.uri.path contains "/wp-" or http.request.uri.path contains "/.env" or http.request.uri.path contains "/.git"` | Block |
+   | Rate limiting | `starts_with(http.request.uri.path, "/api/") and not starts_with(http.request.uri.path, "/api/avatar/")` | 100 запросов за 10 с с одного IP -> Block на 10 с |
+
+   Задания Render ходят по внутренней сети, поэтому первое правило им не мешает.
+6. **Bot Fight Mode** включить. Rocket Loader, Email Address Obfuscation и Web Analytics
+   выключить: они вставляют в страницу свои скрипты.
+7. **Кэш** (Caching -> Cache Rules): `starts_with(http.request.uri.path, "/en/") and not http.request.uri.path contains "/admin"`
+   -> Eligible for cache, Edge TTL «Use cache-control header if present, bypass cache if not».
+   Сайт сам говорит, сколько хранить страницу. Меньше нагрузка и трафик Render.
+8. **Закрыть обход:** Render -> Settings -> Custom Domains -> Render Subdomain -> **Disabled**.
+   Без этого сайт можно атаковать мимо Cloudflare по адресу `onrender.com`.
+
+При атаке: Cloudflare -> Overview -> **Under Attack Mode**, после атаки выключить.
 
 ## Деньги в месяц (цены проверены 28.12.2026)
 
@@ -34,6 +67,7 @@
 |---|---|---|
 | Render, план Hobby | $0 | -- |
 | Сайт `0.5c-512mb` | $7 | `1c-2g`, $25: если Render пишет «out of memory» или сайт медленный |
+| Cloudflare Free | $0 | -- |
 | Два задания | $2 | минимум $1 за каждое |
 | Трафик | 5 ГБ бесплатно | $0.15 за ГБ |
 | Prisma | Free $0: 200 тысяч операций | Starter $10: 1 млн операций и ежедневные копии |

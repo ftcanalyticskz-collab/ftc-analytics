@@ -4,7 +4,7 @@
  *
  * `/api/pulse` never touches the rating: without this job it stays as it was.
  */
-const origin = process.env.APP_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:3000';
+const origin = process.env.APP_HOSTPORT ? `http://${process.env.APP_HOSTPORT}` : process.env.APP_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:3000';
 const secret = process.env.CRON_SECRET ?? '';
 const query = process.env.SCAN_LIVE === '1' ? '?live=1' : '';
 

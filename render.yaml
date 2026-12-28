@@ -45,11 +45,12 @@ services:
     buildCommand: "true"
     startCommand: node scripts/render-cron-scan.mjs
     envVars:
-      - key: APP_URL
+      # Render's private network: works with Cloudflare in front and with onrender.com switched off.
+      - key: APP_HOSTPORT
         fromService:
           name: ftc-analytics
           type: web
-          envVarKey: RENDER_EXTERNAL_URL
+          property: hostport
       - key: CRON_SECRET
         fromService:
           name: ftc-analytics
@@ -66,11 +67,12 @@ services:
     buildCommand: "true"
     startCommand: node scripts/render-cron-scan.mjs
     envVars:
-      - key: APP_URL
+      # Render's private network: works with Cloudflare in front and with onrender.com switched off.
+      - key: APP_HOSTPORT
         fromService:
           name: ftc-analytics
           type: web
-          envVarKey: RENDER_EXTERNAL_URL
+          property: hostport
       - key: CRON_SECRET
         fromService:
           name: ftc-analytics
