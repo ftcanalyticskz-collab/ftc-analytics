@@ -109,6 +109,11 @@ export function cacheStats(): { entries: number; maxEntries: number } {
   return { entries: store.size, maxEntries: MAX_ENTRIES };
 }
 
+/** Marks answers as out of date: the next request still gets the old one at once and starts a rebuild. */
+export function cacheExpire(keys: RegExp): void {
+  for (const [key, entry] of store) if (keys.test(key)) entry.expiresAt = 0;
+}
+
 export function cacheInvalidate(prefix: string): number {
   let dropped = 0;
   for (const key of [...store.keys()]) {

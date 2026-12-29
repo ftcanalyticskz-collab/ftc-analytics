@@ -23,7 +23,7 @@ dock.innerHTML = [['rating', 'Rating', 'M5 20v-7M12 20V4M19 20v-11'], ['events',
   .map(([k, name, d]) => `${k === 'countries' ? `<button type="button" class="dk-s" aria-label="Search teams and events">${ico('M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4.5 4.5')}<span>Search</span></button>` : ''}<a href="/en/${season}/${k === 'rating' ? 'rating#board' : k}"${page === k || (page === 'team' && k === 'rating') || (page === 'event' && k === 'events') ? ' aria-current="page"' : ''}>${ico(d)}<span>${name}</span></a>`).join('')
   + `<a href="/en/${season}/favourites"${page === 'favourites' ? ' aria-current="page"' : ''}>${ico('M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8z')}<span>Favourites</span><i></i></a>`;
 if (season && $('.tab-f')) {
-  document.body.append(dock); root.classList.add('has-dock');
+  document.body.append(dock);
   document.addEventListener('fav', () => { $('i', dock).textContent = fav.team.size + fav.event.size || ''; });
   for (const f of $$('.fbar')) {
     const q = $('.fsearch', f)?.closest('.fsel'); if (!q) continue;
@@ -32,6 +32,23 @@ if (season && $('.tab-f')) {
     // A link that arrives filtered shows what it is filtered by.
     const set = (on) => { f.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); };
     set(/[?&](country|state|type)=./.test(location.search)); b.addEventListener('click', () => set(!f.classList.contains('on'))); f.append(b);
+  }
+}
+
+/* Touch screens: the one way back goes to the page you came from; without one, the link opens the list this page belongs to. */
+$('.nv-b')?.addEventListener('click', (e) => { if (window.navigation ? window.navigation.canGoBack : document.referrer.startsWith(location.origin)) { e.preventDefault(); e.stopPropagation(); going(); history.back(); } });
+{
+  // Tabs stay under the header; a new tab starts from its beginning.
+  const row = $('#board-tabs, .ed .ev-bar, #ev-tabs')?.closest('.btabs, .ev-bar');
+  if (row) {
+    row.classList.add('nv-t');
+    const list = row.matches('[role="tablist"]') ? row : $('[role="tablist"]', row);
+    const seen = (t) => list.scrollTo({ left: t.offsetLeft - (list.clientWidth - t.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
+    row.addEventListener('click', (e) => {
+      const t = e.target.closest('[role="tab"]'); if (!t || !dock.offsetHeight) return;
+      seen(t);
+      requestAnimationFrame(() => { let n = row.nextElementSibling; while (n && !n.offsetHeight) n = n.nextElementSibling; if (!n) return; const y = n.getBoundingClientRect().top + scrollY - row.offsetHeight - 64; if (scrollY > y) scrollTo(0, y); });
+    });
   }
 }
 
@@ -47,10 +64,8 @@ if (box && dock.isConnected) {
   visualViewport?.addEventListener('resize', kb); addEventListener('pageshow', () => q(false));
 }
 
-/* Phone: going down, the menu folds to icons; past the title, the title moves into the header. */
+/* Touch screens: past the title, the title moves into the header. */
 {
-  let last = 0, wait = false;
-  addEventListener('scroll', () => { if (wait) return; wait = true; requestAnimationFrame(() => { wait = false; const y = scrollY, d = y - last; if (Math.abs(d) < 6) return; last = y; root.classList.toggle('dock-s', d > 0 && y > 120); }); }, { passive: true });
   const h = $('main h1'), bt = $('.bt');
   if (h && bt) { bt.textContent = page === 'rating' ? 'World ranking' : h.innerText.trim().replace(/\s+/g, ' '); new IntersectionObserver(([e]) => root.classList.toggle('t-up', !e.isIntersecting && e.boundingClientRect.top < 80), { rootMargin: '-64px 0px 0px' }).observe(h); }
 }
@@ -163,7 +178,7 @@ for (const el of $$('main :is(.lede, .k, th:not(.s), .cr-hd small, .ev2-l)')) {
     $('b', box).textContent = a.matches('.lvl') ? 'Level' : a.textContent.trim(); $('span', box).textContent = a.title;
     // A modal dialog covers the page, so the note goes inside it.
     (a.closest('dialog[open]') ?? document.body).append(box); box.hidden = false; a.setAttribute('aria-describedby', 'tipb');
-    const r = a.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, foot = root.classList.contains('has-dock') ? dock.offsetHeight : 0;
+    const r = a.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, foot = dock.offsetHeight;
     box.style.left = `${Math.max(12, Math.min(r.left + r.width / 2 - w / 2, root.clientWidth - w - 12))}px`;
     box.style.top = `${r.bottom + 8 + h < innerHeight - foot ? r.bottom + 8 : r.top - h - 8}px`;
   };

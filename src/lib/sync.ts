@@ -518,8 +518,9 @@ export async function loadMatches(stats: SyncStats, season: number, code: string
     );
     const redEndgame = endgameOf(detail?.red ?? null);
     const blueEndgame = endgameOf(detail?.blue ?? null);
+    // A disqualified alliance gets 0 from FIRST while the fouls of the other side stay on record: its own score is 0, not less.
     // Until 2023 the parts of the score say what an alliance made itself: in 2020-21 a foul cost its own side points.
-    const own = (side: events.EventsAllianceScore | null | undefined, total: number, foul: number | null) => (season < 2024 && side?.preFoulTotal != null ? side.preFoulTotal : total - (foul ?? 0));
+    const own = (side: events.EventsAllianceScore | null | undefined, total: number, foul: number | null) => (season < 2024 && side?.preFoulTotal != null ? side.preFoulTotal : Math.max(0, total - (foul ?? 0)));
     const redOwn = own(detail?.red, result.scoreRedFinal, result.scoreBlueFoul);
     const blueOwn = own(detail?.blue, result.scoreBlueFinal, result.scoreRedFoul);
 

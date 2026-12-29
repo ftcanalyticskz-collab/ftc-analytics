@@ -27,6 +27,18 @@
 Если сервис `ftc-analytics` уже создан руками, Blueprint применит настройки к нему,
 но регион останется прежним.
 
+## Бесплатный пробный запуск ($0)
+
+Сайт засыпает через 15 минут без посетителей и просыпается около минуты. Render
+может остановить его за частые обращения к внешней базе. Для настоящего запуска -- `render.yaml`.
+
+1. Render -> New -> Blueprint -> репозиторий, **Blueprint Path**: `render.free.yaml`. Внизу должно быть `$0`.
+2. Вписать те же пять значений, что в разделе «Запуск», и нажать Deploy Blueprint.
+3. Обновление данных: Render -> сайт -> Environment -> скопировать `CRON_SECRET`; GitHub -> репозиторий ->
+   Settings -> Secrets and variables -> Actions: секрет `CRON_SECRET` и переменная `SITE_URL`
+   (`https://<сервис>.onrender.com`, без косой в конце). Проверка: Actions -> Season scan -> Run workflow.
+4. Переход на платный: в Blueprint сменить путь на `render.yaml`, удалить переменную `SITE_URL`.
+
 ## Cloudflare перед сайтом (план Free)
 
 Делать после того, как сайт открывается на `*.onrender.com`. Порядок важен.

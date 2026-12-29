@@ -190,7 +190,8 @@ async function get<T>(path: string, revalidate: number): Promise<T | null> {
   if (!config.ftcEvents.enabled) return null;
   return fetchJson<T>(`${config.ftcEvents.baseUrl}${path}`, {
     headers: authHeader(),
-    revalidate,
+    // Next's cache hands out the expired answer first and refreshes after it: for scores that was yesterday's. Pages keep live answers in cached().
+    revalidate: revalidate > config.ttl.live ? revalidate : 0,
   });
 }
 

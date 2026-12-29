@@ -1,17 +1,30 @@
 name: Season scan
 
-# Render refreshes the data on a schedule (render.yaml). This is a manual spare.
+# Hourly refresh for the free trial (render.free.yaml), which has no cron jobs.
+# Runs only while the repository variable SITE_URL is set (Settings -> Secrets and
+# variables -> Actions), e.g. https://ftc-analytics.onrender.com. After the paid launch
+# Render refreshes the data itself: delete the variable.
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 * * * *"
+
+permissions: {}
+
+concurrency: season-scan
 
 jobs:
   scan:
+    if: vars.SITE_URL != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Call /api/scan (live, then full)
+      - name: Wake the site, then call /api/scan
         env:
+          SITE_URL: ${{ vars.SITE_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS -H "Authorization: Bearer $CRON_SECRET" "https://ftcanalytics.kz/api/scan?live=1"
-          curl -fsS -H "Authorization: Bearer $CRON_SECRET" "https://ftcanalytics.kz/api/scan"
+          curl -fsS -o /dev/null --retry 6 --retry-delay 20 --retry-all-errors --max-time 120 "$SITE_URL/en/about"
+          curl -fsS --retry 2 --retry-delay 30 --retry-all-errors --max-time 240 -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/scan" | tee answer.json
+          grep -q '"progress"' answer.json

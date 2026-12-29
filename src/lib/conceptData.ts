@@ -29,7 +29,7 @@ const REC = `(SELECT "eventCode", (x->>'number')::int "teamNumber", COUNT(*) FIL
 export interface ConceptTeam {
   r: number; n: number; m: string; c: string | null; s: string | null; ct: string | null;
   np: number; au: number; te: number; en: number; mx: number | null; avg: number | null;
-  ev: string; ed: string; w: number; l: number; t: number; e: number; lg: string | null;
+  ev: string; ec: string; ed: string; w: number; l: number; t: number; e: number; lg: string | null;
 }
 export interface ConceptMatch {
   p: number; au: number; te: number; en: number; opp: number; lv: string; ev: string; d: string;
@@ -116,7 +116,7 @@ const num = (v: unknown) => (typeof v === 'bigint' ? Number(v) : (v as number));
 export function getConceptData(season: number): Promise<ConceptData> {
   // Не успели досчитать места на Houston или прогресс -- держим такой ответ
   // 15 с, а не 5 минут, чтобы следующий заход получил полный.
-  return cached(`concept-3:${season}`, 300, () => build(season),
+  return cached(`concept-4:${season}`, 300, () => build(season),
     // Пустой ответ тоже держим коротко: чаще всего это база не ответила на
     // проверку, а не сезон без данных, -- и пустая главная висела 5 минут.
     (d) => (d.empty || !d.progress ? 15 : 300));
@@ -207,7 +207,7 @@ async function build(season: number): Promise<ConceptData> {
     np: round1(r.npOpr as number), au: round1(r.autoOpr as number), te: round1(r.teleOpr as number),
     en: round1(r.endgameOpr as number), mx: (r.npMax as number | null) ?? null,
     avg: r.npAvg == null ? null : Math.round(r.npAvg as number),
-    ev: String(r.eventName), ed: String(r.eventEnd ?? r.eventStart ?? ''),
+    ev: String(r.eventName), ec: String(r.eventCode), ed: String(r.eventEnd ?? r.eventStart ?? ''),
     w: num(r.w), l: num(r.l), t: num(r.t), e: num(r.e), lg: logoExt(num(r.teamNumber)),
   }));
 
@@ -266,6 +266,8 @@ export interface ConceptTeamFull extends ConceptTeam {
   co: string | null;
   /** Лучший auOPR за сезон и турнир, где он показан. */
   ba: number | null; bae: string | null;
+  /** The codes of the events in bae, bve and uwe. */
+  bac?: string; bvc?: string; uwc?: string;
   /** Лучший npAVG за сезон и турнир. */
   bv: number | null; bve: string | null;
   /** Больше всего побед на одном турнире без поражений, и турнир. */
@@ -279,7 +281,7 @@ export interface ConceptTeamFull extends ConceptTeam {
  * дальше сортировка, поиск и листание идут без сервера, как у FTSee.
  */
 export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
-  return cached(`concept-all-2:${season}`, 300, async () => {
+  return cached(`concept-all-3:${season}`, 300, async () => {
     const db = conceptDb();
     if (!db) return [];
     // Неделю назад: те же ивенты без закончившихся за последние 7 дней.
@@ -288,14 +290,14 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
       `WITH s AS (SELECT * FROM ${STATS} x WHERE season = $1), rec AS MATERIALIZED ${REC},
        best AS (SELECT DISTINCT ON ("teamNumber") * FROM s WHERE "npOpr" IS NOT NULL ORDER BY "teamNumber", "npOpr" DESC),
        agg AS (SELECT "teamNumber", COALESCE(SUM(m.w), 0) w, COALESCE(SUM(m.l), 0) l, COALESCE(SUM(m.t), 0) t, COUNT(m.w) e FROM s LEFT JOIN rec m USING ("teamNumber", "eventCode") GROUP BY "teamNumber"),
-       ba AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "autoOpr" v, "eventName" ev FROM s WHERE "autoOpr" IS NOT NULL ORDER BY "teamNumber", "autoOpr" DESC),
-       bv AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "npAvg" v, "eventName" ev FROM s WHERE "npAvg" IS NOT NULL ORDER BY "teamNumber", "npAvg" DESC),
-       uw AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", m.w v, "eventName" ev FROM s JOIN rec m USING ("teamNumber", "eventCode") WHERE m.l = 0 AND m.w > 0 ORDER BY "teamNumber", m.w DESC),
+       ba AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "autoOpr" v, "eventName" ev, "eventCode" ec FROM s WHERE "autoOpr" IS NOT NULL ORDER BY "teamNumber", "autoOpr" DESC),
+       bv AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", "npAvg" v, "eventName" ev, "eventCode" ec FROM s WHERE "npAvg" IS NOT NULL ORDER BY "teamNumber", "npAvg" DESC),
+       uw AS (SELECT DISTINCT ON ("teamNumber") "teamNumber", m.w v, "eventName" ev, "eventCode" ec FROM s JOIN rec m USING ("teamNumber", "eventCode") WHERE m.l = 0 AND m.w > 0 ORDER BY "teamNumber", m.w DESC),
        pr AS (SELECT "teamNumber", ROW_NUMBER() OVER (ORDER BY MAX("npOpr") DESC, "teamNumber") v FROM s
                WHERE "npOpr" IS NOT NULL AND COALESCE("eventEnd", "eventStart") <= $2 GROUP BY "teamNumber")
-       SELECT b."teamNumber", b.name, b.city, b.state, b.country, b."eventName", b."eventStart", b."eventEnd",
+       SELECT b."teamNumber", b.name, b.city, b.state, b.country, b."eventName", b."eventCode", b."eventStart", b."eventEnd",
               b."npOpr", b."autoOpr", b."teleOpr", b."endgameOpr", b."npMax", b."npAvg",
-              a.w, a.l, a.t, a.e, ba.v ba, ba.ev bae, bv.v bv, bv.ev bve, uw.v uw, uw.ev uwe, pr.v pr
+              a.w, a.l, a.t, a.e, ba.v ba, ba.ev bae, ba.ec bac, bv.v bv, bv.ev bve, bv.ec bvc, uw.v uw, uw.ev uwe, uw.ec uwc, pr.v pr
          FROM best b JOIN agg a USING ("teamNumber")
          LEFT JOIN ba USING ("teamNumber") LEFT JOIN bv USING ("teamNumber") LEFT JOIN uw USING ("teamNumber")
          LEFT JOIN pr USING ("teamNumber")
@@ -306,12 +308,12 @@ export function getConceptTeamsAll(season: number): Promise<ConceptTeamFull[]> {
       np: round1(r.npOpr as number), au: round1(r.autoOpr as number), te: round1(r.teleOpr as number),
       en: round1(r.endgameOpr as number), mx: (r.npMax as number | null) ?? null,
       avg: r.npAvg == null ? null : Math.round(r.npAvg as number),
-      ev: String(r.eventName), ed: String(r.eventEnd ?? r.eventStart ?? ''),
+      ev: String(r.eventName), ec: String(r.eventCode), ed: String(r.eventEnd ?? r.eventStart ?? ''),
       w: num(r.w), l: num(r.l), t: num(r.t), e: num(r.e), lg: logoExt(num(r.teamNumber)),
       // Турнир рекорда пишется, только если он не тот же, что у лучшего npOPR: так список вдвое легче.
-      ba: r.ba == null ? null : round1(r.ba as number), bae: r.bae === r.eventName ? null : ((r.bae as string | null) ?? null),
-      bv: r.bv == null ? null : round1(r.bv as number), bve: r.bve === r.eventName ? null : ((r.bve as string | null) ?? null),
-      uw: r.uw == null ? 0 : num(r.uw), uwe: r.uwe === r.eventName ? null : ((r.uwe as string | null) ?? null),
+      ba: r.ba == null ? null : round1(r.ba as number), bae: r.bae === r.eventName ? null : ((r.bae as string | null) ?? null), ...(r.bac && r.bac !== r.eventCode ? { bac: String(r.bac) } : {}),
+      bv: r.bv == null ? null : round1(r.bv as number), bve: r.bve === r.eventName ? null : ((r.bve as string | null) ?? null), ...(r.bvc && r.bvc !== r.eventCode ? { bvc: String(r.bvc) } : {}),
+      uw: r.uw == null ? 0 : num(r.uw), uwe: r.uwe === r.eventName ? null : ((r.uwe as string | null) ?? null), ...(r.uwc && r.uwc !== r.eventCode ? { uwc: String(r.uwc) } : {}),
       ...(live && { pr: r.pr == null ? null : num(r.pr) }),
     }));
   }, (rows) => (rows.length ? 300 : 15));
@@ -337,21 +339,25 @@ const OTHER_SIDE = `LEFT JOIN LATERAL (
 const WITH_OTHER = 'm.*, o."npPoints" opp, o.teams oteams, o."autoPoints" oau, o."endgamePoints" oen, o."totalPoints" otot';
 
 /** What a column lists: No penalty -- matches where neither side was given a penalty point; With penalty -- scores that
-    hold penalty points; Auto and TeleOp -- every match, these points never include penalties. `m` is the row's alias. */
+    hold penalty points; Auto and TeleOp -- every match, these points never include penalties;
+    not the matches of a disqualified alliance, where FIRST gives 0 and keeps the parts. `m` is the row's alias. */
 // Until 2022 a penalty was taken off the own score, so the total can also be the lower number.
 const FOULS = (by: MatchSort) => (by === 'tot' ? ` AND m."totalPoints" <> m."npPoints"` : by === 'np' ? ` AND COALESCE(m."totalPoints", m."npPoints") = m."npPoints"
           AND NOT EXISTS (SELECT 1 FROM season_match_stats f WHERE f.season = m.season AND f."eventCode" = m."eventCode" AND f."totalPoints" <> f."npPoints"
-            AND f."matchKey" = regexp_replace(m."matchKey", ':[a-z]+$', '') || CASE m.alliance WHEN 'red' THEN ':blue' ELSE ':red' END)` : '');
+            AND f."matchKey" = regexp_replace(m."matchKey", ':[a-z]+$', '') || CASE m.alliance WHEN 'red' THEN ':blue' ELSE ':red' END)` : ` AND m."npPoints" >= COALESCE(m."autoPoints", 0)`);
+
+/** Where every team is from: the state or province in the USA and Canada, the country elsewhere. */
+const TEAM_REGION = `SELECT DISTINCT ON ("teamNumber") "teamNumber" n, country rc, CASE WHEN country IN ('USA', 'Canada') THEN COALESCE(state, '') ELSE '' END rs
+                    FROM ${STATS} x WHERE season = $1 AND country IS NOT NULL ORDER BY "teamNumber"`;
 
 /** Лучший матч каждой страны (у США и Канады -- штата, провинции): альянс, где играла команда оттуда. */
 export function getRegionMatches(season: number, by: MatchSort = 'np'): Promise<(ConceptMatch & { rc: string; rs: string })[]> {
   const col = MATCH_COL[by];
-  return cached(`concept-mreg-3:${season}:${by}`, 900, async () => {
+  return cached(`concept-mreg-4:${season}:${by}`, 900, async () => {
     const db = conceptDb();
     if (!db) return [];
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
-      `WITH t AS (SELECT DISTINCT ON ("teamNumber") "teamNumber" n, country rc, CASE WHEN country IN ('USA', 'Canada') THEN COALESCE(state, '') ELSE '' END rs
-                    FROM ${STATS} x WHERE season = $1 AND country IS NOT NULL ORDER BY "teamNumber"),
+      `WITH t AS (${TEAM_REGION}),
        best AS (SELECT DISTINCT ON (t.rc, t.rs) m.*, ${col} sortv, t.rc, t.rs
                   FROM season_match_stats m CROSS JOIN LATERAL jsonb_array_elements(m.teams::jsonb) x JOIN t ON t.n = (x->>'number')::int
                  WHERE m.season = $1 AND m."npPoints" >= 0${FOULS(by)}
@@ -361,10 +367,27 @@ export function getRegionMatches(season: number, by: MatchSort = 'np'): Promise<
   }, (r) => (r.length ? 900 : 15));
 }
 
+/** Every time a region beat its own best score without penalties, the latest first; `was` is the score it beat. One a day per region, the highest. */
+export function getNewRecords(season: number): Promise<(ConceptMatch & { rc: string; rs: string; was: number })[]> {
+  return cached(`concept-mnew:${season}`, 900, async () => {
+    const db = conceptDb();
+    if (!db) return [];
+    const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
+      `WITH t AS (${TEAM_REGION}),
+       day AS (SELECT DISTINCT ON (t.rc, t.rs, m.date) m.*, t.rc, t.rs
+                 FROM season_match_stats m CROSS JOIN LATERAL jsonb_array_elements(m.teams::jsonb) x JOIN t ON t.n = (x->>'number')::int
+                WHERE m.season = $1 AND m."npPoints" >= 0${FOULS('np')}
+                ORDER BY t.rc, t.rs, m.date, m."npPoints" DESC, m."eventCode", m."matchKey"),
+       run AS (SELECT *, MAX("npPoints") OVER (PARTITION BY rc, rs ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) was FROM day)
+       SELECT ${WITH_OTHER} FROM run m ${OTHER_SIDE} WHERE m."npPoints" > m.was ORDER BY m.date DESC, m."npPoints" DESC, m.rc, m.rs`, season));
+    return rows.map((r) => ({ ...toMatch(r), rc: String(r.rc), rs: String(r.rs), was: num(r.was) }));
+  }, (r) => (r.length ? 900 : 60));
+}
+
 /** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
 export function getConceptMatches(season: number, page: number, country = '', by: MatchSort = 'np', size: 10 | 100 = 10): Promise<{ rows: ConceptMatch[]; total: number; max: MatchMax | null }> {
   const col = MATCH_COL[by];
-  return cached(`concept-mt-3:${season}:${page}:${country}:${by}:${size}`, 300, async () => {
+  return cached(`concept-mt-4:${season}:${page}:${country}:${by}:${size}`, 300, async () => {
     const db = conceptDb();
     if (!db) return { rows: [], total: 0, max: null };
     // Фильтр по стране: альянс, в котором есть команда этой страны.
@@ -578,7 +601,7 @@ export interface ConceptTeamPage {
   /** Места по той же цифре в мире, стране и штате. */
   places: Record<string, (number | null)[]>;
   /** Все награды за все сезоны, с турниром. */
-  banners: { season: number; name: string; series: number; event: string; type: string | null }[];
+  banners: { season: number; name: string; series: number; event: string; ec: string | null; type: string | null }[];
   /** World rank by best npOPR, season by season, oldest first (FTCScout). */
   ranks: { season: number; rank: number; of: number }[];
   /** Турниры сезона из API, когда в базе по нему нет строк. */
@@ -599,7 +622,7 @@ export interface ConceptTeamPage {
  */
 type Career = { seasons: number[]; banners: ConceptTeamPage['banners']; events: Record<number, ConceptTeamPage['upcoming']> };
 function teamCareerApi(team: number): Promise<Career> {
-  return cached(`concept-career-4:${team}`, 86400, async () => {
+  return cached(`concept-career-5:${team}`, 86400, async () => {
     const per = await Promise.all(SEASONS.map(async ({ season }) => {
       const [evs, aws] = await Promise.all([
         within(getTeamEvents(season, team), 8000).then((v) => v ?? []).catch(() => []),
@@ -610,7 +633,7 @@ function teamCareerApi(team: number): Promise<Career> {
         season, played: evs.length > 0,
         events: evs.map((e) => ({ code: e.code, name: e.name, start: (e as { dateStart?: string }).dateStart?.slice(0, 10) ?? null,
           where: [e.venue, e.city, e.stateprov].filter((x) => x && x !== '-').join(', ') || null })),
-        banners: aws.filter((a) => a.teamNumber === team).map((a) => ({ season, name: a.name, series: a.series, event: at.get(a.eventCode ?? '')?.name ?? a.eventCode ?? '', type: at.get(a.eventCode ?? '')?.typeName ?? null })),
+        banners: aws.filter((a) => a.teamNumber === team).map((a) => ({ season, name: a.name, series: a.series, event: at.get(a.eventCode ?? '')?.name ?? a.eventCode ?? '', ec: a.eventCode ?? null, type: at.get(a.eventCode ?? '')?.typeName ?? null })),
       };
     }));
     return {
@@ -622,7 +645,7 @@ function teamCareerApi(team: number): Promise<Career> {
 }
 
 export function getConceptTeam(season: number, team: number): Promise<ConceptTeamPage | null> {
-  return cached(`concept-team-5:${season}:${team}`, 300, async () => {
+  return cached(`concept-team-6:${season}:${team}`, 300, async () => {
     const db = conceptDb();
     if (!db) return null;
     const [all, evs, ms, past, api] = await Promise.all([

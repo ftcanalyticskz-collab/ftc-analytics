@@ -1,0 +1,30 @@
+# Free trial on Render: the site only, asleep after 15 minutes without visitors.
+# In New -> Blueprint set "Blueprint Path" to render.free.yaml.
+# Data is refreshed by .github/workflows/season-scan.yml. For the paid launch use
+# render.yaml: the service has the same name there, so Render upgrades it in place.
+services:
+  - type: web
+    name: ftc-analytics
+    runtime: node
+    plan: free
+    # The database is in Singapore (Prisma, ap-southeast-1). Cannot be changed after creation.
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: node --max-old-space-size=320 node_modules/next/dist/bin/next start
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # No NEXT_PUBLIC_SITE_URL: the site then uses its own onrender.com address.
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: FTC_EVENTS_USERNAME
+        sync: false
+      - key: FTC_EVENTS_TOKEN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CRON_SECRET
+        generateValue: true

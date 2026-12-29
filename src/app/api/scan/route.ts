@@ -3,6 +3,7 @@ import { currentSeason } from '@/lib/config';
 import { isKnownSeason, SEASONS } from '@/lib/seasons';
 import { refreshEpa, refreshSeason, scanProgress } from '@/lib/seasonStore';
 import { seasonTeams } from '@/lib/teamRegistry';
+import { getConceptData, getConceptMatches, getNewRecords, getRegionMatches } from '@/lib/conceptData';
 
 /**
  * Фоновый проход по сезону.
@@ -23,6 +24,8 @@ export const dynamic = 'force-dynamic';
  * упереться в предел -- не потеря, а просто «продолжим в следующий раз».
  */
 export const maxDuration = 60;
+/** The refresh reads FIRST itself, the event list included, never Next's stored answers. */
+export const fetchCache = 'force-no-store';
 
 function authorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET ?? '';
@@ -68,10 +71,14 @@ export async function GET(request: NextRequest) {
 
     const result = await refreshSeason(season, {
       live,
+      only: request.nextUrl.searchParams.get('event') || undefined,
       // Запас до предела функции: начатую пачку проход всегда дописывает.
       budgetMs: 45_000,
       ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
     });
+
+    // Rebuild the tables everyone opens first, so the next visitor already sees the new matches.
+    if (result.scanned > 0) await Promise.all([getConceptData(season), getRegionMatches(season), getNewRecords(season), getConceptMatches(season, 1, '', 'np', 100)]).catch(() => {});
 
     /**
      * Реестр команд сезона живёт часами, а единственный планировщик зовёт

@@ -79,8 +79,10 @@ const scale = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/g, (css) 
   .replace(/(border-radius: )(?:8|10|20)px;/g, (_, a: string) => `${a}6px;`));
 
 export function conceptify(html: string, page: Page): string {
+  // The bottom menu of touch screens needs a season; team and event pages also get the way back to their list.
+  const dock = /data-season="(\d{4})"/.exec(html)?.[1], up = page === 'team' ? 'rating' : page === 'event' ? 'events' : '';
   let out = scale(html)
-    .replace(/<html([^>]*)>/, `<html$1 class="concept" data-page="${page}">`)
+    .replace(/<html([^>]*)>/, `<html$1 class="concept${dock ? ` has-dock${up ? ' nv-in' : ''}` : ''}" data-page="${page}">`)
     .replace('</head>', HEAD)
     // 3D-поля в концепте нет: на его месте карта мира.
     .replace(/<!--FIELD-->[\s\S]*?<!--\/FIELD-->/, '')
@@ -101,6 +103,7 @@ export function conceptify(html: string, page: Page): string {
   out = out.replace(/href="(\/en\/\d{4}\/rating)"/g, 'href="$1#board"');
   if (page !== 'rating') out = out.replace('<a class="brand" href="#main"', `<a class="brand" href="/en/${/data-season="(\d{4})"/.exec(html)?.[1] ?? '2026'}/rating"`);
   out = out.replace(/(<a class="brand"[\s\S]*?<\/svg>)Analytics<\/a>/, `$1<span class="wm">Analytics</span></a><span class="bt" aria-hidden="true"></span><div class="hop"><button type="button" data-hop="-1" aria-label="Back" title="Back" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg></button><button type="button" data-hop="1" aria-label="Forward" title="Forward" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"></path></svg></button></div>`);
+  if (dock && up) out = out.replace('<a class="brand"', `<a class="nv-b" href="/en/${dock}/${up}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5L7.5 12l7 7"></path></svg></a><a class="brand"`);
   // Флаги 40 px мылят на плотных экранах.
   out = out.replace(/(\/flags\/[^"'`]*?)-40\.png/g, '$1-80.png');
   out = swap(out, COMMON);

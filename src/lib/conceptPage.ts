@@ -36,6 +36,8 @@ const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const n0 = (v: number) => v.toLocaleString('en-US');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** Wherever an event is named, its name opens the event. */
+const evLink = (season: number, code: string | null | undefined, name: string) => (code ? `<a class="evl" href="/en/${season}/events/${encodeURIComponent(code)}">${esc(name)}</a>` : esc(name));
 const longDate = (iso: string | null) => {
   if (!iso) return '';
   const [y, m, d] = iso.split('-');
@@ -191,7 +193,7 @@ function leadCard(D: ConceptData): string {
             <div class="lead-top">
               <span class="lead-crest"><img src="${logo(t.n, t.lg)}" alt="${esc(t.m)} team logo" width="46" height="46"></span>
               <div><a class="lead-name" href="/en/${D.season}/teams/${t.n}">${esc(t.m)}</a>
-              <div class="lead-no"><b class="t-no">${t.n}</b>${where ? ` &middot; ${esc(where)}` : ''}</div></div>
+              <div class="lead-no"><a class="evl" href="/en/${D.season}/teams/${t.n}" tabindex="-1"><b class="t-no">${t.n}</b></a>${where ? ` &middot; ${esc(where)}` : ''}</div></div>
             </div>
             <div class="lead-figure"><span class="v" data-count="${t.np}" data-dec="1">${t.np.toFixed(1)}</span><span class="k">npOPR</span></div>
             <div class="stack" role="img" aria-label="Penalty-free OPR by phase: autonomous ${t.au}, driver-controlled ${t.te}, endgame ${t.en}">
@@ -205,7 +207,7 @@ function leadCard(D: ConceptData): string {
               <span><i class="sw" style="background:var(--s-end)"></i>Endgame <b>${t.en}</b></span>
             </div>
             <dl class="lead-stats">${stats}</dl>
-            <p class="lead-foot">${esc(t.ev)}${t.ed ? ` &middot; ${esc(longDate(t.ed))}` : ''}</p>
+            <p class="lead-foot">${evLink(D.season, t.ec, t.ev)}${t.ed ? ` &middot; ${esc(longDate(t.ed))}` : ''}</p>
           </div>
         </article>`;
 }
@@ -435,7 +437,7 @@ export async function renderEvent(season: number, code: string): Promise<string 
   const al = P.alliances.length ? `<div class="et-w"><table class="tt"><thead><tr><th class="et-p">Seed</th><th>Captain</th><th>Picks</th></tr></thead><tbody>${P.alliances.map((a) => `<tr><td class="et-p">${a.number}</td><td>${a.captain ? link(a.captain) : '&ndash;'}</td><td><span class="et-k">${[...a.picks, a.backup].filter((x): x is number => !!x).map((x) => link(x)).join('') || '&ndash;'}</span></td></tr>`).join('')}</tbody></table></div>` : '';
   const staged = finals && P.awards.some((a) => / Division (Winning|Finalist) Alliance/.test(a.name));
   const side1 = (stage: string, k: string) => P.awards.filter((a) => a.name.startsWith(`${stage}${k}`)).sort((a, b) => a.series - b.series).map((a) => link(a.teamNumber)).join('') || '&ndash;';
-  const stages = !staged ? '' : `<div class="et-w et-g"><p class="ed-w">Each division plays its own qualification and playoffs. The winners of the divisions meet in the final. The awards and the places at the next level are for the whole championship.</p><table class="tt"><thead><tr><th>Stage</th><th>Winners</th><th>Finalists</th></tr></thead><tbody>${[['Final', ''], ...divs.map((x) => [`${divName(x)} Division`, `${divName(x)} Division `])].map(([l, p]) => `<tr><td><b>${esc(l)}</b></td><td><span class="et-k">${side1(p, 'Winning Alliance')}</span></td><td><span class="et-k">${side1(p, 'Finalist Alliance')}</span></td></tr>`).join('')}</tbody></table></div>`;
+  const stages = !staged ? '' : `<div class="et-w et-g"><p class="ed-w">Each division plays its own qualification and playoffs. The winners of the divisions meet in the final. The awards and the places at the next level are for the whole championship.</p><table class="tt"><thead><tr><th>Stage</th><th>Winners</th><th>Finalists</th></tr></thead><tbody>${[['Final', '', ''], ...divs.map((x) => [`${divName(x)} Division`, `${divName(x)} Division `, x.code])].map(([l, p, c]) => `<tr><td><b>${evLink(season, c, l)}</b></td><td><span class="et-k">${side1(p, 'Winning Alliance')}</span></td><td><span class="et-k">${side1(p, 'Finalist Alliance')}</span></td></tr>`).join('')}</tbody></table></div>`;
   const kinds = [...new Set(P.awards.map((a) => awardOf(a).kind))].filter((k) => !staged || !k.endsWith('Alliance')).sort((a, b) => 'ghml'.indexOf(awardTone(a)) - 'ghml'.indexOf(awardTone(b)));
   const many = (k: string) => P.awards.some((a) => awardOf(a).kind === k && a.series > 1);
   const aw = P.awards.length ? `<div class="et-a">${kinds.map((k) => `<section><h3 class="aw-p ${awardTone(k)}">${awardIcon(k)}<b>${esc(k)}</b></h3><div class="tt">${P.awards.filter((a) => awardOf(a).kind === k).sort((a, b) => a.series - b.series).map((a) => `<div class="et-o">${link(a.teamNumber)}<small>${esc(a.person ?? (awardOf(a).note || (many(k) || DIV.test(e.name) ? '1st place' : '')))}</small></div>`).join('')}</div></section>`).join('')}</div>` : '';
@@ -735,7 +737,7 @@ export async function renderTeam(season: number, team: number, concept = false):
           ${P.photo ? `<div class="lead-shot"><img src="${P.photo}" alt="Team ${P.n}'s robot" width="1440" height="1440">${r.r <= 10 ? `<span class="lead-rank">#${r.r} in world</span>` : ''}</div>` : ''}
           <div class="lead-body">
             <div class="lead-figure"><span class="v" data-count="${r.np}" data-dec="1">${r.np.toFixed(1)}</span><span class="k">npOPR &middot; best event</span></div>
-            <p class="lead-foot">${esc(r.ev)}${r.ed ? ` &middot; ${esc(longDate(r.ed))}` : ''}</p>
+            <p class="lead-foot">${evLink(season, r.ec, r.ev)}${r.ed ? ` &middot; ${esc(longDate(r.ed))}` : ''}</p>
           </div>
         </article>` : `<article class="lead-card lead-empty"><p class="le-tag">${esc(info.years)}</p>${past
           ? `<p class="le-h">OPR not loaded yet</p><p class="le-p">This season&rsquo;s match results are not in the site yet. The record, events and awards below come from FIRST.</p>`
@@ -875,7 +877,7 @@ export async function renderTeam(season: number, team: number, concept = false):
     return `
       <details class="ev2" style="--i:${i}">
         <summary>
-          <div class="er">${erName(e.name, e.start, e.where, e.matches.length ? evHref(e.matches[0].ec) : null)}<div class="er-a">${tagged(e.name)}</div>
+          <div class="er">${erName(e.name, e.start, e.where, evHref(e.matches[0]?.ec ?? e.code))}<div class="er-a">${tagged(e.name)}</div>
             <div class="er-c"><span>Rank</span><b>${e.rank ? `${e.rank}${e.of ? `<small>of ${e.of}</small>` : ''}` : e.lr ? `${e.lr}<small>league</small>` : '&ndash;'}</b></div><div class="er-c"><span>Record</span><b>${w + l + t ? `${w}&ndash;${l}${t ? `&ndash;${t}` : ''}` : '&ndash;'}</b></div><div class="er-c np${e.np != null && e.np === npTop && P.events.length > 1 ? ' top' : ''}"><span>npOPR</span><b>${some(e.np?.toFixed(1))}</b>${e.np != null && e.np === npTop && P.events.length > 1 ? '<em>season best</em>' : ''}</div>
             <svg class="tp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div>
         </summary>
@@ -971,8 +973,9 @@ export async function renderTeam(season: number, team: number, concept = false):
   const winBanner = (b: Won) => {
     const { kind } = awardOf(b), years = seasonInfo(b.season).years, say = `${kind}${nth(b)}, ${b.event}, ${years}`;
     if (tier(b)) return `<li><button class="abn" type="button" aria-haspopup="dialog" aria-label="${esc(say)}" data-name="${esc(`${P.n}-${b.season}-${kind}${nth(b)}-${b.event}`)}">${awardBanner({ worlds: tier(b) === 'FIRST Championship', event: b.event.replace(/ Premier Event.*$/, '').replace(' - ', ' '), division: div(b) || (tier(b) === 'FIRST Championship' && / Alliance$/.test(kind) ? 'World Final' : ''), award: `${kind}${nth(b)}`, years })}</button></li>`;
-    if (!isWin(b)) return `<li><div class="trp" title="${esc(say)}"><img src="/ui3/aw/${/ Alliance$/.test(kind) ? 'alliance' : 'judged'}.webp" alt="" width="300" height="${/ Alliance$/.test(kind) ? 480 : 320}" loading="lazy"><strong>${esc(kind.replace(/ Award$/, ''))}${nth(b)}</strong><span>${esc(b.event.replace(/ - [^-]* Division$/, ''))}</span><b>${esc(years)}</b></div></li>`;
-    return `<li><div class="bnr${kind === 'Inspire Award' ? ' i' : ''}" title="${esc(say)}"><b>${esc(years)}</b><strong>${esc(kind.replace(/ Award$/, '').toUpperCase())}</strong><span>${esc(b.event.replace(/ - [^-]* Division$/, ''))}${div(b) ? `, ${esc(div(b))}` : ''}</span></div></li>`;
+    const [open, shut] = b.ec ? [`a href="/en/${b.season}/events/${encodeURIComponent(b.ec)}"`, 'a'] : ['div', 'div'];
+    if (!isWin(b)) return `<li><${open} class="trp" title="${esc(say)}"><img src="/ui3/aw/${/ Alliance$/.test(kind) ? 'alliance' : 'judged'}.webp" alt="" width="300" height="${/ Alliance$/.test(kind) ? 480 : 320}" loading="lazy"><strong>${esc(kind.replace(/ Award$/, ''))}${nth(b)}</strong><span>${esc(b.event.replace(/ - [^-]* Division$/, ''))}</span><b>${esc(years)}</b></${shut}></li>`;
+    return `<li><${open} class="bnr${kind === 'Inspire Award' ? ' i' : ''}" title="${esc(say)}"><b>${esc(years)}</b><strong>${esc(kind.replace(/ Award$/, '').toUpperCase())}</strong><span>${esc(b.event.replace(/ - [^-]* Division$/, ''))}${div(b) ? `, ${esc(div(b))}` : ''}</span></${shut}></li>`;
   };
   const big = P.banners.filter((b) => b.season === season).sort((a, b) => Number(!tier(a)) - Number(!tier(b)) || Number(isWin(b)) - Number(isWin(a)) || weight(a) - weight(b));
   const topAwards = big.length ? `<section class="wrap tp-sec" id="top-aw"><div class="ta-p"><div class="sec-head"><h2>Awards</h2><span class="rule"></span></div><ul class="bnr-w" tabindex="0" aria-label="Awards this season">${big.map(winBanner).join('')}</ul></div></section>` : '';
@@ -1008,7 +1011,7 @@ export async function renderTeam(season: number, team: number, concept = false):
       <details class="cz">
         <summary><img src="/ui3/s/mark-${v.y}.png" alt="" width="64" height="44" loading="lazy"><span class="cz-n"><b>${esc(v.si.game)}</b><small>${esc(v.si.years)}${how ? `, ${how}` : ''}</small></span>${v.g ? `<span class="cz-r"><span><b>${v.w}&ndash;${v.l}${v.t ? `&ndash;${v.t}` : ''}</b> ${v.pc}% won</span></span>` : '<span></span>'}<em>${v.aw.length ? of(v.aw.length, 'award') : 'No awards'}</em>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>
-        <div class="cz-d">${wins.length ? `<ul class="bnr-w">${wins.map(winBanner).join('')}</ul>` : ''}${others.length ? `<ul class="cz-o">${others.map((b) => { const a = awardOf(b); return `<li><b>${esc(a.kind)}${a.note ? `, ${esc(a.note)}` : ''}</b><span>${esc(place(b))}</span></li>`; }).join('')}</ul>` : ''}${v.aw.length ? '' : '<p>No awards in this season.</p>'}${v.y !== season && v.events ? `<a class="cc-btn" href="/en/${v.y}/teams/${P.n}">Open ${esc(v.si.years)}</a>` : ''}</div>
+        <div class="cz-d">${wins.length ? `<ul class="bnr-w">${wins.map(winBanner).join('')}</ul>` : ''}${others.length ? `<ul class="cz-o">${others.map((b) => { const a = awardOf(b); return `<li><b>${esc(a.kind)}${a.note ? `, ${esc(a.note)}` : ''}</b><span>${evLink(b.season, b.ec, place(b))}</span></li>`; }).join('')}</ul>` : ''}${v.aw.length ? '' : '<p>No awards in this season.</p>'}${v.y !== season && v.events ? `<a class="cc-btn" href="/en/${v.y}/teams/${P.n}">Open ${esc(v.si.years)}</a>` : ''}</div>
       </details>`; }).join('')}</div></details>
     </div>` : '';
   const cCompare = r ? `<section class="wrap tp-sec" id="vs-sec" data-n="${P.n}" hidden>

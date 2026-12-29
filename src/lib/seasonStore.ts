@@ -1,4 +1,4 @@
-import { STALE, cached, cacheInvalidate } from './cache';
+import { STALE, cached, cacheExpire, cacheInvalidate } from './cache';
 import { config } from './config';
 import { liveDb } from './db';
 import { createEpa } from './epa';
@@ -110,6 +110,9 @@ function invalidateSeasonCaches(season: number): void {
     cacheInvalidate(`${prefix}:${season}`);
   }
   cacheInvalidate('recap:');
+  // Records, events and teams build fast: drop them, so nobody is shown a beaten record. The world tables are slow and are renewed behind the visitor's back.
+  for (const key of ['mreg-4', 'mnew', 'mt-4', 'mt-max', 'ed', 'team-6']) cacheInvalidate(`concept-${key}:${season}`);
+  cacheExpire(new RegExp(`^concept-[\\w-]+:${season}\\b|^concept-(ranks|career)`));
 }
 
 export async function refreshSeason(
@@ -118,7 +121,8 @@ export async function refreshSeason(
     budgetMs = 40_000,
     limit = 400,
     live = false,
-  }: { budgetMs?: number; limit?: number; live?: boolean } = {},
+    only,
+  }: { budgetMs?: number; limit?: number; live?: boolean; only?: string } = {},
 ): Promise<RefreshResult> {
   const started = Date.now();
   const db = await liveDb();
@@ -138,8 +142,9 @@ export async function refreshSeason(
    */
   const byCode = new Map(all.map((event) => [event.code, event]));
   // `live` -- это и есть liveSync: только то, что идёт сегодня, и без ожидания.
+  // `only` reads one event again, a closed one too: FIRST sometimes adds matches weeks later.
   const playable = [...byCode.values()].filter((event) =>
-    live ? event.activity === 'live' : event.activity !== 'upcoming',
+    only ? event.code === only : live ? event.activity === 'live' : event.activity !== 'upcoming',
   );
 
   const state = new Map(
@@ -154,7 +159,7 @@ export async function refreshSeason(
   const queue = playable
     .filter((event) => {
       const seen = state.get(event.code);
-      if (!seen) return true;
+      if (!seen || only) return true;
       if (seen.settled) return false;
       if (live) return true;
       const wait = event.activity === 'live' ? STALE_MS.live : STALE_MS.other;

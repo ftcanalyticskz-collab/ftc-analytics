@@ -48,6 +48,11 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ season: string }> },
 ): Promise<NextResponse> {
+  // One call reads the whole season from FIRST for minutes: on the live site only with the secret of the data jobs.
+  const secret = process.env.CRON_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!secret || request.headers.get('authorization') !== `Bearer ${secret}`)) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
   const { season: seasonParam } = await params;
   const asked = Number.parseInt(seasonParam, 10);
   if (!isKnownSeason(asked)) {

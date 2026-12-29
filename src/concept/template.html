@@ -479,7 +479,8 @@ h1 .acc { color: var(--accent); }
   .ticker .dv li, .ticker .dv-h, .ticker .tick-head h2 { animation: none !important; opacity: 1 !important; transform: none !important; }
   .dv.gold::after { animation: none; }
 }
-@media (max-width: 700px) { .ticker { margin-top: 40px; } .tick-head .sub { display: none; } .dv { width: 80vw; } }
+/* No championship carousel on a phone, upright or on its side. */
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) { #tick { display: none; } }
 
 /* ==================================================================== *
  * The table: rows on the canvas, not in a box.
@@ -1985,6 +1986,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     <div id="p-records" role="tabpanel" aria-labelledby="t-records" hidden>
       <p class="rail-note" style="margin:0 0 18px">The season's furthest marks, with every team behind them.</p>
       <div class="recs" id="recs"></div>
+      <section class="regs" id="news"></section>
       <section class="regs" id="regs"></section><!--REGWR-->
     </div>
 
@@ -2003,10 +2005,6 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     </div>
   </footer><!--/FOOTER-->
 
-  <script>
-    // Phone: the ranking first, the Houston carousel right after it.
-    if (document.documentElement.classList.contains('concept') && matchMedia('(max-width: 700px)').matches) { const w = document.createElement('section'); w.className = 'wrap'; w.append(document.getElementById('tick')); document.getElementById('board').after(w); }
-  </script>
 </main>
 
 <!--SHARED--><script>
@@ -2243,7 +2241,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       } catch { dlg.querySelector('.mx-b').innerHTML = '<p class="mx-load">This match&rsquo;s breakdown is not available from FIRST yet.</p>'; }
     }
     document.addEventListener('click', (e) => { const c = e.target.closest('.mx-open'); if (c && !e.target.closest('a')) open(c.closest('[data-key]')); });
-    document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('[data-key]')); } });
+    document.addEventListener('keydown', (e) => { const c = e.target.closest?.('.mx-open'); if (c && !e.target.closest('a') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(c.closest('[data-key]')); } });
   }
 }
 
@@ -2280,6 +2278,8 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   /* Профиль команды живёт на самом сайте -- концепт на него и ведёт,
      вместо того чтобы заводить вторую такую же страницу рядом. */
   const who = (n) => `/en/${D.season}/teams/${n}`;
+  /* Wherever an event is named, its name opens the event. */
+  const evLink = (ec, name) => (ec ? `<a class="evl" href="/en/${D.season}/events/${encodeURIComponent(ec)}">${at(name)}</a>` : at(name));
   const at = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
 
@@ -2301,12 +2301,12 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       ${insp.length ? '<p class="dv-lab">Inspire Award</p>' : ''}
       <ol>${insp.map((t, k) => `
         <li class="${t.w ? 'wd' : ''}" style="--i:${i++}"><span class="pl${k === 0 ? ' p1' : ''}">${k + 1}</span>${crest(t)}
-          <span class="who"><a class="nm" href="${who25(t.n)}">${at(t.m)}</a><span class="un">${flagI(t)}${t.n}${gold(t)}</span></span></li>`).join('')}
+          <span class="who"><a class="nm" href="${who25(t.n)}">${at(t.m)}</a><span class="un">${flagI(t)}<a class="evl" href="${who25(t.n)}" tabindex="-1">${t.n}</a>${gold(t)}</span></span></li>`).join('')}
       </ol>
       <p class="dv-lab">Winning alliance</p>
       <ul class="win">${win.map((t) => `
         <li class="${t.w ? 'wd' : ''}" style="--i:${i++}"><abbr class="pl" title="${t.k === 'Division captain' ? 'Winning alliance captain' : 'Winning alliance pick'}">${t.k === 'Division captain' ? 'WAC' : 'WAP'}</abbr>${crest(t)}
-          <span class="who"><a class="nm" href="${who25(t.n)}">${at(t.m)}</a><span class="un">${flagI(t)}${t.n}${gold(t)}</span></span></li>`).join('')}
+          <span class="who"><a class="nm" href="${who25(t.n)}">${at(t.m)}</a><span class="un">${flagI(t)}<a class="evl" href="${who25(t.n)}" tabindex="-1">${t.n}</a>${gold(t)}</span></span></li>`).join('')}
       </ul>
     </article>`;
   };
@@ -2461,7 +2461,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
               <span class="loc">
                 <img src="/flags/${r.c.toLowerCase()}-40.png" alt="${r.c}" width="17" height="12" loading="lazy">
                 ${r.c === 'us' && r.s ? `<img src="/flags/us-${r.s.toLowerCase()}-40.png" alt="" width="17" height="12" loading="lazy" onerror="this.remove()">` : ''}
-                <span><b class="t-no">${r.n}</b>${r.s ? ' &middot; ' + r.s : ''}</span>
+                <span><a class="evl" href="${who(r.n)}" tabindex="-1"><b class="t-no">${r.n}</b></a>${r.s ? ' &middot; ' + r.s : ''}</span>
               </span>
             </span>
           </span>
@@ -2477,7 +2477,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
             ${r.l ? `<i style="background:var(--crit);width:${(r.l / (r.w + r.l + r.t) * 100).toFixed(1)}%"></i>` : ''}
           </span>
         </td>
-        <td class="ev"><div class="n" title="${at(r.ev)}">${at(r.ev)}</div><div class="d">${when(r.ed)}${r.mx != null ? ` &middot; best ${r.mx}` : ''}</div></td>
+        <td class="ev"><div class="n" title="${at(r.ev)}">${evLink(r.ec, r.ev)}</div><div class="d">${when(r.ed)}${r.mx != null ? ` &middot; best ${r.mx}` : ''}</div></td>
       </tr>`).join('');
   }
 
@@ -2509,14 +2509,17 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const mSort = (list, { by, up }) => { const f = MCOL.find((x) => x[0] === by)[2], v = list.map(f);
     // Место -- по значению, у равных одно; при обратном порядке места остаются своими.
     return list.map((m, i) => ({ m, k: 1 + v.filter((x) => x > v[i]).length })).sort((a, b) => (up ? b.k - a.k : a.k - b.k)); };
+  const tlTeam = (t) => `<a href="${who(t.n)}"><img src="${logo(t.n, t.g)}" alt="" width="26" height="26" loading="lazy"><b>${t.n}</b><span>${at(t.m)}</span></a>`;
+  /* The date and the event open the event; the score and the rest of the row open the score breakdown. */
+  const tlEvent = (m, day) => `<td class="w"><a href="/en/${D.season}/events/${encodeURIComponent(m.ec)}" title="${at(m.ev)}"><b>${day}, ${(m.no ?? m.lv).replace('Qualification ', 'Q').replace('Playoff, match ', 'P')}</b><span>${at(m.ev)}</span></a>${alHidden(m)}</td>`;
+  const tlScore = (v) => `<button type="button" class="mx-open" title="Score breakdown"><b>${v}</b></button>`;
   const tlTable = (rows, sort, all, lead) => {
     const max = MCOL.map(([, , f]) => Math.max(1, ...all.map(f)));
-    const team = (t) => `<a href="${who(t.n)}"><img src="${logo(t.n, t.g)}" alt="" width="26" height="26" loading="lazy"><b>${t.n}</b><span>${at(t.m)}</span></a>`;
     return `<table class="tl${lead ? ' reg' : ''}"><thead><tr><th class="k">#</th>${lead ? '<th class="g">Region</th>' : ''}<th class="a">Alliance</th>${MCOL.map(([k, l]) =>
       `<th class="v${k === sort.by ? ' sel' : ''}" aria-sort="${k !== sort.by ? 'none' : sort.up ? 'ascending' : 'descending'}"><button type="button" data-by="${k}">${l}<i aria-hidden="true">${k !== sort.by ? '\u21C5' : sort.up ? '\u25B2' : '\u25BC'}</i></button></th>`).join('')}<th class="w">Date / Event</th></tr></thead><tbody>
-      ${rows.map(({ m, k: place }) => { const no = m.no ?? m.lv, q = no.replace('Qualification ', 'Q').replace('Playoff, match ', 'P');
-        return `<tr class="mx-open" data-ec="${at(m.ec)}" data-key="${at(m.key)}" data-title="${at(`${no} \u00b7 ${m.ev}`)}"><td class="k">${place}</td>${lead ? `<td class="g"><div class="tm-reg">${lead(m)}</div></td>` : ''}<td class="a">${m.tm.map(team).join('')}</td>${MCOL.map(([k, l, f], i) =>
-          `<td class="v${k === sort.by ? ' sel' : ''}"><div style="--w:${(f(m) / max[i]).toFixed(3)}"><i aria-hidden="true"></i><small>${l}</small><b>${f(m)}</b></div></td>`).join('')}<td class="w"><button type="button" class="mx-open" title="${at(no)}, score breakdown">${when(m.d)}, ${q}</button><span title="${at(m.ev)}">${at(m.ev)}</span>${alHidden(m)}</td></tr>`; }).join('')}
+      ${rows.map(({ m, k: place }) => { const no = m.no ?? m.lv;
+        return `<tr class="mx-open" data-ec="${at(m.ec)}" data-key="${at(m.key)}" data-title="${at(`${no} \u00b7 ${m.ev}`)}"><td class="k">${place}</td>${lead ? `<td class="g"><div class="tm-reg">${lead(m)}</div></td>` : ''}<td class="a">${m.tm.map(tlTeam).join('')}</td>${MCOL.map(([k, l, f], i) =>
+          `<td class="v${k === sort.by ? ' sel' : ''}"><div style="--w:${(f(m) / max[i]).toFixed(3)}"><i aria-hidden="true"></i><small>${l}</small>${k === sort.by ? tlScore(f(m)) : `<b>${f(m)}</b>`}</div></td>`).join('')}${tlEvent(m, when(m.d))}</tr>`; }).join('')}
     </tbody></table>`; };
   /* Нажатие на столбец: новый столбец -- от большего, тот же -- наоборот. */
   const nextSort = (sort, by) => ({ by, up: sort.by === by && !sort.up });
@@ -2581,7 +2584,19 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   /* Regional Rank: лучший матч каждой страны и штата; у выбранной страны -- её лучшие матчи (у США -- штаты).
      Список стран здесь -- тот же фильтр Country, что над вкладками: он меняет и остальные рекорды. */
   let RG = null, RGS = {}, rSrt = { by: 'np', up: false }, rAll = false, ddReg = null;
-  const drawReg = () => {
+  /* New records: every time a country or a state beat its own best score, the latest first. */
+  let NR = null, nMax = 5;
+  const DAY = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const dayOf = (d) => (d === DAY(0) ? 'Today' : d === DAY(1) ? 'Yesterday' : when(d));
+  const drawNew = () => {
+    const el = document.getElementById('news'); if (!el || !NR?.length) return;
+    const list = NR.filter((m) => (!F.co || m.rc === F.co) && (!F.s || m.rs === F.s));
+    el.innerHTML = `<div class="reg-h"><h3>New records</h3></div><p>${F.co ? `When ${at(F.s || NAME[F.co] || F.co)} beat its own best score, no penalties.` : 'When a country, state or province beat its own best score, no penalties.'}</p>`
+      + (list.length ? `<div class="ms"><table class="tl reg nr"><thead><tr><th class="g">Region</th><th class="a">Alliance</th><th class="v sel">New best</th><th class="v">Before</th><th class="v">Gain</th><th class="w">Date / Event</th></tr></thead><tbody>${list.slice(0, nMax).map((m) => `<tr class="mx-open" data-ec="${at(m.ec)}" data-key="${at(m.key)}" data-title="${at(`${m.no} \u00b7 ${m.ev}`)}"><td class="g"><div class="tm-reg">${regLead(m)}</div></td><td class="a">${m.tm.map(tlTeam).join('')}</td><td class="v sel"><div><small>New best</small>${tlScore(m.p)}</div></td><td class="v"><div><small>Before</small><b>${m.was}</b></div></td><td class="v up"><div><small>Gain</small><b>+${m.p - m.was}</b></div></td>${tlEvent(m, dayOf(m.d))}</tr>`).join('')}</tbody></table></div>${list.length > nMax ? '<button class="cc-btn reg-all" type="button">Show more</button>' : ''}` : '<div class="reg-b"><p>No record beaten here yet this season.</p></div>');
+  };
+  document.getElementById('news')?.addEventListener('click', (e) => { if (e.target.closest('.reg-all')) { nMax += 10; drawNew(); } });
+  const regLead = (m) => `${m.rs && m.rc === 'USA' ? `<img class="qf" src="/flags/us-${at(m.rs.toLowerCase())}-40.png" alt="" width="20" height="15" onerror="this.remove()">` : qFlag(m.rc)}<span><b>${at(m.rs || NAME[m.rc] || m.rc)}</b>${m.rs ? `<small>${at(NAME[m.rc] || m.rc)}</small>` : ''}</span>`;
+  const drawReg = () => { drawNew();
     const el = document.getElementById('regs'); if (!el || !RG?.length) return;
     if (!ddReg) {
       el.innerHTML = '<div class="reg-h"><h3>Regional Rank</h3><div class="fsel"><select id="reg-co" aria-label="Country"></select></div><button class="reg-w" type="button" aria-haspopup="dialog">Region Wrapped</button></div><p></p><div class="reg-b"></div>';
@@ -2591,7 +2606,6 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     const s = el.querySelector('select'); if (s.options.length !== fCountry.options.length) s.innerHTML = fCountry.innerHTML;
     if (s.value !== F.co) s.value = F.co; ddReg.sync();
     const own = (RGS[rSrt.by] || RG).filter((m) => (!F.co || m.rc === F.co) && (!F.s || m.rs === F.s)), best = F.co && !F.s && own.length < 2, list = best ? mBy[rSrt.by] || mList : own, max = best ? 10 : 15;
-    const lead = (m) => `${m.rs && m.rc === 'USA' ? `<img class="qf" src="/flags/us-${at(m.rs.toLowerCase())}-40.png" alt="" width="20" height="15" onerror="this.remove()">` : qFlag(m.rc)}<span><b>${at(m.rs || NAME[m.rc] || m.rc)}</b>${m.rs ? `<small>${at(NAME[m.rc] || m.rc)}</small>` : ''}</span>`;
     el.querySelector('p').textContent = best ? `Highest scores of alliances with a team from ${NAME[F.co] || F.co}, in points.` : F.co ? 'Best match of every state or province, in points.' : 'Best match of every country and US state, in points.';
     el.querySelector('.reg-w').hidden = !list.length;
     // The picture shows what the table shows: the same region and the same column, always from the best down.
@@ -2600,7 +2614,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       sub: F.s ? NAME[F.co] || F.co : best ? 'Best matches' : F.co ? 'Best match of every state or province' : 'Best match of every country and US state', best: !!best,
       rows: mSort(list, { by: rSrt.by, up: false }).slice(0, 10).map(({ m, k }) => ({ k, v: col[2](m), figures: MCOL.map(([, l, f]) => [l, f(m)]), flag: best ? null : flagOf(m), m: best ? '' : m.rs || NAME[m.rc] || m.rc, st: best || !m.rs ? '' : NAME[m.rc] || m.rc, t: side(m.tm), ev: m.ev, when: `${when(m.d)}, ${(m.no ?? m.lv).replace('Playoff, match ', 'Playoff ')}`,
         match: { [m.side]: { s: m.tot, t: side(m.tm) }, [m.side === 'red' ? 'blue' : 'red']: { s: m.o?.tot, t: side(m.o?.tm ?? []) } } })) });
-    el.querySelector('.reg-b').innerHTML = list.length ? `<div class="ms">${tlTable(mSort(list, rSrt).slice(0, rAll ? undefined : max), rSrt, list, best ? null : lead)}</div>${!rAll && list.length > max ? `<button class="cc-btn reg-all" type="button">Show all ${list.length}</button>` : ''}` : '<p>No scored matches here yet.</p>';
+    el.querySelector('.reg-b').innerHTML = list.length ? `<div class="ms">${tlTable(mSort(list, rSrt).slice(0, rAll ? undefined : max), rSrt, list, best ? null : regLead)}</div>${!rAll && list.length > max ? `<button class="cc-btn reg-all" type="button">Show all ${list.length}</button>` : ''}` : '<p>No scored matches here yet.</p>';
   };
   /* Every column picks the best match of a region anew, over the whole season. */
   const loadReg = async () => { const by = rSrt.by, el = document.querySelector('#regs .reg-b'); if (by === 'np') return;
@@ -2608,6 +2622,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     try { const [r] = await Promise.all([RGS[by] || fetch(`/api/concept/${D.season}/matches?by=region&sort=${by === 'te' ? 'tn' : by}`).then((x) => (x.ok ? x.json() : Promise.reject(x.status))).then((x) => x.rows), F.co ? getBy(by) : 0]); RGS[by] = r; } catch { /* the matches by No penalty stay, sorted by this column */ }
     if (rSrt.by === by) { drawReg(); el.style.opacity = ''; } };
   const openReg = () => { if (!CONCEPT || RG) return; RG = [];
+    fetch(`/api/concept/${D.season}/matches?by=new`).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((r) => { NR = r.rows; drawNew(); }).catch(() => { /* the block stays closed */ });
     fetch(`/api/concept/${D.season}/matches?by=region`).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((r) => { RG = r.rows; drawReg(); }).catch(() => { RG = null; }); };
   document.getElementById('regs')?.addEventListener('click', (e) => { const b = e.target.closest('[data-by]');
     if (e.target.closest('.reg-all')) { rAll = true; drawReg(); } else if (b) { rSrt = nextSort(rSrt, b.dataset.by); drawReg(); document.querySelector('#regs .reg-b').style.opacity = ''; loadReg(); document.querySelector(`#regs [data-by="${rSrt.by}"]`)?.focus({ preventScroll: true }); } });
@@ -2658,7 +2673,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     let rank = 0;
     return rows.map((r, i) => {
       if (i === 0 || r[R.f] !== rows[i - 1][R.f]) rank = i + 1;
-      return { n: r.n, m: r.m, g: r.lg, raw: r[R.f], v: fmt(R, r[R.f]), sub: R.sub ?? ((R.e && r[R.e]) || r.ev), rk: rank,
+      return { n: r.n, m: r.m, g: r.lg, raw: r[R.f], v: fmt(R, r[R.f]), sub: R.sub ?? ((R.e && r[R.e]) || r.ev), ec: R.sub ? null : (R.e && r[R.e] ? r[R.e.slice(0, 2) + 'c'] : r.ec), rk: rank,
         tie: (i > 0 && r[R.f] === rows[i - 1][R.f]) || (i + 1 < rows.length && r[R.f] === rows[i + 1][R.f]) };
     });
   };
@@ -2688,7 +2703,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
           <p class="crh-v"><b data-to="${val(m)}" data-dp="0">${val(m)}</b><small>pts</small></p></div>
         <div class="crh-al">${(m.tm || []).map((t) => `<a href="${who(t.n)}">${crest(t.n, t.g, 26)}<span><b>${at(t.m)}</b><em>${t.n}</em></span></a>`).join('')}</div>
         <div class="crh-f"><p class="crh-vs">${note(m)}</p>
-          <p class="crh-at">${at(m.ev)} &middot; ${m.no ?? m.lv} &middot; ${when(m.d)}</p></div>
+          <p class="crh-at">${evLink(m.ec, m.ev)} &middot; ${m.no ?? m.lv} &middot; ${when(m.d)}</p></div>
         <button class="cc-btn mx-open" type="button">Score breakdown</button>${alHidden(m)}
       </article>` : '';
     const vs = (x) => (x.o ? `&middot; vs ${(x.o.tm || []).map((t) => at(t.m)).join(' &amp; ')}` : '');
@@ -2701,7 +2716,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
         <p class="crh-v"><b data-to="${best.np}" data-dp="1">${best.np.toFixed(1)}</b><small>npOPR</small></p>
         <a class="crh-who" href="${who(best.n)}">${crest(best.n, best.lg, 40)}<span><b>${at(best.m)}</b><em>${best.n}${best.co ? ' &middot; ' + at(best.co) : ''}</em></span></a>
         <div class="crh-split">${[['Auto', best.au], ['TeleOp', best.te], ['Endgame', best.en]].map(([k, v]) => `<span><small>${k}</small><b>${v != null ? v.toFixed(1) : '&ndash;'}</b></span>`).join('')}</div>
-        <p class="crh-at">${at(best.ev || '')}</p>
+        <p class="crh-at">${evLink(best.ec, best.ev || '')}</p>
       </article>` : '';
     const streak = run ? `
       <article class="crh">
@@ -2710,7 +2725,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
         <a class="crh-who" href="${who(run.n)}">${crest(run.n, run.g, 40)}<span><b>${at(run.m)}</b><em>${run.n}</em></span></a>
         <div class="crh-ws" aria-hidden="true">${'<i>W</i>'.repeat(Math.min(40, Math.round(run.raw ?? +run.v)))}</div>
         ${run2 ? `<p class="crh-vs">next best <b>${run2.v}</b> &middot; ${at(run2.m)}</p>` : ''}
-        <p class="crh-at">at ${at(run.sub || '')}</p>
+        <p class="crh-at">at ${evLink(run.ec, run.sub || '')}</p>
       </article>` : '';
     return `<div class="crh-row">${score}${scoreT || '<article class="crh wait"><p class="crh-k">Highest score with penalties</p><p class="crh-at">Counting&hellip;</p></article>'}${scoresOnly ? '' : robot + streak}</div>`;
   }
@@ -2729,7 +2744,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
         <p class="cap">${R.c}</p>
         <div class="rec-hold">
           <span class="crest"><img src="${logo(top.n, top.g)}" alt="" width="44" height="44" loading="lazy"></span>
-          <span class="who"><a class="nm" href="${who(top.n)}">${at(top.m)}</a><span class="sb">${top.n} &middot; ${at(top.sub)}</span></span>
+          <span class="who"><a class="nm" href="${who(top.n)}">${at(top.m)}</a><span class="sb">${top.n} &middot; ${evLink(top.ec, top.sub)}</span></span>
           <span class="v"><b data-to="${top.raw ?? top.v}" data-dp="${R.int ? 0 : 1}">${top.v}</b><small>${R.u}</small></span>
         </div>
         <ol class="rec-near">${shown.map((t) => near(t, top)).join('')}</ol>
@@ -3052,7 +3067,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
         <div class="al r">${red.map(t).join('')}</div>
         <div class="sc"><b>${rs}</b><i>:</i><s>${bs ?? '&ndash;'}</s></div>
         <div class="al b">${blue.map(t).join('')}</div>
-        <p class="ev">${at(r.ev || '')} &middot; ${at(r.no || '')}</p>
+        <p class="ev">${evLink(r.ec, r.ev || '')} &middot; ${at(r.no || '')}</p>
         <button class="cc-btn mx-open" type="button">Score breakdown</button>${alHidden(r)}`;
       aside.prepend(card);
     }
