@@ -303,37 +303,24 @@ export async function refreshEpa(season: number): Promise<number> {
   const db = await liveDb();
   if (!db) return 0;
 
-  const rows = await db.seasonMatchStat.findMany({
-    where: { season, level: 'qualification' },
-    select: {
-      eventCode: true,
-      matchNumber: true,
-      alliance: true,
-      teams: true,
-      npPoints: true,
-      autoPoints: true,
-      endgamePoints: true,
-      date: true,
-    },
-  });
+  // Compact JSON, read part by part, for the same reason as in storedTeamRows: this runs every hour on the same small server.
+  const parts = await db.$queryRawUnsafe<{ j: string }[]>(
+    `SELECT json_agg(json_build_array("eventCode", "matchNumber", (SELECT json_agg(x->'number') FROM jsonb_array_elements(teams) x), "npPoints", "autoPoints", "endgamePoints", date)
+              ORDER BY "eventCode", "matchNumber", alliance DESC)::text j
+       FROM season_match_stats WHERE season = $1 AND level = 'qualification' AND "npPoints" IS NOT NULL AND jsonb_typeof(teams) = 'array'
+      GROUP BY abs(hashtext("eventCode") % 12)`, season);
 
   interface Side { lineup: number[]; np: number; auto: number; endgame: number }
   const byMatch = new Map<string, { date: string; sides: Side[] }>();
 
-  for (const row of rows) {
-    if (row.npPoints === null) continue;
-    const lineup = (row.teams as { number: number }[] | null)?.map((team) => team.number) ?? [];
-    if (lineup.length === 0) continue;
+  type Row = [event: string, match: number, lineup: number[] | null, np: number, auto: number | null, endgame: number | null, date: string | null];
+  for (const { j } of parts) for (const [event, match, lineup, np, auto, endgame, date] of JSON.parse(j) as Row[]) {
+    if (!lineup) continue;
 
-    const key = `${row.eventCode}:${row.matchNumber}`;
+    const key = `${event}:${match}`;
     let entry = byMatch.get(key);
-    if (!entry) byMatch.set(key, (entry = { date: row.date ?? '', sides: [] }));
-    entry.sides.push({
-      lineup,
-      np: row.npPoints,
-      auto: row.autoPoints ?? 0,
-      endgame: row.endgamePoints ?? 0,
-    });
+    if (!entry) byMatch.set(key, (entry = { date: date ?? '', sides: [] }));
+    entry.sides.push({ lineup, np, auto: auto ?? 0, endgame: endgame ?? 0 });
   }
 
   const order = [...byMatch.entries()].sort(
@@ -385,6 +372,10 @@ function regionWhere(region: string): { region: string } | { country: string } |
   return country ? { country } : { region };
 }
 
+/** The columns of a stored row, in the order they are read. */
+const ROW_FIELDS = ['teamNumber', 'name', 'city', 'state', 'country', 'eventCode', 'eventName', 'eventStart', 'eventEnd', 'npOpr', 'autoOpr', 'dcOpr', 'totalOpr', 'dpr', 'ccwm', 'epa',
+  'teleOpr', 'endgameOpr', 'npAvg', 'npMax', 'npDev', 'rank', 'wins', 'losses', 'ties'] as const satisfies readonly (keyof ScanTeamRow)[];
+
 export async function storedTeamRows(season: number, region: string): Promise<ScanTeamRow[] | null> {
   const db = await liveDb();
   if (!db) return snapshotRows(season, region);
@@ -394,44 +385,28 @@ export async function storedTeamRows(season: number, region: string): Promise<Sc
     config.ttl.static,
     async () => {
     try {
-      // База далеко: два чтения идут вместе, а не друг за другом.
-      const [rows, epaRows] = await Promise.all([
-        // 99901 and up are FIRST's demo teams.
-        db.seasonTeamStat.findMany({ where: { season, teamNumber: { lt: 99900 }, ...regionWhere(region) } }),
-        db.seasonTeamEpa.findMany({ where: { season } }),
-      ]);
-      if (rows.length === 0) return null;
+      // JSON texts, parsed one after another, instead of findMany: 33,801 rows of 2025 took 180 MB while being read, more than a 512 MB server can spare.
+      // 99901 and up are FIRST's demo teams.
+      const [column, value] = Object.entries(regionWhere(region))[0] ?? [];
+      const parts = await db.$queryRawUnsafe<{ j: string }[]>(
+        `SELECT json_agg(json_build_array(${ROW_FIELDS.map((f) => (f === 'epa' ? 'e.epa' : `s."${f}"`)).join(', ')}) ORDER BY s."teamNumber", s."eventCode")::text j
+           FROM season_team_stats s LEFT JOIN season_team_epa e USING (season, "teamNumber")
+          WHERE s.season = $1 AND s."teamNumber" < 99900${column ? ` AND s."${column}" = $2` : ''}
+          GROUP BY s."teamNumber" / 2000 ORDER BY s."teamNumber" / 2000`, season, ...(value ? [value] : []));
+      if (!parts.length) return null;
 
-      // EPA одна на команду за сезон, поэтому её кладём на каждую строку команды.
-      const epa = new Map(epaRows.map((row) => [row.teamNumber, row]));
-
-      return rows.map((row) => ({
-        teamNumber: row.teamNumber,
-        name: row.name,
-        city: row.city,
-        state: row.state,
-        country: row.country,
-        eventCode: row.eventCode,
-        eventName: row.eventName,
-        eventStart: row.eventStart,
-        eventEnd: row.eventEnd,
-        npOpr: row.npOpr,
-        autoOpr: row.autoOpr,
-        dcOpr: row.dcOpr,
-        totalOpr: row.totalOpr,
-        dpr: row.dpr,
-        ccwm: row.ccwm,
-        epa: epa.get(row.teamNumber)?.epa ?? null,
-        teleOpr: row.teleOpr,
-        endgameOpr: row.endgameOpr,
-        npAvg: row.npAvg,
-        npMax: row.npMax,
-        npDev: row.npDev,
-        rank: row.rank,
-        wins: row.wins,
-        losses: row.losses,
-        ties: row.ties,
-      }));
+      // A team's name, city and events repeat from row to row: every text is kept once.
+      const texts = new Map<unknown, unknown>();
+      const once = (x: unknown) => texts.get(x) ?? (texts.set(x, x), x);
+      const out: ScanTeamRow[] = [];
+      for (const { j } of parts) for (const r of JSON.parse(j) as unknown[][]) {
+        // Written out field by field: a row filled in a loop takes three times the memory.
+        out.push({ teamNumber: r[0], name: once(r[1]), city: once(r[2]), state: once(r[3]), country: once(r[4]), eventCode: once(r[5]), eventName: once(r[6]),
+          eventStart: once(r[7]), eventEnd: once(r[8]), npOpr: r[9], autoOpr: r[10], dcOpr: r[11], totalOpr: r[12], dpr: r[13],
+          ccwm: r[14], epa: r[15], teleOpr: r[16], endgameOpr: r[17], npAvg: r[18], npMax: r[19], npDev: r[20],
+          rank: r[21], wins: r[22], losses: r[23], ties: r[24] } as ScanTeamRow);
+      }
+      return out;
     } catch {
       return null;
     }

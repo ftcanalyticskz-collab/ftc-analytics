@@ -74,7 +74,14 @@ export const STALE = 3600;
 /** A finished season no longer changes: its tables may wait a week for a visitor and are still rebuilt in the background. */
 const staleFor = (key: string) => (Number(/^concept-(?!ranks|info|career)[\w-]+:(\d{4})/.exec(key)?.[1] ?? CURRENT_SEASON) < CURRENT_SEASON ? 7 * 86400 : STALE);
 
+let swept = 0;
+
 export function cacheSet<T>(key: string, value: T, ttlSeconds: number, staleSeconds = 0): void {
+  // Answers past their last use left only when the store was full: every event anyone had opened stayed in memory.
+  if (Date.now() - swept > 30_000) {
+    swept = Date.now();
+    for (const [old, entry] of store) if (entry.staleUntil < swept) store.delete(old);
+  }
   if (store.size >= MAX_ENTRIES) {
     /**
      * Сначала отдаём просроченное, и только потом трогаем живое: протухшая

@@ -10,13 +10,16 @@ services:
     # The database is in Singapore (Prisma, ap-southeast-1). Cannot be changed after creation.
     region: singapore
     buildCommand: npm ci && npm run build
-    startCommand: node --max-old-space-size=320 node_modules/next/dist/bin/next start
+    startCommand: node --max-old-space-size=240 --max-semi-space-size=8 node_modules/next/dist/bin/next start
     healthCheckPath: /robots.txt
     domains:
       - ftcanalytics.kz
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Answers kept in memory: about 40 MB more than an empty site.
+      - key: CACHE_MAX_ENTRIES
+        value: "1000"
       - key: NEXT_PUBLIC_SITE_URL
         value: https://ftcanalytics.kz
       - key: DATABASE_URL
