@@ -50,6 +50,8 @@ const nextConfig = {
   },
   // Не сообщаем, на чём собран сайт.
   poweredByHeader: false,
+  // Saved provider answers stay on disk only: Next's own copy in memory took up to 50 MB beside src/lib/cache.ts.
+  cacheMaxMemorySize: 0,
   // Заголовки безопасности на весь сайт: сайт нельзя встроить в чужую страницу
   // (clickjacking), браузер не угадывает тип файла, ссылки не уносят полный адрес,
   // камера/микрофон/геолокация выключены, только HTTPS.

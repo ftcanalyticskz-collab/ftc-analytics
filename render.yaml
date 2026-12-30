@@ -22,6 +22,9 @@ services:
       # Answers kept in memory: about 40 MB more than an empty site.
       - key: CACHE_MAX_ENTRIES
         value: "1000"
+      # Linux keeps freed memory in up to 8 pools per processor core; two are enough here.
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       - key: NEXT_PUBLIC_SITE_URL
         value: https://ftcanalytics.kz
       # Pooled address (pooled.db.prisma.io), then the direct one (db.prisma.io).

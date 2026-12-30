@@ -71,8 +71,10 @@ const sideId = (m: ConceptMatch) => `${m.ec}-${m.key.replace('qualification', 'q
 
 async function withVideo(season: number, rows: ConceptMatch[]): Promise<VideoMatch[]> {
   const codes = [...new Set(rows.map((m) => m.ec))];
-  const [all, ...videos] = await Promise.all([loadSeasonEvents(season), ...codes.map((c) => getEventVideos(season, c).catch(() => ({}) as Record<string, MatchVideo>))]);
-  const at = new Map(codes.map((c, i) => [c, videos[i]])), where = new Map(all.map((e) => [e.code, e]));
+  // Four events at a time: the results of a hundred events held at once are too much for a 512 MB server.
+  const at = new Map<string, Record<string, MatchVideo>>(), queue = [...codes];
+  const [all] = await Promise.all([loadSeasonEvents(season), ...[1, 2, 3, 4].map(async () => { for (let c = queue.shift(); c; c = queue.shift()) at.set(c, await getEventVideos(season, c).catch(() => ({}))); })]);
+  const where = new Map(all.map((e) => [e.code, e]));
   return rows.flatMap((m) => {
     const v = at.get(m.ec)?.[m.key], e = where.get(m.ec);
     return v ? [{ ...m, ...v, id: sideId(m), place: [e?.country === 'USA' ? e.state : null, e?.country].filter(Boolean).join(', ') }] : [];
