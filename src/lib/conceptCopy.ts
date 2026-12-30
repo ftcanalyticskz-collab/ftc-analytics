@@ -9,7 +9,6 @@ type Pair = [from: string, to: string];
 const COMMON: Pair[] = [
   ['they are not provided or checked by <i>FIRST</i>.', '<i>FIRST</i> does not provide or check them.'],
   ['<span class="ln"><span>Where the teams</span></span><span class="ln"><span><span class="acc">come from.</span></span></span>', '<span class="ln"><span>Countries</span></span>'],
-  [/* two families, one face per role: see "Type by role" in concept.css. */ 'family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&', 'family=Oswald:wght@500;600&family=Roboto:ital,wdth,wght@0,75..100,400..700;1,75..100,400..700&family=Roboto+Mono:wght@400;600&family=Roboto+Slab:wght@600&'],
 ];
 
 const RATING: Pair[] = [
@@ -64,12 +63,16 @@ function swap(html: string, pairs: Pair[]): string {
   return html;
 }
 
-type Page = 'rating' | 'team' | 'countries' | 'events' | 'event' | 'favourites' | 'doc';
+type Page = 'rating' | 'team' | 'countries' | 'events' | 'event' | 'favourites' | 'clock' | 'news' | 'doc';
+
+/** The site's styles and scripts. A build puts their hash in the address (`next.config.mjs`), so a browser keeps them until they change. */
+export const UI = process.env.UI_VERSION ? `/v/${process.env.UI_VERSION}/ui3` : '/ui3';
 
 const HEAD = `<script>try { if (localStorage.getItem('theme') === 'light') document.documentElement.classList.add('light'); } catch { /* private mode: dark */ }</script>
-<link rel="stylesheet" href="/ui3/concept.css">
+<link rel="preload" href="${UI}/f/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${UI}/f/roboto-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${UI}/concept.css">
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous"></script>
 </head>`;
 
 /** The template's styles on the concept's scale: whole sizes, nothing under 12 px, one corner radius. */
@@ -93,12 +96,13 @@ export function conceptify(html: string, page: Page): string {
     .replace(/<a class="brand"([^>]*)>FTC <span>Analytics<\/span><\/a>/, '<a class="brand"$1 aria-label="FTC Analytics"><svg viewBox="3 1 90 90" width="28" height="28" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="42" cy="40" r="28" stroke-width="9"></circle><path stroke-width="13" d="M62 60L86 84"></path><path stroke-width="7" d="M42 5V19M42 61V75M7 40H21M63 40H77"></path></svg>Analytics</a>')
     .replace('&#8981;</span>', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></span>')
     .replace('</head>', '<link rel="icon" href="/icon.svg" type="image/svg+xml"></head>')
-    .replace('</body>', '<script type="module" src="/ui3/main.js"></script></body>');
+    .replace('</body>', `<script type="module" src="${UI}/main.js"></script></body>`);
   // Поиск стоит после разделов: так же, как его видно на экране.
   out = out.replace(/(<div class="search" id="hfind"[\s\S]*?)(<button class="menu-b"[\s\S]*?<\/nav>)/, '$2\n    $1');
   // Две иконки контактов остаются в разметке как источник адресов, на экране их заменяет одна кнопка.
   out = out.replace(/<\/div>\s*<\/header>/, '<button class="bar-t" type="button" aria-label="Light theme" title="Light theme"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"></path></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"></path></svg></button><button class="bar-c" type="button" aria-haspopup="dialog">Contact</button></div></header>');
   out = out.replace(/(<nav class="tabs"[\s\S]*?)(\s*<\/nav>)/, '$1\n      <a class="tab tab-f" href="/en/' + (/data-season="(\d{4})"/.exec(html)?.[1] ?? '2026') + '/favourites"' + (page === 'favourites' ? ' aria-current="page"' : '') + '>Favourites<b hidden></b></a>$2');
+  if (page === 'news') out = out.replace(/(<a class="tab" href="[^"]*\/news")/, '$1 aria-current="page"');
   // Логотип ведёт на главную, «Rating» -- сразу к таблице.
   out = out.replace(/href="(\/en\/\d{4}\/rating)"/g, 'href="$1#board"');
   if (page !== 'rating') out = out.replace('<a class="brand" href="#main"', `<a class="brand" href="/en/${/data-season="(\d{4})"/.exec(html)?.[1] ?? '2026'}/rating"`);

@@ -1,5 +1,6 @@
 /* The match simulator of an event: two teams a side, the same forecast as before a real match. */
 import { redChance } from './chance.js';
+import { queue, queueLine } from './queue.js';
 const box = document.getElementById('sim'), T = new Map(JSON.parse(box.querySelector('script').textContent).map((x) => [String(x.n), x]));
 const sel = [...box.querySelectorAll('select')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let was = sel.map((s) => s.value);
@@ -34,4 +35,13 @@ export const teams = T;
 /* The forecast list above: one team's matches, and a match to come opened in the simulator. */
 const list = document.querySelector('.fc-l'), team = document.getElementById('fc-team');
 if (team) { window.ftcDD(team, (v) => T.get(v)?.src); team.addEventListener('change', () => { for (const row of list.querySelectorAll('.cr-m')) row.hidden = !!team.value && !row.dataset.t.split(' ').includes(team.value); }); }
+/* While qualification runs: how many matches the chosen team waits for. */
+const wait = document.querySelector('.fc-q'); let said = '';
+if (wait) {
+  const all = JSON.parse(wait.dataset.q), tell = () => {
+    const mine = team.value ? [...list.querySelectorAll('.cr-m[data-key^="qualification"]')].filter((r) => r.dataset.t.split(' ').includes(team.value)).map((r) => +r.dataset.key.split(':').pop()) : [], q = queue(all, mine, Date.now());
+    const html = q ? queueLine(q, wait.dataset.z).map((x, i) => (i ? `<span>${x}</span>` : `<b>${x}</b>`)).join('') : ''; if (html !== said) wait.innerHTML = said = html; wait.hidden = !q;
+  };
+  team.addEventListener('change', tell); setInterval(tell, 60000); tell();
+}
 list?.addEventListener('click', (e) => { const b = e.target.closest('.fc-go'); if (!b) return; setTeams(b.dataset.t.split(',')); const t = document.getElementById('st-sim'); t.click(); t.focus(); });

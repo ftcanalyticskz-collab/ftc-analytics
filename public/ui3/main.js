@@ -3,7 +3,6 @@ import { fav, paint, star } from './fav.js';
 const root = document.documentElement, page = root.dataset.page, season = root.dataset.season;
 const G = window.gsap, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
-if (G && window.ScrollTrigger) G.registerPlugin(window.ScrollTrigger);
 const move = G && !calm;
 /** A scene that cannot start (no WebGL, blocked CDN) removes itself. */
 const scene = (host, run) => run().catch((e) => { console.info('scene off:', host.id, e.message); host.remove(); });
@@ -19,8 +18,8 @@ addEventListener('click', carry, true);
 /* Phone: the sections sit under the thumb, and filters open on demand below the search. */
 const ico = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const dock = document.createElement('nav'); dock.className = 'dock'; dock.setAttribute('aria-label', 'Main');
-dock.innerHTML = [['rating', 'Rating', 'M5 20v-7M12 20V4M19 20v-11'], ['events', 'Events', 'M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4'], ['countries', 'Countries', 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18']]
-  .map(([k, name, d]) => `${k === 'countries' ? `<button type="button" class="dk-s" aria-label="Search teams and events">${ico('M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4.5 4.5')}<span>Search</span></button>` : ''}<a href="/en/${season}/${k === 'rating' ? 'rating#board' : k}"${page === k || (page === 'team' && k === 'rating') || (page === 'event' && k === 'events') ? ' aria-current="page"' : ''}>${ico(d)}<span>${name}</span></a>`).join('')
+dock.innerHTML = [['rating', 'Rating', 'M5 20v-7M12 20V4M19 20v-11'], ['events', 'Events', 'M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4'], ['news', 'News', 'M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2h-1M7.5 9h6M7.5 12.5h6M7.5 16h3.5'], ['countries', 'Countries', 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18']]
+  .map(([k, name, d]) => `<a href="/en/${season}/${k === 'rating' ? 'rating#board' : k}"${page === k || (page === 'team' && k === 'rating') || (page === 'event' && k === 'events') ? ' aria-current="page"' : ''}>${ico(d)}<span>${name}</span></a>`).join('')
   + `<a href="/en/${season}/favourites"${page === 'favourites' ? ' aria-current="page"' : ''}>${ico('M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8z')}<span>Favourites</span><i></i></a>`;
 if (season && $('.tab-f')) {
   document.body.append(dock);
@@ -52,22 +51,23 @@ $('.nv-b')?.addEventListener('click', (e) => { if (window.navigation ? window.na
   }
 }
 
-/* Phone search: it opens over the keyboard, results grow upwards from it. */
+/* Phone search: a button in the header opens the field in its place, results drop from it. */
 const box = $('#hfind'), field = $('#find-q');
 if (box && dock.isConnected) {
   box.insertAdjacentHTML('beforeend', '<button type="button" class="q-x">Close</button>');
   const kb = () => root.style.setProperty('--kb', `${Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)}px`);
   const q = (on) => { root.classList.toggle('q-on', on); if (on) { field.focus(); kb(); } else field.blur(); };
-  $('.dk-s', dock).addEventListener('click', () => q(true)); $('.q-x', box).addEventListener('click', () => q(false));
+  box.insertAdjacentHTML('beforebegin', `<button type="button" class="q-b" aria-label="Search teams and events">${ico('M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4.5 4.5')}</button>`);
+  $('.q-b').addEventListener('click', () => q(true)); $('.q-x', box).addEventListener('click', () => q(false));
   document.addEventListener('pointerdown', (e) => { if (root.classList.contains('q-on') && !box.contains(e.target)) q(false); });
-  field.addEventListener('keydown', (e) => { if (e.key === 'Escape') q(false); });
+  field.addEventListener('keydown', (e) => { if (e.key === 'Escape') { q(false); if (dock.offsetHeight) $('.q-b').focus(); } });
   visualViewport?.addEventListener('resize', kb); addEventListener('pageshow', () => q(false));
 }
 
 /* Touch screens: past the title, the title moves into the header. */
 {
   const h = $('main h1'), bt = $('.bt');
-  if (h && bt) { bt.textContent = page === 'rating' ? 'World ranking' : h.innerText.trim().replace(/\s+/g, ' '); new IntersectionObserver(([e]) => root.classList.toggle('t-up', !e.isIntersecting && e.boundingClientRect.top < 80), { rootMargin: '-64px 0px 0px' }).observe(h); }
+  if (h && bt) { bt.textContent = page === 'rating' ? 'World ranking' : h.textContent.trim().replace(/\s+/g, ' '); new IntersectionObserver(([e]) => root.classList.toggle('t-up', !e.isIntersecting && e.boundingClientRect.top < 80), { rootMargin: '-64px 0px 0px' }).observe(h); }
 }
 
 /* Back and forward, as far as this site goes. Browsers without the Navigation API get "back" only. */
@@ -139,7 +139,8 @@ function ink(row) {
   const bar = document.createElement('i'); bar.className = 'cc-ink'; row.append(bar);
   const put = () => { const b = $('[aria-selected="true"]', row); if (b) bar.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`; };
   new MutationObserver(put).observe(row, { subtree: true, attributes: true, attributeFilter: ['aria-selected', 'hidden'] });
-  new ResizeObserver(put).observe(row); put(); document.fonts?.ready.then(put);
+  // The observer calls once by itself, after the browser's own layout: asking earlier costs a phone a second one.
+  const ro = new ResizeObserver(put); for (const el of [row, ...$$('button', row)]) ro.observe(el);
 }
 
 document.getElementById('go-career')?.addEventListener('click', (e) => { const d = document.getElementById('career'), b = e.currentTarget; d.open = !d.open; b.setAttribute('aria-expanded', d.open); b.textContent = d.open ? 'Hide career' : 'Career'; });
@@ -255,7 +256,9 @@ if (['events', 'event', 'favourites', 'countries'].includes(page)) {
     host.className = `gnd g-rl${page === 'countries' ? ' late' : ''}`; if (pin) host.innerHTML = '<span aria-hidden="true"><i></i></span>'; if (pin) host.firstChild.append(d.city); $('main').prepend(host);
     let map = null; const show = () => { if (page !== 'event' && window.__ground) map?.set(window.__ground); }; addEventListener('ground', show);
     const build = () => import('./relief.js').then((m) => { $('svg', host)?.remove(); host.classList.remove('flat', 'on'); return m.relief(host, { to: d.co, code: d.c, pin }); }).then((r) => { map = r; show(); }).catch(() => host.remove());
-    build(); widened(build);
+    // On a phone the flat map is only a backdrop: it waits until the page itself is done.
+    if (wide.matches) build(); else (window.requestIdleCallback ?? setTimeout)(build);
+    widened(build);
   }
 }
 
@@ -263,7 +266,7 @@ if (page === 'rating') {
   /* "ranking" starts in alphabetical order and sorts itself into the word. */
   const acc = $('h1 .acc');
   // Measured with the real font: a late one keeps the plain word. A phone gets the short version.
-  const late = performance.now() + 1500, small = innerWidth <= 700;
+  const late = performance.now() + 1500, small = matchMedia('(max-width: 700px)').matches;
   if (move && acc) document.fonts.ready.then(() => { if (performance.now() > late) return;
     const word = acc.textContent; acc.closest('h1').setAttribute('aria-label', 'World ranking');
     acc.innerHTML = [...word].map((c) => `<span style="display:inline-block">${c}</span>`).join('');
@@ -285,7 +288,8 @@ if (page === 'rating') {
       if (old == null) G.fromTo(tr, { opacity: 0 }, { opacity: 1, duration: 0.35, clearProps: 'opacity' });
       else if (old !== y) G.fromTo(tr, { y: old - y }, { y: 0, duration: 0.55, ease: 'power3.inOut', clearProps: 'transform' });
     });
-    was = new Map([...now].map(([k, tr]) => [k, tr.offsetTop]));
+    // After the paint, when the places are known anyway.
+    requestAnimationFrame(() => setTimeout(() => { was = new Map([...now].map(([k, tr]) => [k, tr.offsetTop])); }));
   };
   const stars = () => { for (const c of $$('.team-cell', rows)) if (!$('.star', c)) { const a = $('a.nm', c), n = a?.getAttribute('href').match(/teams\/(\d+)/)?.[1]; if (n) c.insertAdjacentHTML('beforeend', star('team', n, a.textContent)); } paint(); };
   if (rows) { new MutationObserver(() => { flip(); stars(); }).observe(rows, { childList: true }); flip(); stars(); }
@@ -315,7 +319,7 @@ if (page === 'rating') {
     recs.insertAdjacentHTML('beforebegin', `<div class="p3-tabs" role="tablist" aria-label="Record">${KEY.map((k, i) => `<button type="button" role="tab" aria-selected="${!i}" data-i="${i}"><span>${k[1]}</span><b>&ndash;</b><em></em></button>`).join('')}</div><div class="p3" id="p3"></div>`);
     const bar = $('.p3-tabs'), host = $('#p3'); let cur = 0, api = null; ink(bar);
     const best = ([k]) => [...(window.__rec?.rows ?? [])].filter((r) => r[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 10), link = (r) => `/en/${season}/teams/${r.n}`;
-    const src = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
+    const src = (n, ext) => (ext ? `/team-logos/s/${n}.webp` : `/api/avatar/${n}`);
     const show = () => {
       if (!window.__rec?.full) return; const k = KEY[cur], l = best(k);
       if (api) api.show({ dp: k[2], list: l.map((r) => ({ n: r.n, m: r.m, g: r.lg, v: r[k[0]], href: link(r) })) });
@@ -330,7 +334,7 @@ if (page === 'rating') {
       $('b', b).textContent = t[k[0]].toFixed(k[2]); const u = document.createElement('small'); u.textContent = k[3]; $('b', b).append(u);
       const im = new Image(22, 22); im.alt = ''; im.src = src(t.n, t.lg); const nm = document.createElement('i'); nm.textContent = t.m; em.replaceChildren(im, nm); em.title = t[k[4]] || ''; }); show(); };
     bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cur = +b.dataset.i; $$('button', bar).forEach((x) => x.setAttribute('aria-selected', String(x === b))); show(); });
-    if (innerWidth <= 700) host.remove();
+    if (matchMedia('(max-width: 700px)').matches) host.remove();
     addEventListener('cc:rec', board); board();
     if (host.isConnected) new IntersectionObserver((es, o) => { if (!es.some((e) => e.isIntersecting)) return; o.disconnect(); scene(host, async () => { api = await (await import('./podium.js')).podium(host, src); show(); }).then(show); }).observe(host);
   }
@@ -351,7 +355,7 @@ if (page === 'team') {
   const vs = $('#vs-sec');
   if (vs) fetch(`/api/concept/${season}/teams`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((all) => {
     const me = all.find((t) => t.n === +vs.dataset.n), q = $('#vs-q'), out = $('.vs', vs), list = $('#vs-l'); if (!me) return;
-    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), logo = (t) => (t.lg ? `/team-logos/${t.n}.${t.lg}` : `/api/avatar/${t.n}`);
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), logo = (t) => (t.lg ? `/team-logos/s/${t.n}.webp` : `/api/avatar/${t.n}`);
     const who = (t, c) => `<a class="vs-t ${c}" href="/en/${season}/teams/${t.n}"><img src="${logo(t)}" alt="" width="40" height="40"><span><b>${esc(t.m)}</b><em>#${t.r} in the world</em></span></a>`;
     const show = (o) => {
       const wr = (t) => { const g = t.w + t.l + t.t; return g ? Math.round(t.w / g * 100) : null; };
@@ -398,7 +402,7 @@ if (page === 'countries') {
     const stand = () => import('./relief.js').then((m) => m.flagRelief(box, rows, send)).then((r) => { box.classList.add('d3'); for (const d of $$('.cy')) for (const [t, y] of [['pointerenter', true], ['pointerleave', false]]) d.addEventListener(t, () => r.lift(+d.dataset.i, y)); }).catch(() => {});
     if (wide.matches) { stand(); return; } widened(stand);
     // Countries light up from the most teams to the fewest.
-    if (move) G.from(rows.map((r) => $(`path[data-i="${r.i}"]`, map)).filter(Boolean), { opacity: 0, duration: 0.6, stagger: 0.05, ease: 'power2.out', clearProps: 'opacity' });
+    if (move && wide.matches) G.from(rows.map((r) => $(`path[data-i="${r.i}"]`, map)).filter(Boolean), { opacity: 0, duration: 0.6, stagger: 0.05, ease: 'power2.out', clearProps: 'opacity' });
     });
   }
 }
@@ -408,7 +412,7 @@ if (G && !calm && document.querySelector('.tp-o')) {
   const grow = { scaleX: 0, duration: .5, ease: 'expo.out', clearProps: 'transform' }, card = $$('.tp-now').find((e) => e.offsetParent), np = card && $('.np-m b', card);
   const tl = G.timeline({ defaults: { duration: .5, ease: 'expo.out', clearProps: 'transform,opacity' } });
   if (np) tl.from($$('dl > div, .np-w', card), { y: 14, opacity: 0, stagger: .06 }, .15);
-  if ($('.ts')) tl.from('.ts > div > *', { y: 14, opacity: 0, stagger: .02 }, .3);
+  if ($('.ts') && wide.matches) tl.from('.ts > div > *', { y: 14, opacity: 0, stagger: .02 }, .3);
   if (np) { const v = +np.textContent, o = { v: 0 }; G.to(o, { v, duration: .85, delay: .1, ease: 'power4.out', onUpdate: () => { np.textContent = o.v.toFixed(1); } }); }
   for (const d of $$('.fd')) d.addEventListener('toggle', () => {
     if (!d.open) return;

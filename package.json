@@ -27,7 +27,9 @@
     "audit:prod": "node scripts/audit.mjs https://celestial.org.kz",
     "brand-field": "node scripts/brand-field.mjs",
     "check:formulas": "node scripts/check-formulas.ts",
-    "check:epa": "node scripts/check-epa.ts"
+    "check:epa": "node scripts/check-epa.ts",
+    "check:video-clock": "node scripts/check-video-clock.ts",
+    "check:queue": "node scripts/check-queue.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.1.0",

@@ -1,6 +1,6 @@
 /* The world with every FTC country cut out of its own flag. Three uses: the
  * ground behind the front page, the flat map on Countries, one country behind a team. */
-import { atlas, calm } from './stage.js';
+import { atlas, calm, phone } from './stage.js';
 const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 let uid = 0;
@@ -25,10 +25,10 @@ export function groups(d) {
 }
 
 /** Paths of one country filled with its flag; the pattern goes into `defs`. */
-export const flagged = (defs, d, code) => groups(d).map((g) => {
+export const flagged = (defs, d, code, px = 480) => groups(d).map((g) => {
   const id = `fg${uid++}`, w = g.x1 - g.x0, h = g.y1 - g.y0, box = { x: g.x0, y: g.y0, width: w, height: h };
   const pat = svgEl('pattern', { id, patternUnits: 'userSpaceOnUse', ...box });
-  pat.append(svgEl('image', { href: `/flags/${code.toLowerCase()}-960.webp`, width: w, height: h, preserveAspectRatio: 'xMidYMid slice' })); defs.append(pat);
+  pat.append(svgEl('image', { href: `/flags/${code.toLowerCase()}-${px}.webp`, width: w, height: h, preserveAspectRatio: 'xMidYMid slice' })); defs.append(pat);
   const p = svgEl('path', { d: g.s, fill: `url(#${id})` }); p.box = g; return p;
 });
 
@@ -42,7 +42,7 @@ export async function worldGround(host, rows, pings) {
   land(svg, W, new Set(on.map((r) => atlas(r.name))));
   const gs = on.map((r) => { const g = svgEl('g'), ps = flagged(defs, W[atlas(r.name)], r.c); g.append(...ps); svg.append(g); const b = ps[0].box; at.set(r.c, [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]); return g; });
   host.append(svg); host.classList.add('on');
-  const G = window.gsap; if (!G || calm) return;
+  const G = window.gsap; if (!G || calm || phone()) return;
   // Countries light up from the one with the most teams to the one with the fewest.
   G.from(gs, { opacity: 0, duration: 0.7, stagger: 0.05, delay: 0.25, ease: 'power2.out' });
   // A ring on every country whose event was just scored, twice: an endless one redraws the whole map in every frame.
@@ -55,7 +55,7 @@ const PIN = [0.57, 0.62];
 export async function countryGround(host, name, code, { at = '', city = '' } = {}) {
   const W = await world(), d = W[atlas(name)]; if (!d) throw new Error('no outline for ' + name);
   const svg = svgEl('svg', { viewBox: '0 0 1000 440', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true' }), defs = svgEl('defs');
-  svg.append(defs); land(svg, W, new Set([atlas(name)])); const ps = flagged(defs, d, code); svg.append(...ps); host.append(svg); host.classList.add('on');
+  svg.append(defs); land(svg, W, new Set([atlas(name)])); const ps = flagged(defs, d, code, phone() ? 480 : 960); svg.append(...ps); host.append(svg); host.classList.add('on');
   // world.json: longitude -180..180 over 1000 units, latitude 84..-58 over 440.
   const [lon, lat] = at.split(',').map(Number), px = (lon + 180) / 0.36, py = (84 - lat) * 440 / 142;
   const b = ps[0].box, to = () => { const k = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1), h = Math.max((b.y1 - b.y0) * 1.25, (b.x1 - b.x0) * 1.5 / k, 22), w = h * k; return at ? `${px - w * PIN[0]} ${py - h * PIN[1]} ${w} ${h}` : `${(b.x0 + b.x1 - w) / 2} ${(b.y0 + b.y1 - h) / 2} ${w} ${h}`; };

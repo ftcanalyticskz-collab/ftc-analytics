@@ -62,7 +62,7 @@ const API_NOT_CACHEABLE = /^\/api\/(search|admin|pulse|scan|prefs|watchlist|uplo
 const CLOSED = /^\/api\/(logo-submission|upload-schedule)(\/|$)/;
 
 /** Страницы нового дизайна. */
-const NEW_PAGE = /^\/[a-z]{2}\/(\d{4}\/(rating|countries|favourites|events(\/[A-Za-z0-9-]+)?|teams\/\d+)|about|legal|terms|cookies)$/;
+const NEW_PAGE = /^\/[a-z]{2}\/(\d{4}\/(rating|countries|favourites|clock|news(\/[a-z0-9-]+)?|events(\/[A-Za-z0-9-]+)?|teams\/\d+)|about|legal|terms|cookies)$/;
 
 /** Куда переехал адрес удалённой страницы; незнакомый адрес возвращается как есть и получает 404. */
 function moved(path: string): string {

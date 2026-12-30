@@ -57,7 +57,7 @@ export interface ConceptData {
   top: ConceptTeam[];
   mt: ConceptMatch[];
   /** Наибольшее значение каждого столбца Top Matches: по нему длина полосы. */
-  mm: MatchMax | null;
+  mm: MatchMax | null; ms: MatchStats | null;
   rec: { wins: ConceptRecord[]; auto: ConceptRecord[]; avg: ConceptRecord[] };
   latest: { k: string; d: string; e: string; c: string | null; n: number; m: string; o: number; g: string | null }[];
   pulse: [string, number][];
@@ -116,7 +116,7 @@ const num = (v: unknown) => (typeof v === 'bigint' ? Number(v) : (v as number));
 export function getConceptData(season: number): Promise<ConceptData> {
   // Не успели досчитать места на Houston или прогресс -- держим такой ответ
   // 15 с, а не 5 минут, чтобы следующий заход получил полный.
-  return cached(`concept-4:${season}`, 300, () => build(season),
+  return cached(`concept-5:${season}`, 300, () => build(season),
     // Пустой ответ тоже держим коротко: чаще всего это база не ответила на
     // проверку, а не сезон без данных, -- и пустая главная висела 5 минут.
     (d) => (d.empty || !d.progress ? 15 : 300));
@@ -136,7 +136,7 @@ async function build(season: number): Promise<ConceptData> {
   const db = conceptDb();
   const blank: ConceptData = {
     season, empty: true, teams: 0, events: 0, alliances: 0, asOf: null, houston: null, progress: null,
-    top: [], mt: [], mm: null, rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
+    top: [], mt: [], mm: null, ms: null, rec: { wins: [], auto: [], avg: [] }, latest: [], pulse: [], countries: [], leader: null,
   };
   if (!db) return blank;
   const q = <T = Row>(sql: string, ...args: unknown[]) => slot(() => db.$queryRawUnsafe<T[]>(sql, ...args));
@@ -224,7 +224,7 @@ async function build(season: number): Promise<ConceptData> {
     houston,
     progress,
     top: teamRows,
-    mt: matches.rows, mm: matches.max,
+    mt: matches.rows, mm: matches.max, ms: matches.stats,
     rec: { wins: rec(wins, (v) => String(v)), auto: rec(auto, (v) => v.toFixed(1)), avg: rec(avg, (v) => v.toFixed(1)) },
     latest: latest.map((e) => {
       const [, mo, d] = String(e.eventEnd).split('-');
@@ -328,6 +328,8 @@ const MATCH_COL = {
 } as const;
 export type MatchSort = keyof typeof MATCH_COL;
 export type MatchMax = Record<MatchSort, number>;
+/** The season in figures: matches, then the average and the middle score, Auto and TeleOp of an alliance, all without penalties, and the percent of scores that hold penalty points. */
+export interface MatchStats { n: number; avg: number; mid: number; au: number; te: number; pen: number }
 export const isMatchSort = (x: string): x is MatchSort => Object.hasOwn(MATCH_COL, x);
 const MATCH_MAX = (Object.entries(MATCH_COL)).map(([k, e]) => `MAX(${e}) "${k}"`).join(', ');
 /** Второй альянс того же матча -- к строке m. */
@@ -345,6 +347,16 @@ const WITH_OTHER = 'm.*, o."npPoints" opp, o.teams oteams, o."autoPoints" oau, o
 const FOULS = (by: MatchSort) => (by === 'tot' ? ` AND m."totalPoints" <> m."npPoints"` : by === 'np' ? ` AND COALESCE(m."totalPoints", m."npPoints") = m."npPoints"
           AND NOT EXISTS (SELECT 1 FROM season_match_stats f WHERE f.season = m.season AND f."eventCode" = m."eventCode" AND f."totalPoints" <> f."npPoints"
             AND f."matchKey" = regexp_replace(m."matchKey", ':[a-z]+$', '') || CASE m.alliance WHEN 'red' THEN ':blue' ELSE ':red' END)` : ` AND m."npPoints" >= COALESCE(m."autoPoints", 0)`);
+
+/** Alliances of one team, newest first; one alliance by its event and key with the side; or the highest scores at some events. */
+export async function findMatches(season: number, by: { team: number } | { ec: string; key: string } | { events: string[] }): Promise<ConceptMatch[]> {
+  const db = conceptDb();
+  if (!db) return [];
+  const [where, args]: [string, unknown[]] = 'events' in by ? ['m."eventCode" = ANY($2)', [by.events]] : 'team' in by ? ['m.teams::jsonb @> $2::jsonb', [JSON.stringify([{ number: by.team }])]] : ['m."eventCode" = $2 AND m."matchKey" = $3', [by.ec, by.key]];
+  const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
+    `SELECT ${WITH_OTHER} FROM season_match_stats m ${OTHER_SIDE} WHERE m.season = $1 AND m."npPoints" >= 0 AND ${where} ORDER BY ${'events' in by ? 'm."npPoints" DESC, m."eventCode", m."matchKey" LIMIT 80' : 'm.date DESC, m.level, m.series DESC, m."matchNumber" DESC LIMIT 120'}`, season, ...args));
+  return rows.map(toMatch);
+}
 
 /** Where every team is from: the state or province in the USA and Canada, the country elsewhere. */
 const TEAM_REGION = `SELECT DISTINCT ON ("teamNumber") "teamNumber" n, country rc, CASE WHEN country IN ('USA', 'Canada') THEN COALESCE(state, '') ELSE '' END rs
@@ -368,12 +380,12 @@ export function getRegionMatches(season: number, by: MatchSort = 'np'): Promise<
 }
 
 /** Every time a region beat its own best score without penalties, the latest first; `was` is the score it beat. One a day per region, the highest. */
-export function getNewRecords(season: number): Promise<(ConceptMatch & { rc: string; rs: string; was: number })[]> {
-  return cached(`concept-mnew:${season}`, 900, async () => {
+export function getNewRecords(season: number, byState = true): Promise<(ConceptMatch & { rc: string; rs: string; was: number })[]> {
+  return cached(`concept-mnew:${season}${byState ? '' : ':country'}`, 900, async () => {
     const db = conceptDb();
     if (!db) return [];
     const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
-      `WITH t AS (${TEAM_REGION}),
+      `WITH t AS (${byState ? TEAM_REGION : TEAM_REGION.replace(/CASE WHEN .* END rs/, "'' rs")}),
        day AS (SELECT DISTINCT ON (t.rc, t.rs, m.date) m.*, t.rc, t.rs
                  FROM season_match_stats m CROSS JOIN LATERAL jsonb_array_elements(m.teams::jsonb) x JOIN t ON t.n = (x->>'number')::int
                 WHERE m.season = $1 AND m."npPoints" >= 0${FOULS('np')}
@@ -384,26 +396,67 @@ export function getNewRecords(season: number): Promise<(ConceptMatch & { rc: str
   }, (r) => (r.length ? 900 : 60));
 }
 
+/** The best alliance of every day without penalties, the earliest day first: the world record is its running maximum. */
+export async function getDayBests(season: number): Promise<ConceptMatch[]> {
+  const db = conceptDb(); if (!db) return [];
+  const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
+    `WITH day AS (SELECT DISTINCT ON (m.date) m.* FROM season_match_stats m WHERE m.season = $1 AND m.date IS NOT NULL AND m."npPoints" >= 0${FOULS('np')} ORDER BY m.date, m."npPoints" DESC, m."eventCode", m."matchKey")
+     SELECT ${WITH_OTHER} FROM day m ${OTHER_SIDE} ORDER BY m.date`, season));
+  return rows.map(toMatch);
+}
+
+/** The winning side of the last playoff match of these events, with the event's size and best score without penalties. */
+export async function getEventFinals(season: number, codes: string[]): Promise<(ConceptMatch & { teams: number; matches: number; best: ConceptMatch | null })[]> {
+  const db = conceptDb(); if (!db) return [];
+  const last = await slot(() => db.$queryRawUnsafe<Row[]>(
+    `WITH f AS (SELECT DISTINCT ON (m."eventCode") m.* FROM season_match_stats m WHERE m.season = $1 AND m."eventCode" = ANY($2) AND m.level = 'playoff' AND m.date IS NOT NULL ORDER BY m."eventCode", m.series DESC, m."matchNumber" DESC, m."totalPoints" DESC)
+     SELECT ${WITH_OTHER} FROM f m ${OTHER_SIDE}`, season, codes));
+  if (!last.length) return [];
+  const [size, best] = await Promise.all([
+    slot(() => db.$queryRawUnsafe<Row[]>(`SELECT m."eventCode" ec, COUNT(DISTINCT regexp_replace(m."matchKey", ':[a-z]+$', '')) n, COUNT(DISTINCT x->>'number') t FROM season_match_stats m CROSS JOIN LATERAL jsonb_array_elements(m.teams::jsonb) x WHERE m.season = $1 AND m."eventCode" = ANY($2) GROUP BY 1`, season, codes)),
+    slot(() => db.$queryRawUnsafe<Row[]>(`SELECT DISTINCT ON (m."eventCode") m.* FROM season_match_stats m WHERE m.season = $1 AND m."eventCode" = ANY($2) AND m."npPoints" >= 0${FOULS('np')} ORDER BY m."eventCode", m."npPoints" DESC, m."matchKey"`, season, codes)),
+  ]);
+  const by = new Map(size.map((r) => [String(r.ec), r])), top = new Map(best.map((r) => [String(r.eventCode), toMatch(r)]));
+  return last.map((r) => { const m = toMatch(r), z = by.get(m.ec); return { ...m, teams: num(z?.t ?? 0), matches: num(z?.n ?? 0), best: top.get(m.ec) ?? null }; });
+}
+
+/** Events that had playoffs, the latest first. */
+export async function getPlayoffEvents(season: number): Promise<string[]> {
+  const db = conceptDb(); if (!db) return [];
+  return (await slot(() => db.$queryRawUnsafe<Row[]>(`SELECT "eventCode" ec FROM season_match_stats WHERE season = $1 AND level = 'playoff' AND date IS NOT NULL GROUP BY 1 ORDER BY MAX(date) DESC, 1`, season))).map((r) => String(r.ec));
+}
+
+/** What was played every day: events that ended that day, matches, and the points of all alliances without penalties. */
+export async function getSeasonDays(season: number): Promise<{ d: string; ends: number; n: number; sum: number; rows: number }[]> {
+  const db = conceptDb(); if (!db) return [];
+  const rows = await slot(() => db.$queryRawUnsafe<Row[]>(
+    `WITH e AS (SELECT "eventCode", MAX(date) d, COUNT(*) rows, SUM("npPoints") sum FROM season_match_stats WHERE season = $1 AND date IS NOT NULL AND "npPoints" >= 0 GROUP BY 1)
+     SELECT d, COUNT(*) ends, SUM(rows) rows, SUM(sum) sum FROM e GROUP BY 1 ORDER BY 1`, season));
+  return rows.map((r) => ({ d: String(r.d), ends: num(r.ends), rows: Number(r.rows), n: Math.round(Number(r.rows) / 2), sum: Number(r.sum) }));
+}
+
 /** Страница лучших альянсов сезона, по 10, с тем, кого они обыграли. */
-export function getConceptMatches(season: number, page: number, country = '', by: MatchSort = 'np', size: 10 | 100 = 10): Promise<{ rows: ConceptMatch[]; total: number; max: MatchMax | null }> {
+export function getConceptMatches(season: number, page: number, country = '', by: MatchSort = 'np', size: 10 | 100 = 10): Promise<{ rows: ConceptMatch[]; total: number; max: MatchMax | null; stats: MatchStats | null }> {
   const col = MATCH_COL[by];
-  return cached(`concept-mt-4:${season}:${page}:${country}:${by}:${size}`, 300, async () => {
+  return cached(`concept-mt-5:${season}:${page}:${country}:${by}:${size}`, 300, async () => {
     const db = conceptDb();
-    if (!db) return { rows: [], total: 0, max: null };
+    if (!db) return { rows: [], total: 0, max: null, stats: null };
     // Фильтр по стране: альянс, в котором есть команда этой страны.
     const where = country ? ` AND teams::jsonb @> $3::jsonb` : '';
     const extra = country ? [JSON.stringify([{ country }])] : [];
     // Число и максимумы одни для любой сортировки и страницы: считаем раз, рядом со строками.
-    const totals = cached(`concept-mt-max:${season}:${country}`, 300, () => slot(() => db.$queryRawUnsafe<Row[]>(
-      `SELECT COUNT(*) n, ${MATCH_MAX} FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0${where.replace('$3', '$2')}`, season, ...extra)));
+    const totals = cached(`concept-mt-max-2:${season}:${country}`, 300, () => slot(() => db.$queryRawUnsafe<Row[]>(
+      `SELECT COUNT(*) n, ${MATCH_MAX}, COUNT(DISTINCT "eventCode" || regexp_replace("matchKey", ':[a-z]+$', '')) played, ${['AVG("npPoints")', 'percentile_cont(.5) WITHIN GROUP (ORDER BY "npPoints")', 'AVG(COALESCE("autoPoints", 0))', '100.0 * COUNT(*) FILTER (WHERE "totalPoints" <> "npPoints") / NULLIF(COUNT(*), 0)'].map((x, i) => `(${x})::float s${i}`).join(', ')}
+         FROM season_match_stats WHERE season = $1 AND "npPoints" >= 0${where.replace('$3', '$2')}`, season, ...extra)));
     const [[total], rows] = await Promise.all([totals, slot(() => db.$queryRawUnsafe<Row[]>(
       `SELECT ${WITH_OTHER} FROM (
          SELECT *, ${col} sortv FROM season_match_stats m WHERE season = $1 AND "npPoints" >= 0${where}${FOULS(by)}
           ORDER BY sortv DESC NULLS LAST, "npPoints" DESC, "eventCode", "matchKey" LIMIT ${size} OFFSET $2) m
        ${OTHER_SIDE}
        ORDER BY m.sortv DESC NULLS LAST, m."npPoints" DESC, m."eventCode", m."matchKey"`, season, (Math.max(1, page) - 1) * size, ...extra))]);
-    const max = Object.fromEntries(Object.keys(MATCH_COL).map((k) => [k, num(total?.[k] ?? 0)])) as MatchMax;
-    return { rows: rows.map(toMatch), total: num(total?.n ?? 0), max };
+    const max = Object.fromEntries(Object.keys(MATCH_COL).map((k) => [k, num(total?.[k] ?? 0)])) as MatchMax, r1 = (v: unknown) => Math.round(Number(v) * 10) / 10;
+    const stats = num(total?.n ?? 0) ? { n: num(total.played), avg: r1(total.s0), mid: Math.round(Number(total.s1)), au: r1(total.s2), te: r1(Number(total.s0) - Number(total.s2)), pen: Math.round(Number(total.s3)) } : null;
+    return { rows: rows.map(toMatch), total: num(total?.n ?? 0), max, stats };
   }, (r) => (r.rows.length ? 300 : 15));
 }
 

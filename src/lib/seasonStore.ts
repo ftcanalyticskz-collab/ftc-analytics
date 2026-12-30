@@ -111,7 +111,7 @@ function invalidateSeasonCaches(season: number): void {
   }
   cacheInvalidate('recap:');
   // Records, events and teams build fast: drop them, so nobody is shown a beaten record. The world tables are slow and are renewed behind the visitor's back.
-  for (const key of ['mreg-4', 'mnew', 'mt-4', 'mt-max', 'ed', 'team-6']) cacheInvalidate(`concept-${key}:${season}`);
+  for (const key of ['mreg-4', 'mnew', 'mt-5', 'mt-max-2', 'ed', 'team-6']) cacheInvalidate(`concept-${key}:${season}`);
   cacheExpire(new RegExp(`^concept-[\\w-]+:${season}\\b|^concept-(ranks|career)`));
 }
 

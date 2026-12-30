@@ -25,6 +25,7 @@ export interface SeasonEvent {
   city: string | null;
   state: string | null;
   country: string | null;
+  timezone: string | null;
   /** Официальный код региона FIRST: `KZ`, `USTX`, `CAON`. */
   region: string | null;
   /** Derived from the dates, not from a provider flag the search omits. */
@@ -142,6 +143,7 @@ export async function loadSeasonEvents(season: number): Promise<SeasonEvent[]> {
           city: event.city,
           state: event.stateprov,
           country: event.country,
+          timezone: event.timezone,
           region: event.regionCode,
           activity,
           stream: event.liveStreamUrl,

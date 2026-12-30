@@ -1,6 +1,7 @@
 import { getEventQuotas, getWorldsQuotas, type WorldsQuota } from './worldsQuota';
 import { awardBanner } from './awardBanner';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { UI, conceptify } from './conceptCopy';
 import { join } from 'node:path';
 import cityCoords from './cityCoords.json';
 import { loadSeasonEvents } from './eventList';
@@ -17,9 +18,11 @@ import { countryCode } from './flags';
 import { getEventOverride } from './adminStore';
 import { getAwards, getLeague } from './providers/ftcEvents';
 import { getConceptCountries, getConceptData, getConceptTeam, getEventDetail, logoExt, type ConceptData } from './conceptData';
-import { CURRENT_SEASON, SEASONS, seasonInfo } from './seasons';
+import { CURRENT_SEASON, SEASONS, isKnownSeason, seasonInfo } from './seasons';
 import { weekOf } from './seasonWeeks';
 import type { MatchRecord } from './types';
+import { utcMs, youtubeId } from './videoClock';
+import { getNews, newsCountries, type NewsItem } from './news';
 
 /**
  * Главная страница сайта: шаблон концепта (`src/concept/template.html`),
@@ -43,7 +46,9 @@ const longDate = (iso: string | null) => {
   const [y, m, d] = iso.split('-');
   return `${+d} ${MONTHS[+m - 1]} ${y}`;
 };
-const logo = (n: number, ext: string | null) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
+/** A team's logo: a 96 px copy for lists (`scripts/small-logos.mjs`), the original where it stands large. */
+const logo = (n: number, ext: string | null) => (ext ? `/team-logos/s/${n}.webp` : `/api/avatar/${n}`);
+const logoBig = (n: number, ext: string | null) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
 
 // В разработке шаблон перечитывается, чтобы правка была видна сразу.
 function load() {
@@ -68,7 +73,7 @@ export const PAGE_HEADERS: Record<string, string> = {
     // The event stream window: YouTube without cookies and Twitch, nothing else may be framed.
     'frame-src https://www.youtube-nocookie.com https://player.twitch.tv',
     "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.172.0/ https://cdn.jsdelivr.net/npm/gsap@3.12.5/",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src 'self' 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob:",
     "connect-src 'self' blob: https://cdn.jsdelivr.net/npm/three@0.172.0/",
@@ -178,7 +183,7 @@ function leadCard(D: ConceptData): string {
   const shot = D.leader?.photo
     ? `<img src="${D.leader.photo}" alt="Team ${t.n}'s robot" width="1440" height="1440">`
     // Фото нет -- крупно эмблема команды, а не чужой робот.
-    : `<img src="${logo(t.n, t.lg)}" alt="${esc(t.m)} team logo" width="240" height="240" style="object-fit:contain;padding:18%;background:rgba(255,255,255,.04)">`;
+    : `<img src="${logoBig(t.n, t.lg)}" alt="${esc(t.m)} team logo" width="240" height="240" style="object-fit:contain;padding:18%;background:rgba(255,255,255,.04)">`;
   const igIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"></rect><circle cx="12" cy="12" r="4.2"></circle><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"></circle></svg>';
   const ig = D.leader?.instagram
     ? `<a class="ig" href="${esc(D.leader.instagram)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t.m)} on Instagram">${igIcon}</a>`
@@ -260,8 +265,7 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.
 export const streamEmbed = (raw: string | null | undefined): { url: string; src: string | null; site: string } | null => {
   let u: URL; try { u = new URL(raw ?? ''); } catch { return null; }
   if (!/^https?:$/.test(u.protocol)) return null;
-  const host = u.hostname.replace(/^(www|m)\./, ''), yt = /^(youtube\.com|youtu\.be)$/.test(host), tw = host === 'twitch.tv';
-  const id = yt ? (/^\/(?:live|embed|shorts)\/([\w-]{11})$/.exec(u.pathname)?.[1] ?? /^[\w-]{11}$/.exec(u.searchParams.get('v') ?? '')?.[0] ?? (host === 'youtu.be' ? /^\/([\w-]{11})$/.exec(u.pathname)?.[1] : null)) : null;
+  const host = u.hostname.replace(/^(www|m)\./, ''), yt = /^(youtube\.com|youtu\.be)$/.test(host), tw = host === 'twitch.tv', id = youtubeId(raw);
   const vid = /^\/videos\/(\d+)/.exec(u.pathname)?.[1], ch = /^\/(\w+)\/?$/.exec(u.pathname)?.[1];
   const src = id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1` : tw && (vid || ch) ? `https://player.twitch.tv/?${vid ? `video=${vid}` : `channel=${ch}`}&parent={host}` : null;
   return { url: u.href, src, site: yt ? 'YouTube' : tw ? 'Twitch' : host };
@@ -319,7 +323,7 @@ export async function renderEvents(season: number): Promise<string> {
       ${live.length ? `<div id="ev-live"><div class="lv-h"><h2>Today</h2></div><div class="lv">${live.slice(0, 2).map(() => '<a aria-hidden="true"><b class="lv-n">&nbsp;</b><span class="er-l">&nbsp;</span><div></div></a>').join('')}</div></div>` : '<div id="ev-live" hidden></div>'}
       <div class="ev-bar"><div class="ev-tabs ic" id="ev-tabs" role="tablist" aria-label="Events by state">${([['live', 'Today'], ['next', 'Upcoming'], ['done', 'Finished'], ['top', 'Ranking'], ['ch', '<span class="lg">Championships</span><span class="sm">Champs</span>'], ['all', 'All']] as const).map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-controls="ev-list" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TAB_ICON[k]}"/></svg><span>${l}</span><b></b></button>`).join('')}</div></div>
       <div class="ev-f" id="ev-f" role="group" aria-label="Filters">
-        ${sel('ev-co', 'Country')}${sel('ev-st', 'State or region')}${sel('ev-w', 'Week')}<button class="dd" id="ev-ty" type="button" aria-haspopup="dialog"></button>
+        ${sel('ev-co', 'Country')}${sel('ev-st', 'State or region').replace('class="fsel"', 'class="fsel" hidden')}${sel('ev-w', 'Week')}<button class="dd" id="ev-ty" type="button" aria-haspopup="dialog"></button>
         <button class="ev-tg" id="ev-fv" type="button" aria-pressed="false">Favourites <b>0</b></button>
         <button class="fclear" id="ev-clear" type="button" hidden>Clear filters</button>
       </div>
@@ -336,7 +340,7 @@ export async function renderEvents(season: number): Promise<string> {
     </section>` : `<section class="wrap evp"><h1>Events</h1><p class="lede">${list ? 'FIRST has not published events for this season.' : 'The FIRST event list is not answering. Reload the page in a minute.'}</p></section>`;
   return `${head}<main id="main">${body}${footer}</main>
 ${shared}
-${rows.length ? '<script type="module" src="/ui3/events.js"></script>' : ''}
+${rows.length ? `<script type="module" src="${UI}/events.js"></script>` : ''}
 </body>
 </html>`;
 }
@@ -354,9 +358,146 @@ export function renderFavourites(season: number): string {
       <noscript><p class="lede">Favourites are kept in the browser and need JavaScript.</p></noscript>
     </section>${t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0]}</main>
 ${t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0]}
-<script type="module" src="/ui3/favourites.js"></script>
+<script type="module" src="${UI}/favourites.js"></script>
 </body>
 </html>`;
+}
+
+/** A wrong address: the usual page with its menu and search, not a bare line of text. */
+export function missing(season: number, what: string): Response {
+  load();
+  const year = isKnownSeason(season) ? season : CURRENT_SEASON;
+  const fill: Record<string, string> = { TITLE: `${esc(what)} — FTC Analytics`, DESC: 'This address leads nowhere.', PICK: pick(year, 'rating'), SEASON: String(year) };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '').replace('</head>', '<meta name="robots" content="noindex"></head>');
+  const html = `${t.slice(0, t.indexOf('<main id="main">'))}<main id="main"><section class="wrap fp"><h1><span class="ln"><span>${esc(what)}</span></span></h1>
+      <p class="lede">The number or the link may be wrong, or the season is a different one. Try the search, or go to the <a href="/en/${year}/rating" style="color:inherit">rating</a> or the <a href="/en/${year}/events" style="color:inherit">events</a>.</p></section>${t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0]}</main>
+${t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0]}
+</body>
+</html>`;
+  return new Response(conceptify(html, 'doc'), { status: 404, headers: { ...PAGE_HEADERS, 'Cache-Control': 'no-store' } });
+}
+
+/** Match Analysis, two matches on one clock: the frame only; the matches and the players come in the browser, nothing is asked from YouTube before the click. */
+export function renderClock(season: number): string {
+  load();
+  const fill: Record<string, string> = { TITLE: 'Match Analysis — FTC Analytics', DESC: 'Two FIRST Tech Challenge matches side by side on one match clock. See where the points are won.', PICK: pick(season, 'clock'), SEASON: String(season) };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  return `${t.slice(0, t.indexOf('<main id="main">'))}<main id="main"><link rel="stylesheet" href="${UI}/clock.css"><section class="wrap sk">
+      <div class="sk-top"><div><h1><span class="ln"><span>Match Analysis</span></span></h1><p>Two matches start on the same second. Watch where the points are won.</p></div><div class="sk-clk"><b id="sk-clk">2:30</b><span id="sk-ph">Auto</span></div></div>
+      <div class="sk-duo"><article id="sk-A"></article><article id="sk-B"></article></div>
+      <div class="sk-ctl"><button id="sk-play" type="button" disabled>Play both</button><button type="button" data-j="-10" aria-label="Back 10 seconds">-10 s</button><button type="button" data-j="10" aria-label="Forward 10 seconds">+10 s</button><button id="sk-link" type="button">Copy link</button></div>
+      <div class="sk-trk" id="sk-trk" role="slider" tabindex="0" aria-label="Match time" aria-valuemin="0"></div><p id="sk-msg" role="status">Loading matches&hellip;</p>
+      <details class="sk-sync"><summary>Videos out of step?</summary><div id="sk-sync"></div></details>
+      <div id="sk-gap" hidden><h2>Where the gap is</h2><p id="sk-say"></p><ul class="sk-cmp" id="sk-cmp"></ul></div>
+      <div class="sk-pick"><div class="sk-ph"><h2 id="sk-pt">Best matches with video</h2><form id="sk-f" role="search"><label for="sk-q">Find a match</label><input id="sk-q" type="search" maxlength="60" placeholder="Team or event" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sk-r" aria-autocomplete="list"><ul id="sk-r" role="listbox" aria-label="Teams and events" hidden></ul></form></div><div class="sk-on" id="sk-on" hidden></div><ul class="sk-li" id="sk-li"></ul><button id="sk-more" type="button" hidden>Show more</button></div>
+      <noscript><p class="lede">This page plays video and needs JavaScript.</p></noscript>
+    </section>${t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0]}</main>
+${t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0]}
+<script type="module" src="${UI}/clock.js"></script>
+</body>
+</html>`;
+}
+
+const flagFiles = new Map<string, boolean>();
+const hasFlag = (c?: string) => { if (!c) return false; if (!flagFiles.has(c)) flagFiles.set(c, existsSync(join(process.cwd(), 'public', 'flags', `${c}-960.webp`))); return flagFiles.get(c)!; };
+/** The picture of a story is its result: the scoreboard of the match, or the figure itself. */
+function newsArt(x: NewsItem, big = false): string {
+  const faces = (tm: { n: number; g: string | null }[]) => `<span class="nw-lg">${tm.slice(0, 3).map((t) => `<img src="${(big ? logoBig : logo)(t.n, t.g)}" alt="" width="${big ? 72 : 32}" height="${big ? 72 : 32}" loading="lazy">`).join('')}</span>`;
+  const m = x.match;
+  if (x.kind === 'result' && m?.o) {
+    const side = (red: boolean) => { const mine = (m.side === 'red') === red, a = mine ? m : m.o!; return `<span class="${red ? 'r' : 'b'}${mine ? ' won' : ''}">${faces(a.tm)}<b>${a.tot}</b></span>`; };
+    return `<span class="nw-art sc" aria-hidden="true">${side(true)}${side(false)}</span>`;
+  }
+  // An update shows the page it is about: a real shot of it.
+  if (x.kind === 'update') return `<span class="nw-art fr"><img src="/ui3/n/${x.id}-480.webp" alt="" width="480" height="270" loading="lazy"></span>`;
+  // A record carries the flag of the country that holds it.
+  if (x.kind === 'record' && hasFlag(x.cs[0])) return `<span class="nw-art fl${x.big?.gold ? ' gold' : ''}" aria-hidden="true"><img class="${x.cs[0]}" src="/flags/${x.cs[0]}-${big ? 960 : 480}.webp" alt="" width="960" height="640" loading="lazy"><span>${faces(x.win)}<b>${esc(x.big?.v)}</b></span></span>`;
+  return `<span class="nw-art${x.big?.gold ? ' gold' : ''}${x.kind === 'week' ? ' wk' : ''}" aria-hidden="true">${x.win.length && x.kind !== 'week' ? faces(x.win) : ''}${x.big ? `<b>${esc(x.big.v)}</b>${big || x.kind === 'week' ? `<small>${esc(x.big.l)}</small>` : ''}` : '<small>Winning alliance</small>'}</span>`;
+}
+/** Original frames of the final board, given by hand: `<event>-<match key>.webp`, 1600 by 900. A record without one keeps the drawn picture. */
+const FRAMES = new Set(['USORSFM2-qualification-0-8']);
+const newsFrame = (x: NewsItem, sizes = '(max-width: 760px) 100vw, 860px') => { const f = x.match ? `${x.match.ec}-${x.match.key.replaceAll(':', '-')}` : ''; return x.kind === 'record' && FRAMES.has(f) ? `<span class="nw-art fr"><img src="/ui3/n/${f}.webp" srcset="/ui3/n/${f}-480.webp 480w, /ui3/n/${f}.webp 1600w" sizes="${sizes}" alt="Final board: ${esc(x.match!.no)}, ${esc(x.ev ?? '')}" width="1600" height="900"></span>` : null; };
+const newsTags = (x: NewsItem) => [x.kind === 'result' ? 'results' : x.kind === 'record' ? 'records' : x.kind === 'update' ? 'updates' : 'weeks', x.awards.some((a) => /^Inspire/.test(a.name)) ? 'awards' : ''].filter(Boolean).join(' ');
+const newsLabel = (x: NewsItem) => `<span class="nw-k${x.big?.gold ? ' gold' : ''}">${x.cs[0] ? `<img src="/flags/${x.cs[0]}-40.png" alt="" width="20" height="14" loading="lazy">` : ''}${esc(x.kind === 'result' ? 'Result' : x.kind === 'week' ? 'Week' : x.kind === 'update' ? 'Site update' : x.big?.l)}${x.place ? `<i>${esc(x.place)}</i>` : ''}</span>`;
+/** The countries a story is filed under: where it was played or whose best it is. A partner from abroad does not move it; a world record is news in every country of its teams. */
+const newsLands = (x: NewsItem) => (x.big?.gold ? x.cs : x.cs.slice(0, 1));
+/** What the search on the News page looks through besides the headline. */
+const newsData = (x: NewsItem) => `data-k="${newsTags(x)}" data-c="${newsLands(x).join(' ')}" data-q="${esc([x.ev, x.code, x.place, ...[...x.win, ...x.awards, ...(x.match?.o?.tm ?? [])].map((t) => `${t.n} ${t.m}`)].filter(Boolean).join(' ').toLowerCase())}"`;
+/** In the list the day stands above its stories, elsewhere on the card. */
+const newsCard = (season: number, x: NewsItem, dated = true) => `<li ${newsData(x)}${x.local ? ' data-l' : ''}><a href="/en/${season}/news/${x.id}">${newsFrame(x, '(max-width: 760px) 120px, 380px') ?? newsArt(x)}<span class="nw-t">${newsLabel(x)}<h3>${esc(x.title)}</h3><span>${esc(x.dek)}</span>${dated ? `<time datetime="${x.d}">${longDate(x.d)}</time>` : ''}</span></a></li>`;
+function newsShell(season: number, title: string, desc: string, body: string): string {
+  load();
+  const fill: Record<string, string> = { TITLE: esc(title), DESC: esc(desc), PICK: pick(season, 'news'), SEASON: String(season) };
+  const t = template!.replace(/\{\{([A-Z]+)\}\}/g, (_, k: string) => fill[k] ?? '');
+  return `${t.slice(0, t.indexOf('<main id="main">'))}<main id="main"><link rel="stylesheet" href="${UI}/news.css">${body}${t.match(/<!--FOOTER-->[\s\S]*?<!--\/FOOTER-->/)![0]}</main>
+${t.match(/<!--SHARED-->[\s\S]*?<!--\/SHARED-->/)![0]}
+<script type="module" src="${UI}/news.js"></script>
+</body>
+</html>`;
+}
+
+/** The world record leads for three weeks, then the latest story does. */
+function leadStory(all: NewsItem[]): NewsItem {
+  const last = all.find((x) => !x.local) ?? all[0], fresh = new Date(Date.parse(last.d) - 21 * 86400000).toISOString().slice(0, 10);
+  return all.find((x) => x.big?.gold && x.d >= fresh) ?? last;
+}
+
+/** News: the season's biggest recent story large, the rest in two columns. */
+export async function renderNews(season: number): Promise<string> {
+  const [all, lead, countries, events] = await Promise.all([getNews(season).catch(() => null), newsCountries(season).catch(() => []), getConceptCountries(season).catch(() => []), loadSeasonEvents(season).catch(() => [])]), info = seasonInfo(season);
+  const title = `FTC news, ${info.game} ${info.years} — FTC Analytics`, desc = `Winners, records and finished weeks of the FIRST Tech Challenge season ${info.years}, written from official results.`;
+  if (!all?.length) return newsShell(season, title, desc, `<section class="wrap nw"><h1>News</h1><p class="lede">${all ? 'This season has no results yet.' : 'The news did not load. Reload the page in a minute.'}</p></section>`);
+  const top = leadStory(all), rest = all.filter((x) => x !== top);
+  const tabs = ([['', 'All'], ['results', 'Results'], ['records', 'Records'], ['awards', 'Awards'], ['updates', 'Updates']] as const).filter(([k]) => !k || all.some((x) => newsTags(x).split(' ').includes(k)));
+  const days = new Map<string, NewsItem[]>(); for (const x of rest) days.set(x.d, [...(days.get(x.d) ?? []), x]);
+  // The countries with news: the ten largest first, the rest by name.
+  const big = new Set(lead.map((c) => c.c)), land = countries.flatMap((c) => (c.c && all.some((x) => newsLands(x).includes(c.c!.toLowerCase())) ? [{ c: c.c.toLowerCase(), name: c.name }] : []));
+  const lands = [...land.filter((c) => big.has(c.c)), ...land.filter((c) => !big.has(c.c)).sort((a, b) => a.name.localeCompare(b.name))];
+  // What comes next: the nearest events of the world, and of every country in the filter.
+  const today = new Date().toISOString().slice(0, 10), took = new Map<string, number>();
+  const next = events.filter((e) => e.start && e.start > today && eventAdvances(e.type)).sort((a, b) => a.start!.localeCompare(b.start!) || a.name.localeCompare(b.name))
+    .map((e) => ({ e, c: countryCode(e.country)?.toLowerCase() ?? '' })).filter(({ c }, i) => { const n = took.get(c) ?? 0; took.set(c, n + 1); return i < 5 || (n < 5 && land.some((l) => l.c === c)); });
+  const run = all.filter((x) => x.big?.gold).slice(0, 5);
+  return newsShell(season, title, desc, `<section class="wrap nw">
+      <div class="nw-head"><h1><span class="ln"><span>News</span></span></h1>
+        <label class="nw-q"><span>Find news</span><input id="nw-q" type="search" maxlength="60" placeholder="Team or event" autocomplete="off" spellcheck="false"></label>
+        <label class="fsel nw-co"><span>Country</span><select id="nw-co" aria-label="Country"><option value="">World</option>${lands.map((c) => `<option value="${c.c}">${esc(c.name === 'United States' ? 'USA' : c.name)}</option>`).join('')}</select></label></div>
+      <div class="nw-bar"><div class="nw-f" role="group" aria-label="Show">${tabs.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${!k}">${l}</button>`).join('')}</div><p class="nw-n"><span id="nw-n" role="status"></span><button id="nw-x" type="button" hidden>Clear</button></p></div>
+      <a class="nw-top" ${newsData(top)} href="/en/${season}/news/${top.id}">${newsFrame(top) ?? newsArt(top, true)}<span class="nw-t">${newsLabel(top)}<h2>${esc(top.title)}</h2><span>${esc(top.body[0])}</span><time datetime="${top.d}">${longDate(top.d)}</time></span></a>
+      <div class="nw-g"><div id="nw-l">${[...days].map(([d, list]) => `<section class="nw-d"><h2><time datetime="${d}">${longDate(d).replace(/ \d+$/, '')}</time></h2><ul class="nw-l">${list.map((x) => newsCard(season, x, false)).join('')}</ul></section>`).join('')}
+        <button class="nw-more" id="nw-more" type="button" hidden>Show more</button></div>
+        <aside>${next.length ? `<section id="nw-up"><h2>Next events</h2><ul>${next.map(({ e, c }) => `<li data-c="${c}"><a href="/en/${season}/events/${encodeURIComponent(e.code)}"><time datetime="${e.start}">${longDate(e.start).replace(/^(\d+) (\w{3})\w* .*/, '$1 $2')}</time><span><b>${esc(e.name)}</b><small>${c ? `<img src="/flags/${c}-40.png" alt="" width="20" height="14" loading="lazy">` : ''}${esc(e.city ?? e.country ?? '')}</small></span></a></li>`).join('')}</ul><a class="nw-all" href="/en/${season}/events">All events</a></section>` : ''}
+          ${run.length ? `<section><h2>World record</h2><ul class="nw-r">${run.map((x) => `<li><a href="/en/${season}/news/${x.id}"><b>${x.big!.v}</b><span><b>${esc(x.win.map((t) => t.m).join(' and '))}</b><small>${longDate(x.d)}</small></span></a></li>`).join('')}</ul></section>` : ''}</aside></div>
+    </section>`);
+}
+
+/** One story. */
+export async function renderNewsItem(season: number, id: string): Promise<string | null> {
+  const all = await getNews(season), x = all.find((i) => i.id === id); if (!x) return null;
+  const m = x.match, team = (t: { n: number; m: string; g: string | null }) => `<li><a href="/en/${season}/teams/${t.n}"><img src="${logo(t.n, t.g)}" alt="" width="40" height="40"><b>${esc(t.m)}</b><span>${t.n}</span></a></li>`;
+  const sides = m?.o ? [m.side === 'red' ? m : m.o, m.side === 'red' ? m.o : m] : null;
+  const byKind = new Map<string, NewsItem['awards']>();
+  for (const a of x.awards) if (!/ Alliance/.test(a.name)) byKind.set(awardOf(a).kind, [...(byKind.get(awardOf(a).kind) ?? []), a]);
+  const judged = [...byKind].map(([k, list]) => ({ k, list: list.sort((a, b) => a.series - b.series) })).sort((a, b) => Number(b.k.startsWith('Inspire')) - Number(a.k.startsWith('Inspire')) || a.k.localeCompare(b.k));
+  const line = all.filter((i) => i === x || !i.local), at = line.indexOf(x), newer = line[at - 1], older = line[at + 1];
+  const more = all.filter((i) => i !== x && i !== newer && i !== older && (!i.local || x.local) && (!x.cs.length || newsLands(i).some((c) => newsLands(x).includes(c)))).slice(0, 4);
+  return newsShell(season, `${x.title} — FTC Analytics`, x.body[0], `<article class="wrap nw nw-a"><p class="nw-b"><a href="/en/${season}/news">All news</a></p>
+      ${newsLabel({ ...x, place: '' })}<h1>${esc(x.title)}</h1><p class="nw-w"><time datetime="${x.d}">${longDate(x.d)}</time>${x.place ? `, ${esc(x.place)}` : ''}</p>
+      ${x.kind === 'update' ? '' : newsFrame(x) ?? newsArt(x, true)}<div class="nw-c"><div>${x.body.map((p) => `<p>${esc(p)}</p>`).join('')}
+        <p class="nw-go"${m ? ` data-ec="${esc(m.ec)}" data-key="${esc(m.key)}" data-title="${esc(`${m.no}, ${x.ev}`)}"` : ''}>${x.go ? `<a class="st-b" href="${x.go.href}">${esc(x.go.label)}</a>` : x.code ? `<a class="st-b" href="/en/${season}/events/${encodeURIComponent(x.code)}">Open the event</a>` : `<a class="st-b" href="/en/${season}/events">All events</a>`}</p>
+        ${judged.length ? `<h2>Awards</h2><dl class="nw-aw">${judged.map(({ k, list }) => `<div><dt>${esc(k)}</dt><dd>${list.map((a) => `<a href="/en/${season}/teams/${a.n}">${esc(a.m)}</a>`).join(', ')}</dd></div>`).join('')}</dl>` : ''}</div>
+        ${sides ? `<aside><h2>${esc(m!.no)}</h2>${sides.map((a, i) => `<h3 class="${i ? 'b' : 'r'}">${i ? 'Blue' : 'Red'} alliance<b>${a.tot ?? a.p}</b></h3><ul>${a.tm.map(team).join('')}</ul>`).join('')}</aside>` : !x.win.length ? '' : `<aside><h2>${x.kind === 'week' ? 'Best alliance of the week' : 'Winning alliance'}</h2><ul>${x.win.map(team).join('')}</ul></aside>`}</div>
+      ${x.kind === 'update' ? '' : '<p class="mx-src">Written by the site from FIRST Tech Challenge Events API results.</p>'}
+      <nav class="nw-nb" aria-label="More stories">${[[older, 'Older'], [newer, 'Newer']].map(([i, l]) => (i ? `<a href="/en/${season}/news/${(i as NewsItem).id}"><small>${l}</small><b>${esc((i as NewsItem).title)}</b></a>` : '<span></span>')).join('')}</nav>
+      <h2>More news</h2><ul class="nw-l">${more.map((i) => newsCard(season, i)).join('')}</ul></article>`);
+}
+
+/** Three stories for the front page: the leading one, the latest final and the latest site update. News that is still being gathered does not hold the page: it is there on the next visit. */
+export async function newsStrip(season: number): Promise<string> {
+  const all = await Promise.race([getNews(season).catch(() => []), new Promise<NewsItem[]>((r) => { setTimeout(r, 300, []); })]);
+  const kinds = (k: NewsItem['kind']) => all.filter((x) => x.kind === k && !x.local).slice(0, 1);
+  const three = all.length ? [...new Set([leadStory(all), ...kinds('result'), ...kinds('update'), ...all.filter((x) => !x.local)])].slice(0, 3) : [];
+  return three.length ? `<link rel="stylesheet" href="${UI}/news.css"><section class="wrap nw nw-s"><div class="nw-h"><h2>News</h2><a href="/en/${season}/news">All news</a></div><ul class="nw-l">${three.map((x) => newsCard(season, x)).join('')}</ul></section>` : '';
 }
 
 /** A long country name gives way to its usual short form on phones. */
@@ -499,7 +640,9 @@ export async function renderEvent(season: number, code: string): Promise<string 
       <span class="cr-al red${gap > 0 ? ' won' : ''}">${red.map((n) => link(n, 34)).join('')}</span><span class="cr-al blue${gap < 0 ? ' won' : ''}">${blue.map((n) => link(n, 34)).join('')}</span>
       ${done ? `<button class="fc-r mx-open" type="button" aria-label="Score breakdown of ${no}"><b>${x.red.total}&ndash;${x.blue.total}</b>${hit == null ? '' : `<small class="${hit ? 'ok' : 'no'}">${hit ? 'Right' : 'Wrong'}</small>`}</button>` : `<span class="fc-r">${x.scheduledAt ? `<b>${esc(x.scheduledAt.slice(11, 16))}</b>` : ''}${ready ? `<button type="button" class="fc-go" data-t="${four}">Simulate</button>` : ''}</span>`}</div>`;
   };
-  const forecast = !cast || !matches.some((x) => chance(x) !== null) ? '' : `<div class="fc-t">${castNote(matches)}<div class="fsel"><select id="fc-team" aria-label="Show matches of"><option value="">All teams</option>${[...P.teams].sort((a, b) => a.teamNumber - b.teamNumber).map((x) => `<option value="${x.teamNumber}">${x.teamNumber} ${esc(nm(x.teamNumber))}</option>`).join('')}</select></div></div><div class="fc-l"><div class="cr-hd fc" aria-hidden="true"><span>Match</span><span>Win chance<small>Points</small></span><span class="red">Red alliance</span><span class="blue">Blue alliance</span><span>Result</span></div>${matches.map(castRow).join('')}</div>`;
+  // While qualification runs, the list says how many matches a chosen team waits for: public/ui3/queue.js.
+  const line = e.activity === 'live' && e.timezone && qual.some((x) => x.played) && qual.some((x) => !x.played) ? qual.map((x) => [x.matchNumber, utcMs(x.scheduledAt, e.timezone) ?? 0, utcMs(x.actualStart, e.timezone) ?? 0, Number(x.played)]).sort((a, b) => a[0] - b[0]) : null;
+  const forecast = !cast || !matches.some((x) => chance(x) !== null) ? '' : `<div class="fc-t">${castNote(matches)}<div class="fsel"><select id="fc-team" aria-label="Show matches of"><option value="">All teams</option>${[...P.teams].sort((a, b) => a.teamNumber - b.teamNumber).map((x) => `<option value="${x.teamNumber}">${x.teamNumber} ${esc(nm(x.teamNumber))}</option>`).join('')}</select></div></div>${line ? `<p class="fc-q" data-z="${esc(e.timezone!)}" data-q="${JSON.stringify(line)}" aria-live="polite" hidden></p>` : ''}<div class="fc-l"><div class="cr-hd fc" aria-hidden="true"><span>Match</span><span>Win chance<small>Points</small></span><span class="red">Red alliance</span><span class="blue">Blue alliance</span><span>Result</span></div>${matches.map(castRow).join('')}</div>`;
   const partner = !sim || finals ? '' : `<div id="pk" data-n="${P.teams.length}"><div class="pk-h"><div class="fsel"><span>Your team</span><select aria-label="Your team">${rated.map((x) => `<option value="${x.n}"${x.n === first[0] ? ' selected' : ''}>${x.n} ${esc(nm(x.n))}</option>`).join('')}</select></div><p aria-live="polite"></p></div>
     <div class="et-w"><table class="tt pk-t"><thead><tr><th class="et-p"></th><th>Partner</th><th class="r">Expected points</th><th class="r">Win chance</th><th class="r">Auto</th><th class="r">TeleOp</th><th class="r">Endgame</th><th></th></tr></thead><tbody></tbody></table></div><p class="pk-g"></p>
     <p class="sc-n">Expected points are for the two teams together, without penalties. Win chance is against the strongest pair left among the other teams. Auto, TeleOp and Endgame are OPR from the team&rsquo;s best event this season.</p></div>`;
@@ -523,7 +666,7 @@ export async function renderEvent(season: number, code: string): Promise<string 
   /* Event Wrapped: the event on one picture. Places further on come from FIRST's own advancement report; without it only the points are shown. */
   const eventWrapped = () => {
     if (e.activity !== 'completed' || !played || !matches.some((x) => x.played)) return '';
-    const T = (n: number) => ({ n, m: nm(n), src: logo(n, logoExt(n)) }), seed = (n?: number) => P.alliances.find((a) => [a.captain, ...a.picks, a.backup].includes(n ?? -1))?.number ?? null;
+    const T = (n: number) => ({ n, m: nm(n), src: logoBig(n, logoExt(n)) }), seed = (n?: number) => P.alliances.find((a) => [a.captain, ...a.picks, a.backup].includes(n ?? -1))?.number ?? null;
     const of = (k: string) => P.awards.filter((a) => awardOf(a).kind === k && !a.person).sort((a, b) => a.series - b.series);
     const side = (k: string) => { const t = [...new Set(of(k).map((a) => a.teamNumber))].slice(0, 3); return t.length ? { title: k, seed: seed(t[0]), t: t.map(T) } : null; };
     const go = slots ? pts.filter((x) => through.has(x.teamNumber)).slice(0, inDiv && (side('Winning Alliance')?.t.length ?? 0) < 3 ? 10 : 6) : pts.slice(0, 4);
@@ -671,7 +814,7 @@ ${shared}
   });
   all.forEach((d) => { d.addEventListener('pointerenter', () => hl(d.dataset.i, true)); d.addEventListener('pointerleave', () => hl(d.dataset.i, false)); });
   // Счётчики считают вверх один раз.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
+  if (!matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
     const to = +el.dataset.count, t0 = performance.now();
     const step = (now) => { const k = Math.min(1, (now - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
       el.textContent = Math.round(to * e).toLocaleString('en-US'); if (k < 1) requestAnimationFrame(step); };
@@ -777,7 +920,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   };
   type Ev = (typeof P.events)[number];
   /* Wrapped: одна плотная картинка за турнир или сезон, её рисует public/ui3/wrapped.js. */
-  const src = (t: { n: number; m: string; g: string | null }) => ({ n: t.n, m: t.m, src: logo(t.n, t.g) });
+  const src = (t: { n: number; m: string; g: string | null }) => ({ n: t.n, m: t.m, src: logoBig(t.n, t.g) });
   const rec = (x: { res: string | null }[]) => { const c = (r: string) => x.filter((m) => m.res === r).length; return `${c('W')}\u2013${c('L')}${c('T') ? `\u2013${c('T')}` : ''}`; };
   const mostMate = (ms: Ev['matches']) => matesOf(ms).sort((a, b) => b.k - a.k || b.w - a.w)[0];
   const matesOf = (ms: Ev['matches']) => {
@@ -1009,7 +1152,7 @@ export async function renderTeam(season: number, team: number, concept = false):
       ${rankChart()}
       <div class="cz-l">${line.slice().reverse().map((v) => { const wins = v.aw.filter(isWin), others = v.aw.filter((b) => !isWin(b)), how = [v.events ? of(v.events, 'event') : ''].filter(Boolean).join(', '); return `
       <details class="cz">
-        <summary><img src="/ui3/s/mark-${v.y}.png" alt="" width="64" height="44" loading="lazy"><span class="cz-n"><b>${esc(v.si.game)}</b><small>${esc(v.si.years)}${how ? `, ${how}` : ''}</small></span>${v.g ? `<span class="cz-r"><span><b>${v.w}&ndash;${v.l}${v.t ? `&ndash;${v.t}` : ''}</b> ${v.pc}% won</span></span>` : '<span></span>'}<em>${v.aw.length ? of(v.aw.length, 'award') : 'No awards'}</em>
+        <summary><img src="/ui3/s/mark-${v.y}-s.webp" alt="" width="64" height="44" loading="lazy"><span class="cz-n"><b>${esc(v.si.game)}</b><small>${esc(v.si.years)}${how ? `, ${how}` : ''}</small></span>${v.g ? `<span class="cz-r"><span><b>${v.w}&ndash;${v.l}${v.t ? `&ndash;${v.t}` : ''}</b> ${v.pc}% won</span></span>` : '<span></span>'}<em>${v.aw.length ? of(v.aw.length, 'award') : 'No awards'}</em>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>
         <div class="cz-d">${wins.length ? `<ul class="bnr-w">${wins.map(winBanner).join('')}</ul>` : ''}${others.length ? `<ul class="cz-o">${others.map((b) => { const a = awardOf(b); return `<li><b>${esc(a.kind)}${a.note ? `, ${esc(a.note)}` : ''}</b><span>${evLink(b.season, b.ec, place(b))}</span></li>`; }).join('')}</ul>` : ''}${v.aw.length ? '' : '<p>No awards in this season.</p>'}${v.y !== season && v.events ? `<a class="cc-btn" href="/en/${v.y}/teams/${P.n}">Open ${esc(v.si.years)}</a>` : ''}</div>
       </details>`; }).join('')}</div></details>
@@ -1021,14 +1164,14 @@ export async function renderTeam(season: number, team: number, concept = false):
     </section>` : '';
   const body = `
     <section class="tp-o">
-      <img class="tp-bg" src="${logo(P.n, P.g)}" alt="" aria-hidden="true">
+      <img class="tp-bg" src="${logoBig(P.n, P.g)}" alt="" aria-hidden="true">
       <div class="tp-hud" aria-hidden="true"></div>
       <div class="wrap tp-grid">
         <div>
           <a class="tp-back" href="/en/${season}/rating">&larr; World rankings</a>
           <p class="eyebrow"><i></i>Team ${P.n} &middot; ${esc(info.game)} ${esc(info.years)}</p>
           <div class="tp-id">
-            <span class="tp-crest"><img src="${logo(P.n, P.g)}" alt="${esc(P.m)} team logo" width="72" height="72"></span>
+            <span class="tp-crest"><img src="${logoBig(P.n, P.g)}" alt="${esc(P.m)} team logo" width="72" height="72"></span>
             <h1><span class="ln"><span>${esc(P.m)}</span></span></h1>${concept ? star('team', P.n, P.m) : ''}
           </div>
           <p class="tp-where">${concept ? `<b>${P.n}</b>` : ''}${flagImg(P.c)}<span>${where}</span></p>
@@ -1059,7 +1202,7 @@ export async function renderTeam(season: number, team: number, concept = false):
   const page = `${head}<main id="main">${body}${footer}</main>
 ${shared}
 <script>
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
+  if (!matchMedia('(prefers-reduced-motion: reduce), (max-width: 700px)').matches) document.querySelectorAll('[data-count]').forEach((el) => {
     const to = +el.dataset.count, dp = +(el.dataset.dec || 0), t0 = performance.now();
     const step = (now) => { const k = Math.min(1, (now - t0) / 1000), e = 1 - Math.pow(1 - k, 3);
       el.textContent = (to * e).toFixed(dp); if (k < 1) requestAnimationFrame(step); };

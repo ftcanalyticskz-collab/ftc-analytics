@@ -3,7 +3,8 @@
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Wide enough for the 3D maps: a computer, also with a narrow window. */
 export const wide = matchMedia('(min-width: 900px), (min-width: 701px) and (hover: hover)');
-export const phone = () => innerWidth < 760;
+/** Not innerWidth: reading it makes a phone lay the whole page out. */
+export const phone = () => matchMedia('(max-width: 759px)').matches;
 export const INK = 0xf2f1ec, MUTE = 0x5b5f66, BASE = 0x25282d, RED = 0xeb6263, BLUE = 0x4b8df0;
 export const n0 = (n) => Number(n).toLocaleString('en-US');
 export const el = (cls, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };

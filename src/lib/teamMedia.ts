@@ -11,7 +11,7 @@ import { join } from 'node:path';
  * логотип команды.
  */
 const DIR = join(process.cwd(), 'public', 'robots');
-const EXT = ['jpg', 'png', 'webp'] as const;
+const EXT = ['webp', 'jpg', 'png'] as const;
 
 export function robotPhoto(teamNumber: number): string | null {
   for (const ext of EXT) {

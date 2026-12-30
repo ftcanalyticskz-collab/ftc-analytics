@@ -17,7 +17,7 @@ function cutter(s, root) {
   const { T } = s, load = new T.TextureLoader(), uv = (v, i) => new T.Vector2(v[i * 3], v[i * 3 + 1]), UVGenerator = { generateTopUV: (g, v, a, b, c) => [uv(v, a), uv(v, b), uv(v, c)], generateSideWallUV: (g, v, a, b, c, d) => [uv(v, a), uv(v, b), uv(v, c), uv(v, d)] };
   const solid = (d) => { const m = new T.Mesh(new T.ExtrudeGeometry(rings(d).map((r) => new T.Shape(r.map(([x, y]) => new T.Vector2(x - 500, 220 - y)))), { depth: 1, bevelEnabled: false, UVGenerator }), ground().map((color) => new T.MeshBasicMaterial({ color }))); m.scale.z = 0.8; root.add(m); return m; };
   // The flag covers the box of the country, cut at the sides or at the top, never stretched.
-  const flag = (m, g, code, done) => load.load(`/flags/${code.toLowerCase()}-960.webp`, (t) => { const w = g.x1 - g.x0, h = g.y1 - g.y0, k = t.image.width / t.image.height, W1 = Math.max(w, h * k), H1 = W1 / k; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(1 / W1, 1 / H1); t.offset.set(0.5 - ((g.x0 + g.x1) / 2 - 500) / W1, 0.5 - (220 - (g.y0 + g.y1) / 2) / H1); for (const f of m.material) { f.map = t; f.needsUpdate = true; } done(); });
+  const flag = (m, g, code, done) => load.load(`/flags/${code.toLowerCase()}-480.webp`, (t) => { const w = g.x1 - g.x0, h = g.y1 - g.y0, k = t.image.width / t.image.height, W1 = Math.max(w, h * k), H1 = W1 / k; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(1 / W1, 1 / H1); t.offset.set(0.5 - ((g.x0 + g.x1) / 2 - 500) / W1, 0.5 - (220 - (g.y0 + g.y1) / 2) / H1); for (const f of m.material) { f.map = t; f.needsUpdate = true; } done(); });
   return { solid, flag };
 }
 

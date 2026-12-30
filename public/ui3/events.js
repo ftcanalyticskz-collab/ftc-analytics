@@ -2,9 +2,9 @@
  * The whole season is in the page, so every filter answers at once. */
 import { fav, paint, star } from './fav.js';
 const D = JSON.parse(document.getElementById('ev-data').textContent), PER = 50, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $ = (id) => document.getElementById(id), at = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), n0 = (n) => n.toLocaleString('en-US');
+const $ = (id) => document.getElementById(id), at = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), n0 = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DAY = 864e5;
-const ms = (iso) => Date.parse(iso + 'T00:00:00Z'), today = ms(new Date().toLocaleDateString('en-CA'));
+const ms = (iso) => Date.parse(iso + 'T00:00:00Z'), now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 const monday = (t) => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
 const dm = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
 const week = (t) => { const a = new Date(t), b = new Date(t + 6 * DAY); return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}&ndash;${dm(t + 6 * DAY)}` : `${dm(t)} &ndash; ${dm(t + 6 * DAY)}`; };
@@ -74,7 +74,7 @@ document.addEventListener('fav', () => { if (S.f) draw(); else tellFav(); });
 const tellFav = () => { $('ev-fv').setAttribute('aria-pressed', String(S.f)); $('ev-fv').querySelector('b').textContent = D.rows.filter((r) => fav.event.has(r.k)).length; };
 
 /* --- who won: the winning alliance from FIRST's awards; a league meet has none, so it shows its best robot --- */
-const won = new Map(), face = (t) => `<img src="${t.g ? `/team-logos/${t.n}.${t.g}` : `/api/avatar/${t.n}`}" alt="" width="32" height="32" loading="lazy">`;
+const won = new Map(), face = (t) => `<img src="${t.g ? `/team-logos/s/${t.n}.webp` : `/api/avatar/${t.n}`}" alt="" width="32" height="32" loading="lazy">`;
 const line = (l, m, how) => `<span>${l.map(face).join('')}<b>${m}</b><small>${how}</small></span>`;
 const result = (r) => { const w = won.get(r.k); return w?.length ? line(w, w.slice(0, 2).map((t) => at(t.m)).join(', ') + (w.length > 2 ? ` +${w.length - 2}` : ''), 'won') : r.b1 ? line([r.b1], at(r.b1.m), 'best robot') : ''; };
 const winners = (list) => { const need = list.filter((r) => r.v === 'completed' && r.x !== 'LM' && !social(r) && !won.has(r.k)).map((r) => r.k); if (!need.length) return;
@@ -136,4 +136,6 @@ function draw() {
   const u = new URLSearchParams(); for (const [k, v] of [['tab', S.tab === first ? '' : S.tab], ['country', S.co], ['state', S.s], ['type', types ? [...types].join('|') : ''], ['fav', S.f ? 1 : ''], ['q', S.q], ['week', S.w || '']]) if (v) u.set(k, v);
   history.replaceState(null, '', u.size ? `?${u}` : location.pathname);
 }
+// Reading the season and drawing the list are two steps, so a slow phone can answer a touch between them.
+await new Promise((r) => setTimeout(r));
 draw(); showLive();

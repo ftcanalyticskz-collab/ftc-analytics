@@ -28,9 +28,9 @@ const { normalizePath } = await import('../src/lib/route.ts');
 
 /** [адрес, куда ведёт, сезон из запроса] */
 const cases = [
-  ['/', '/en/2026/teams', null],
-  ['/en', '/en/2026/teams', null],
-  ['/en/2026', '/en/2026/teams', null],
+  ['/', '/en/2026/rating', null],
+  ['/en', '/en/2026/rating', null],
+  ['/en/2026', '/en/2026/rating', null],
   ['/teams', '/en/2026/teams', null],
   ['/en/2026/teams', '/en/2026/teams', null],
   ['/en/2026/events', '/en/2026/events', null],

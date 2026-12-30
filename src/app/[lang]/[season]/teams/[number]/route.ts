@@ -1,4 +1,4 @@
-import { PAGE_HEADERS, renderTeam } from '@/lib/conceptPage';
+import { PAGE_HEADERS, renderTeam, missing } from '@/lib/conceptPage';
 import { conceptify } from '@/lib/conceptCopy';
 import { CURRENT_SEASON, isKnownSeason } from '@/lib/seasons';
 
@@ -8,11 +8,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(_req: Request, { params }: { params: Promise<{ lang: string; season: string; number: string }> }) {
   const { season, number } = await params;
   const year = Number.parseInt(season, 10), team = Number.parseInt(number, 10);
-  if (!isKnownSeason(year) || !Number.isInteger(team) || team <= 0 || team > 99999) return new Response('Not found', { status: 404 });
+  if (!isKnownSeason(year) || !Number.isInteger(team) || team <= 0 || team > 99999) return missing(year, 'No such team');
   const html = await renderTeam(year, team, true);
   // Сезона у команды нет в базе (например, 2025 загружен не весь) -- её текущий сезон.
   if (!html && year !== CURRENT_SEASON) return Response.redirect(new URL(`/en/${CURRENT_SEASON}/teams/${team}`, _req.url), 307);
-  if (!html) return new Response('No such team this season', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (!html) return missing(year, 'No such team');
   return new Response(conceptify(html, 'team'), {
     headers: PAGE_HEADERS,
   });

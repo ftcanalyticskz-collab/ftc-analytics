@@ -7,9 +7,6 @@
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
 <meta name="description" content="{{DESC}}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 /* ==================================================================== *
  * Tokens
@@ -1815,6 +1812,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       <a class="tab" href="/en/{{SEASON}}/rating" {{NAVRATING}}>Rating</a>
       <a class="tab" href="/en/{{SEASON}}/rating#events">Events</a>
       <a class="tab" href="/en/{{SEASON}}/countries" {{NAVCOUNTRIES}}>Countries</a>
+      <a class="tab" href="/en/{{SEASON}}/news">News</a>
     </nav>
 
     <!-- Сезон, и два адреса, по которым сайту пишут. Селектор ведёт на
@@ -1921,6 +1919,8 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     </div>
     <div class="sec-head">
       <h2 id="board-h">World rankings</h2>
+      <a class="st-b sk-go" href="/en/{{SEASON}}/clock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zM13 5h8v14h-8z"/></svg>Match Analysis</a>
+      <dl class="ms-f" id="ms-f"></dl>
       <span class="rule"></span>
       <span class="note" id="board-n">{{BOARDN}}</span>
     </div>
@@ -2052,7 +2052,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   });
   const D = { season, get top() { return window.__top || []; } };
   const who = (n) => `/en/${season}/teams/${n}`;
-  const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
+  const logo = (n, ext) => (ext ? `/team-logos/s/${n}.webp` : `/api/avatar/${n}`);
   /* Список сезонов. Закрывается по клику мимо, по Escape и по уходу
      фокуса -- открытое меню, которое не закрывается, ловушка. */
   const pickB = document.getElementById('pick-b'), pickL = document.getElementById('pick-l');
@@ -2204,6 +2204,21 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       dlg = document.createElement('dialog'); dlg.className = 'mx'; dlg.setAttribute('aria-label', 'Score breakdown');
       document.body.appendChild(dlg);
       dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('.mx-x')) dlg.close(); });
+      dlg.addEventListener('close', () => dlg.querySelector('.mx-v iframe')?.remove()); // the video stops with the window
+    };
+    /* The match in the event's stream, when there is one. On a team's page the comparison starts from that team's side. */
+    const clip = async (tr, red, blue, redWon) => {
+      const box = dlg.querySelector('.mx-b'), { ec, key, title } = tr.dataset;
+      const v = await fetch(`/api/concept/${season}/video?event=${encodeURIComponent(ec)}&key=${encodeURIComponent(key)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!v || !box.isConnected) return;
+      const me = /\/teams\/(\d+)/.exec(location.pathname)?.[1], has = (h) => me && new RegExp(`/teams/${me}"`).test(h);
+      const side = has(red) ? 'red' : has(blue) ? 'blue' : redWon ? 'red' : 'blue', [l, s, n] = key.split(':');
+      box.insertAdjacentHTML('afterbegin', `<div class="mx-v"><button type="button" class="st-b">Watch the match</button><a class="st-b" href="/en/${season}/clock?a=${esc2(ec)}-${l[0]}-${s}-${n}-${side}">Compare side by side</a></div>`);
+      box.querySelector('.mx-v button').addEventListener('click', (e) => {
+        const f = document.createElement('iframe'); f.title = title; f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+        f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.v)}?autoplay=1&rel=0&start=${Math.max(0, Math.floor(v.s) - 3)}`;
+        e.target.parentElement.prepend(f); e.target.remove(); f.focus();
+      });
     };
     const row = (lab, r, b, cls = '') => `<tr class="${cls}"><td class="r">${r}</td><th>${lab}</th><td class="b">${b}</td></tr>`;
     // RP по слагаемым: победа 3 (ничья 1), каждый бонус +1, невзятые бонусы зачёркнуты.
@@ -2238,6 +2253,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
           </tbody></table>
           <div class="mx-rps">${rp(R, rw, 'red', !rw && !bw)}${rp(B, bw, 'blue', !rw && !bw)}</div>
           <p class="mx-src">Official match data from the FIRST Tech Challenge Events API.</p>`;
+        clip(tr, red, blue, rw);
       } catch { dlg.querySelector('.mx-b').innerHTML = '<p class="mx-load">This match&rsquo;s breakdown is not available from FIRST yet.</p>'; }
     }
     document.addEventListener('click', (e) => { const c = e.target.closest('.mx-open'); if (c && !e.target.closest('a')) open(c.closest('[data-key]')); });
@@ -2281,7 +2297,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   /* Wherever an event is named, its name opens the event. */
   const evLink = (ec, name) => (ec ? `<a class="evl" href="/en/${D.season}/events/${encodeURIComponent(ec)}">${at(name)}</a>` : at(name));
   const at = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const logo = (n, ext) => (ext ? `/team-logos/${n}.${ext}` : `/api/avatar/${n}`);
+  const logo = (n, ext) => (ext ? `/team-logos/s/${n}.webp` : `/api/avatar/${n}`);
 
   /* Чемпионат прошлого сезона: профиль команды -- того же сезона. */
   const who25 = (n) => `/en/${D.season - 1}/teams/${n}`;
@@ -2313,7 +2329,10 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const dvs = document.getElementById('dvs'), dvWin = document.getElementById('dvs-win'), dvPlay = document.getElementById('dv-play');
   // Копии подряд: лента плывёт бесконечно, без перескока в начало. Коротким чемпионатам двух копий на широкий экран не хватает.
   const COPIES = divs.length > 5 ? 2 : 4;
-  dvs.innerHTML = divs.map(card).join('') + divs.map(card).join('').replaceAll('<article class="dv', '<article aria-hidden="true" inert class="dv').repeat(COPIES - 1);
+  // A phone never shows the carousel (the same rule as #tick in the styles): it is built when there is room for it.
+  const dvOff = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
+  const dvFill = () => { if (!dvOff.matches && !dvs.firstChild) dvs.innerHTML = divs.map(card).join('') + divs.map(card).join('').replaceAll('<article class="dv', '<article aria-hidden="true" inert class="dv').repeat(COPIES - 1); };
+  dvFill(); dvOff.addEventListener('change', dvFill);
   const tickEl = document.getElementById('tick');
   new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { tickEl.classList.add('in'); o.disconnect(); } }, { threshold: .25 }).observe(tickEl);
   // Плавный ход: скорость тянется к цели, поэтому при наведении лента
@@ -2326,9 +2345,10 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const AUTO = 0.045;
   // Ширину ленты читаем раз (и при смене размера), а не каждый кадр: чтение
   // scrollWidth в цикле заставляло браузер пересчитывать раскладку.
-  let half = dvs.scrollWidth / COPIES, live = true;
-  addEventListener('resize', () => { half = dvs.scrollWidth / COPIES; });
+  let half = 0, live = true;
+  addEventListener('resize', () => { if (!dvOff.matches) half = dvs.scrollWidth / COPIES; });
   new IntersectionObserver((es) => { const was = live; live = es[es.length - 1].isIntersecting && (!CONCEPT || es[es.length - 1].intersectionRatio >= .25);
+    if (live) half = dvs.scrollWidth / COPIES;
     if (live && !was) { last = performance.now(); requestAnimationFrame(frame); } }, { threshold: CONCEPT ? [0, .25] : 0 }).observe(dvWin);
   const frame = (now) => {
     if (!live || document.hidden) { if (!live) return; }
@@ -2609,7 +2629,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     el.querySelector('p').textContent = best ? `Highest scores of alliances with a team from ${NAME[F.co] || F.co}, in points.` : F.co ? 'Best match of every state or province, in points.' : 'Best match of every country and US state, in points.';
     el.querySelector('.reg-w').hidden = !list.length;
     // The picture shows what the table shows: the same region and the same column, always from the best down.
-    const flagOf = (m) => { const c = m.rs && m.rc === 'USA' ? `us-${m.rs.toLowerCase()}` : (FLAG.get(m.rc) || ISO.get(m.rc))?.toLowerCase(); return c ? `/flags/${c}-80.png` : null; }, col = MCOL.find((x) => x[0] === rSrt.by), side = (a) => a.map((t) => ({ n: t.n, m: t.m, src: logo(t.n, t.g) })), land = F.s ? own[0] : { rc: F.co };
+    const flagOf = (m) => { const c = m.rs && m.rc === 'USA' ? `us-${m.rs.toLowerCase()}` : (FLAG.get(m.rc) || ISO.get(m.rc))?.toLowerCase(); return c ? `/flags/${c}-80.png` : null; }, col = MCOL.find((x) => x[0] === rSrt.by), side = (a) => a.map((t) => ({ n: t.n, m: t.m, src: t.g ? `/team-logos/${t.n}.${t.g}` : logo(t.n) })), land = F.s ? own[0] : { rc: F.co };
     window.ftcRegion = () => ({ kind: 'region', m: F.s || (F.co ? NAME[F.co] || F.co : 'Regional Rank'), n: `${F.s || F.co || 'all-regions'}-${D.season}`, title: 'Region Wrapped', flag: F.co && land ? flagOf(land) : null, em: `/ui3/s/mark-${D.season}.png`, col: col[1],
       sub: F.s ? NAME[F.co] || F.co : best ? 'Best matches' : F.co ? 'Best match of every state or province' : 'Best match of every country and US state', best: !!best,
       rows: mSort(list, { by: rSrt.by, up: false }).slice(0, 10).map(({ m, k }) => ({ k, v: col[2](m), figures: MCOL.map(([, l, f]) => [l, f(m)]), flag: best ? null : flagOf(m), m: best ? '' : m.rs || NAME[m.rc] || m.rc, st: best || !m.rs ? '' : NAME[m.rc] || m.rc, t: side(m.tm), ev: m.ev, when: `${when(m.d)}, ${(m.no ?? m.lv).replace('Playoff, match ', 'Playoff ')}`,
@@ -2785,7 +2805,9 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     worlds:  { h: 'Qualified for Worlds', n: 'Teams in order of advancement points. FIRST does not say which of them go to Worlds.' },
     nationals: { h: 'Qualified for Nationals', n: 'Seats for a national championship' },
   };
-  const mNote = (n, shown = 100) => { VIEW.matches.n = `Top ${Math.min(shown, n)} of ${n.toLocaleString('en-US')} alliance scores`; if (!document.getElementById('p-matches').hidden) document.getElementById('board-n').textContent = VIEW.matches.n; };
+  const mFacts = (s) => { document.getElementById('ms-f').innerHTML = s ? [['Matches', s.n.toLocaleString('en-US')], ['Average score', s.avg.toFixed(1)], ['Median score', s.mid], ['Average Auto', s.au.toFixed(1)], ['Average TeleOp', s.te.toFixed(1)], ['Scores with penalties', `${s.pen}%`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('') : ''; };
+  mFacts(D.ms);
+  const mNote = (n, shown = 100) => { VIEW.matches.n = `Top ${Math.min(shown, n)} of ${n.toLocaleString('en-US')} alliance scores. Averages leave penalties out.`; if (!document.getElementById('p-matches').hidden) document.getElementById('board-n').textContent = VIEW.matches.n; };
   if (CONCEPT) mNote(D.alliances);
   /* По id, а не по классу: такой же .tabs носит верхняя навигация,
      и querySelector брал её, из-за чего вкладки не переключались. */
@@ -2911,7 +2933,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
   const edge = () => swrap.toggleAttribute('data-more',
     sbox.scrollWidth - sbox.clientWidth - sbox.scrollLeft > 2);
   sbox.addEventListener('scroll', edge, { passive: true });
-  addEventListener('resize', edge);
+  new ResizeObserver(edge).observe(sbox);
 
   function sortBy(k) {
     /* A first click on a new column sorts it high to low, which is what a
@@ -2936,7 +2958,6 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
      its arrow like any other -- it used to be the one column without one. */
   key = null;
   sortBy('np');
-  edge();
   /* КОНЦЕПТ: вся таблица (6 000+ команд) грузится, когда до неё дошли или открыли поиск, а не при входе. */
   const boardSeen = CONCEPT ? new Promise((go) => {
     new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); go(); } }, { rootMargin: '300px 0px' }).observe(document.getElementById('board'));
@@ -2986,7 +3007,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       const r = await fetch(mUrl(1)).then((x) => (x.ok ? x.json() : Promise.reject(x.status)));
       if (my !== mSeq) return;
       if (!same) mPage = 1;
-      mTotal = r.total; mList = r.rows; mBy = {}; mFull = true; drawM(r.rows, 0); drawReg(); if (F.co && RG?.length) loadReg(); paintMPager();
+      mTotal = r.total; mFacts(r.stats); mList = r.rows; mBy = {}; mFull = true; drawM(r.rows, 0); drawReg(); if (F.co && RG?.length) loadReg(); paintMPager();
       if (CONCEPT && !same) { drawRec(); MT = null; loadMT(); }
     } catch { /* остаётся прежний список */ }
     if (my === mSeq) { el.style.opacity = ''; if (mFull) loadBy(); }
@@ -3022,13 +3043,20 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     const fit = () => {
       const items = [...document.querySelectorAll('#rail .rail-item')];
       if (!items.length || !aside) return;
+      // Up to 1040 px the column lies under the table: nothing to level, and asking for its place costs a whole layout.
+      if (matchMedia('(max-width: 1040px)').matches) { for (const li of items) if (li.hidden) li.hidden = false; return; }
+      const beside = Math.abs(aside.getBoundingClientRect().top - wrap.getBoundingClientRect().top) <= 60;
       items.forEach((li) => { li.hidden = false; li.classList.remove('end'); li.style.removeProperty('--g'); });
-      if (Math.abs(aside.getBoundingClientRect().top - wrap.getBoundingClientRect().top) > 60) return;
+      if (!beside) return;
       // Низ последней карточки колонки = низ последней строки таблицы (кнопки страниц -- ниже, под таблицей).
       const end = document.getElementById('sbox').getBoundingClientRect().bottom;
       const vis = () => items.filter((li) => !li.hidden);
       const low = () => { const v = vis(); v.forEach((li, k) => li.classList.toggle('end', k === v.length - 1)); return v.at(-1).getBoundingClientRect().bottom; };
-      for (let k = items.length - 1; k > 0 && low() > end + 1; k--) items[k].hidden = true;
+      // Halving, not one by one: every step makes the browser lay the page out again.
+      const show = (n) => items.forEach((li, k) => { li.hidden = k >= n; });
+      let a = 1, z = items.length;
+      while (a < z) { const n = Math.ceil((a + z) / 2); show(n); if (low() > end + 1) z = n - 1; else a = n; }
+      show(a);
       const v = vis(), gap = end - low();
       if (gap > 0) v.forEach((li) => li.style.setProperty('--g', (gap / v.length / 2).toFixed(2) + 'px'));
     };
@@ -3036,7 +3064,8 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
       const ro = new ResizeObserver(() => requestAnimationFrame(fit));
       ro.observe(wrap); ro.observe(document.getElementById('sbox')); if (aside) ro.observe(aside);
     }
-    document.fonts?.ready.then(fit);
+    // Asking for the fonts lays the page out at once; a phone has nothing to level.
+    if (!matchMedia('(max-width: 1040px)').matches) document.fonts?.ready.then(fit);
     // shortcut: страховка на поздние логотипы/данные; если всё ещё бывает сдвиг -- считать по событию отрисовки таблицы.
     [800, 2500, 5000].forEach((t) => setTimeout(fit, t));
     window.addEventListener('load', fit);
@@ -3047,7 +3076,7 @@ html.concept .tp-o::before, html.concept .tp-o::after { opacity: .6; }
     setTimeout(loadMT, 0);
     // Шапка таблицы липнет под верхнюю панель.
     const bar = document.querySelector('.bar');
-    if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
+    if (bar) new ResizeObserver(([e]) => { const h = e.borderBoxSize[0].blockSize + 'px', r = document.documentElement.style; if (r.getPropertyValue('--bar-h') !== h) r.setProperty('--bar-h', h); }).observe(bar);
     // Вся строка команды открывает её страницу.
     document.getElementById('board').addEventListener('click', (e) => {
       const tr = e.target.closest('tbody tr[data-row]');

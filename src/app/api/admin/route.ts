@@ -8,6 +8,7 @@ import {
   isAdminPassword,
   isAdminToken,
 } from '@/lib/adminAuth';
+import { cacheInvalidate } from '@/lib/cache';
 import { isEventCode } from '@/lib/eventWatch';
 import { saveEventOverride, reviewLogo, approveLogo, type CardKind, type MatchCard } from '@/lib/adminStore';
 
@@ -135,6 +136,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       slots: cleanSlots(body.slots),
       ...(cards ? { cards } : {}),
     });
+
+    // A new stream link or shift moves the matches in the video.
+    if (saved) for (const k of ['concept-clip:', 'concept-cbest:']) cacheInvalidate(k);
 
     return saved
       ? NextResponse.json({ ok: true })

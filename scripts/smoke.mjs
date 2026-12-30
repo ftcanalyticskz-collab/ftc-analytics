@@ -38,6 +38,8 @@ const CHECKS = [
   { path: '/events', want: ['Events'] },
   { path: '/countries', want: ['Countries', 'United States'] },
   { path: '/favourites', want: ['Favourites'] },
+  { path: '/en/2026/clock', want: ['Match Analysis'] },
+  { path: '/en/2026/news', want: ['nw-top', 'Kazakhstan'] },
   { path: '/teams/32728', want: ['Celestial'] },
   { path: '/legal', want: ['Legal'] },
   { path: '/about', want: ['About'] },

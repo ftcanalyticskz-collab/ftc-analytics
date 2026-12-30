@@ -1426,7 +1426,7 @@ const en: Dict = {
     eventHint: 'For example KZASQ1. The event must exist in this season.',
     load: 'Open',
     streamLabel: 'Stream link',
-    streamHint: 'Shown on the event page and on the home board. Leave empty to use what the provider published.',
+    streamHint: 'Shown on the event page and on the home board. Leave empty to use what the provider published. If match videos open at the wrong moment, add the correction in seconds to the end of a YouTube link: #shift=-515.',
     slotsLabel: 'Advancement slots',
     slotsHint: 'How many teams advance from this event. Leave empty for the usual four — the Advance tab and every later event use this number.',
     streamClear: 'Leave empty to remove the link.',

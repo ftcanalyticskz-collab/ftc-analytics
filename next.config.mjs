@@ -1,6 +1,18 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+
+/** The hash of the site's own styles and scripts. Next ones, next address; `next dev` keeps the plain one. */
+const uiVersion = () => {
+  const dir = new URL('./public/ui3/', import.meta.url), hash = createHash('sha256');
+  for (const f of readdirSync(dir).filter((x) => /\.(js|css)$/.test(x)).sort()) hash.update(f).update(readFileSync(new URL(f, dir)));
+  return hash.digest('hex').slice(0, 10);
+};
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: { UI_VERSION: process.env.NODE_ENV === 'production' ? uiVersion() : '' },
+  async rewrites() { return [{ source: '/v/:version/ui3/:file*', destination: '/ui3/:file*' }]; },
   /**
    * Папка сборки -- своя у каждого, кто запускает `next dev` на этой копии.
    *
@@ -57,6 +69,9 @@ const nextConfig = {
       source: '/api/:path*',
       headers: [{ key: 'Content-Security-Policy', value: "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox" }],
     },
+    // Files of `public` came with max-age=0: every page asked for each of them again.
+    { source: '/v/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+    ...['/team-logos/:path*', '/flags/:path*', '/seasons/:path*', '/robots/:path*', '/ui3/:file(.*\\.(?:png|webp|json|bin|woff2))'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }] })),
     // Next appends a route handler's type as a list, which its own gzip cannot read, so pages and data went out uncompressed. A type set here stays a string.
     ...['/:lang(\\w{2})/:season(\\d{4})/:path*', '/:lang(\\w{2})/:doc(about|legal|terms|cookies)'].map((source) => ({ source, headers: [{ key: 'Content-Type', value: 'text/html; charset=utf-8' }] })),
     ...['/api/concept/:path*', '/api/events/:path*', '/api/event-teams/:path*', '/api/search'].map((source) => ({ source, headers: [{ key: 'Content-Type', value: 'application/json' }] }))];
